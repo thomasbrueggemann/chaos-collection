@@ -4,7 +4,7 @@ pad 2 on
 wait 1
 pad 1 tap A
 until join
-pad 2 tap A
+wait 1
 shot join_two_pads
 pad 1 tap A
 until select

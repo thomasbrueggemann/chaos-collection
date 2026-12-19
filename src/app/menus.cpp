@@ -196,7 +196,7 @@ void App::titleFrame(float dt) {
     else if (menuSel == 3) {
       // set up the first real pad found, otherwise explain
       Device* pad = nullptr;
-      for (Device& d : input.devices()) if (!d.keyboard && d.connected) { pad = &d; if (d.id == pickedDev) break; }
+      for (Device& d : input.devices()) if (!d.keyboard && d.connected) { pad = &d; if (d.id == pickedDev) break; }   // the pad that asked, else the last one
       if (pad) wizardBegin(pad->id, (int)Screen::Title);
       else say("No pad found. Plug it in. It will be delighted.");
     } else if (menuSel == 4) changeScreen(Screen::Settings);
@@ -271,7 +271,7 @@ std::vector<int> App::devicesPressing(float dt, bool* anyOut) {
   return out;
 }
 
-static bool rawTouched(Device& d) {
+static bool rawTouched(const Device& d) {
   if (d.keyboard) return false;
   for (size_t i = 0; i < d.raw.buttons.size(); i++) if (d.raw.buttons[i]) return true;
   for (size_t i = 0; i < d.raw.hats.size(); i++) if (d.raw.hats[i]) return true;
@@ -290,6 +290,29 @@ void App::joinFrame(float dt) {
     else if (menuSel == 1) { join(1, slot[0].dev == DEV_KB0 ? DEV_KB1 : DEV_KB0); shareKeys(); }
     else { slot[1].joined = slot[1].buddy = true; buddyMode = go = true; }
   };
+  // two gamepads: say plainly who plays with what, anybody may choose
+  const std::vector<int> padIds = input.pads(); bool unknownPad = false;
+  for (size_t i = 0; i < padIds.size() && i < 2; i++) if (const Device* d = input.find(padIds[i])) unknownPad |= d->needsSetup;
+  const bool duo = padIds.size() >= 2 && !unknownPad;
+  if (duo) {
+    menuSel = std::clamp(menuSel, 0, 3); bool back = false, ok = false;
+    for (Device& d : input.devices()) {
+      if (!d.connected) continue;
+      Nav n = nav(d, dt); sillyPress(n, V3{});
+      if (d.id == DEV_KB0 && mouseRows(n, menuSel)) { ok = true; break; }
+      if (n.up) { menuSel = (menuSel + 3) % 4; audio.play(Sfx::UiMove); }
+      if (n.down) { menuSel = (menuSel + 1) % 4; audio.play(Sfx::UiMove); }
+      if (screenT > 0.3f && (n.a || n.start)) { ok = true; break; }
+      if (n.b) { back = true; break; }
+    }
+    if (back) { slot[0] = Slot{}; empty(); buddyMode = false; menuSel = 0; audio.play(Sfx::UiMove, 1.f, 0.8f); changeScreen(Screen::Title); return; }
+    if (ok && menuSel == 1) { swapPads = !swapPads; menuSel = 0; ok = false; audio.play(Sfx::Boing); }
+    const int a = padIds[swapPads ? 1 : 0], b = padIds[swapPads ? 0 : 1];
+    slot[0].joined = true; slot[0].buddy = false; slot[0].dev = a;
+    slot[1].joined = true; slot[1].buddy = buddyMode = menuSel == 2; slot[1].dev = menuSel == 2 ? -99 : menuSel == 3 ? DEV_KB0 : b;
+    input.splitKeys = false;
+    if (ok) go = true;
+  } else {
   // somebody else at the same keyboard presses their own key
   const bool friendKey = !input.splitKeys && slot[0].joined && slot[0].dev == DEV_KB0 && !slot[1].joined && (input.pressed(KEY_PERIOD) || input.pressed(KEY_KP_0));
   if (friendKey) { join(1, DEV_KB1); shareKeys(); }
@@ -315,6 +338,7 @@ void App::joinFrame(float dt) {
       }
     }
   }
+  }
   if (go) {
     audio.play(Sfx::UiSelect);
     if (slot[1].buddy) { slot[1].dev = -99; if (slot[1].ch == slot[0].ch) slot[1].ch = (slot[0].ch + 3) % CHAR_COUNT; }
@@ -336,7 +360,7 @@ void App::joinFrame(float dt) {
   ui::halftone(Rectangle{W - 520 * u, 0, 520 * u, 380 * u}, C(20, 15, 40, 50), 22 * u, timeS, 1);
   ui::logoText("WHO'S ON THE CREW?", W / 2.f, 20 * u, 100 * u, C(255, 220, 50), INK, timeS, screenT * 1.5f);
   for (int i = 0; i < 2; i++) {
-    float cw = 560 * u, ch = 520 * u;
+    float cw = 560 * u, ch = (duo ? 380 : 520) * u;
     float cx = W / 2.f + (i == 0 ? -1 : 1) * (cw / 2 + 30 * u), cy = 200 * u;
     Slot& s = slot[i];
     float enter = ui::easeOutBack(std::min(1.f, std::max(0.f, screenT * 2.f - i * 0.25f)));
@@ -354,9 +378,15 @@ void App::joinFrame(float dt) {
       const Device* d = input.find(s.dev);
       std::string nm = d ? (d->keyboard ? (input.splitKeys ? "KEYBOARD" : "WHOLE KEYBOARD") : d->name) : "?";
       if (nm.size() > 30) nm = nm.substr(0, 30);
+      if (duo) {   // press anything: your card answers
+        const bool touch = d && (d->keyboard ? (d->frame.a || std::hypot(d->frame.sx, d->frame.sy) > 0.5f) : (rawTouched(*d) || std::hypot(d->frame.sx, d->frame.sy) > 0.5f));
+        nm = s.buddy ? "THE ROBOT" : !d ? "?" : d->keyboard ? "KEYBOARD" : d->id == padIds[0] ? "GAMEPAD 1" : "GAMEPAD 2";
+        ui::logoText(s.buddy ? "BEEP!" : touch ? "THAT'S ME!" : "READY!", cx, cy + 90 * u, (touch ? 96 : 120) * u, touch ? C(255, 150, 40) : C(70, 205, 100), INK, timeS, screenT * 2.f - 0.4f, (float)i);
+      } else
       ui::logoText("READY!", cx, cy + 90 * u, 120 * u, C(70, 205, 100), INK, timeS, screenT * 2.f - 0.4f, (float)i);
       ui::text(nm, cx, cy + 240 * u, 34 * u, C(80, 60, 120), Align::Center, C(0, 0, 0, 0));
-      drawGlyph(d, Btn::COUNT, cx - 120 * u, cy + 370 * u, 72 * u); drawGlyph(d, Btn::A, cx + 40 * u, cy + 370 * u, 44 * u); drawGlyph(d, Btn::B, cx + 150 * u, cy + 370 * u, 44 * u);
+      if (duo) ui::text(s.buddy ? "plays along by itself" : "press any button to see who you are", cx, cy + 300 * u, 28 * u, C(80, 60, 120), Align::Center, C(0, 0, 0, 0));
+      else drawGlyph(d, Btn::COUNT, cx - 120 * u, cy + 370 * u, 72 * u); if (!duo) drawGlyph(d, Btn::A, cx + 40 * u, cy + 370 * u, 44 * u); if (!duo) drawGlyph(d, Btn::B, cx + 150 * u, cy + 370 * u, 44 * u);
     } else {
       const float pulse = 1.f + std::sin(timeS * 5.f) * 0.05f; const bool keys = i == 1 && slot[0].joined && slot[0].dev == DEV_KB0;
       const Device* kb = input.find(keys ? DEV_KB1 : DEV_KB0), *pad = nullptr; for (const Device& d : input.devices()) if (!d.keyboard) pad = &d;
@@ -368,7 +398,11 @@ void App::joinFrame(float dt) {
       if (keys) { drawGlyph(kb, Btn::COUNT, cx - 60 * u, cy + 410 * u, 60 * u); drawGlyph(kb, Btn::A, cx + 60 * u, cy + 410 * u, 38 * u); drawGlyph(kb, Btn::B, cx + 150 * u, cy + 410 * u, 38 * u); }
     }
   }
-  if (slot[0].joined) {
+  if (duo) {
+    static const char* rows[4] = {"2 PLAYERS: 2 GAMEPADS", "SWAP PLAYERS", "1 PLAYER + THE ROBOT", "GAMEPAD + KEYBOARD"};
+    static const ui::Icon ic[4] = {ui::Icon::Flag, ui::Icon::Kid, ui::Icon::Robot, ui::Icon::Kid};
+    for (int i = 0; i < 4; i++) menuRow(i, Rectangle{W / 2.f - 430 * u, H - (452 - i * 94) * u, 860 * u, 84 * u}, rows[i], "", menuSel == i, false, ic[i]);
+  } else if (slot[0].joined) {
     const float bh = 104 * u, by = H - 196 * u;
     if (slot[1].joined) menuRow(0, Rectangle{W / 2.f - 260 * u, by, 520 * u, bh}, "LET'S GO!", "", true, false, ui::Icon::Flag);
     else {
@@ -376,7 +410,7 @@ void App::joinFrame(float dt) {
       menuRow(1, Rectangle{W / 2.f + 90 * u, by, 760 * u, bh}, slot[0].dev >= 0 ? "FRIEND AT THE KEYBOARD" : "TWO AT THE KEYBOARD", "", menuSel == 1, false, ui::Icon::Kid);
     }
   }
-  hintBar({{Tip::Side, "CHOOSE"}, {Tip::OK, "OK"}, {Tip::Back, "BACK"}});
+  hintBar({{duo ? Tip::Move : Tip::Side, "CHOOSE"}, {Tip::OK, "OK"}, {Tip::Back, "BACK"}});
   endDrawing();
 }
 
@@ -678,7 +712,7 @@ void App::wizardBegin(int devId, int returnTo) {
   wiz = WizardState{};
   wiz.devId = devId; wiz.returnTo = returnTo; wiz.step = 0; wiz.waitingRest = true; wiz.timer = 0;
   Device* d = input.find(devId);
-  if (d) { wiz.prof = PadProfile{}; wiz.prof.guid = d->guid; wiz.prof.name = d->name; }
+  if (d) { wiz.prof = input.guess(*d); wiz.prof.guid = d->guid; wiz.prof.name = d->name; }
   changeScreen(Screen::Wizard);
 }
 
@@ -727,12 +761,16 @@ void App::wizardFrame(float dt) {
   if (!d || !d->connected) { say("The controller wandered off."); leave(); return; }
   wiz.timer += dt;
   // keyboard / other devices: Esc or B on keyboard skips with a sensible guess
-  if (input.pressed(KEY_ESCAPE)) { PadProfile g = defaultGuess(d->guid, d->name, d->naxes, d->nbuttons, d->nhats); input.saveProfile(*d, g); say("Guessed the buttons. Good luck!"); leave(); return; }
+  if (input.pressed(KEY_ESCAPE)) { if (!d->isSwitch) input.saveProfile(*d, input.guess(*d)); say("Kept the normal buttons."); leave(); return; }
+  if ((input.pressed(KEY_SPACE) || input.pressed(KEY_ENTER)) && !wiz.done) {   // this pad has no such button, or it does not react: next one
+    wiz.step++; wiz.msg.clear(); wiz.waitingRest = true; wiz.waitingRelease = false; wiz.timer = 0;
+    if (wiz.step >= LOGICAL_COUNT) { wiz.done = true; wiz.doneT = 0; }
+  }
   Logical L = (Logical)std::min(wiz.step, LOGICAL_COUNT - 1);
   if (wiz.waitingRest) {
     // wait for a quiet pad (nothing held) then arm
     bool quiet = !rawTouched(*d);
-    if (quiet && wiz.timer > 0.4f) { input.captureRest(*d); wiz.cap.arm(d->raw); wiz.waitingRest = false; wiz.waitingRelease = false; }
+    if ((quiet && wiz.timer > 0.4f) || wiz.timer > 3.f) { input.captureRest(*d); wiz.cap.arm(d->raw); wiz.waitingRest = false; wiz.waitingRelease = false; }
   } else if (!wiz.waitingRelease) {
     if (wiz.cap.feed(d->raw, true)) {
       wiz.waitingRelease = true; audio.play(Sfx::Ding, 0.9f, 1.f + wiz.step * 0.04f);
@@ -744,7 +782,7 @@ void App::wizardFrame(float dt) {
       // a binding already used by another control? ask again
       bool dup = false;
       for (int i = 0; i < wiz.step; i++) if (wiz.prof.b[i] == b) dup = true;
-      if (dup) { wiz.msg = "Already used! Pick a different one."; audio.play(Sfx::Squeak); wiz.waitingRest = true; wiz.timer = 0; }
+      if (dup && wiz.msg.empty()) { wiz.msg = "Already used! Press it again to use it for both."; audio.play(Sfx::Squeak); wiz.waitingRest = true; wiz.timer = 0; }
       else {
         wiz.prof.b[(int)L] = b; wiz.msg.clear(); wiz.step++;
         if (wiz.step >= LOGICAL_COUNT) { wiz.done = true; wiz.doneT = 0; }
@@ -777,7 +815,7 @@ void App::wizardFrame(float dt) {
     if (!wiz.msg.empty()) ui::text(wiz.msg, W / 2.f, 275 * u, 34 * u, C(255, 130, 120), Align::Center, INK, 3 * u);
     // progress dots
     for (int i = 0; i < LOGICAL_COUNT; i++) DrawCircle((int)(W / 2.f + (i - LOGICAL_COUNT / 2.f + 0.5f) * 34 * u), (int)(H - 70 * u), 11 * u, i < wiz.step ? C(120, 255, 160) : (i == wiz.step ? C(255, 220, 60) : C(90, 80, 150)));
-    ui::text("ESC = SKIP (GUESS THE BUTTONS)", W / 2.f, H - 48 * u, 34 * u, C(200, 190, 255), Align::Center, C(0, 0, 0, 0));
+    ui::text("SPACE = SKIP THIS BUTTON     ESC = USE THE NORMAL BUTTONS", W / 2.f, H - 48 * u, 34 * u, C(200, 190, 255), Align::Center, C(0, 0, 0, 0));
   }
   endDrawing();
 }

@@ -53,12 +53,16 @@ void Input::addJoystick(int deviceIndex) {
   if (!js) return;
   int id = SDL_JoystickInstanceID(js);
   if (find(id)) { SDL_JoystickClose(js); return; }
-  Device d; d.id = id; d.js = js;
+  Device d; d.id = id; d.js = js; d.born = SDL_GetTicks() / 1000.0;
   const char* nm = SDL_JoystickName(js);
   d.name = nm ? nm : "Controller";
   d.guid = guidString(SDL_JoystickGetGUID(js));
   d.naxes = SDL_JoystickNumAxes(js); d.nbuttons = SDL_JoystickNumButtons(js); d.nhats = SDL_JoystickNumHats(js);
-  d.key = uniqueKey(d.guid, id);
+  const char* serial = SDL_JoystickGetSerial(js);
+  // the serial number tells two identical pads apart for good: the order they turn up in changes from start to start
+  d.key = serial && *serial ? d.guid + "@" + serial : uniqueKey(d.guid, id);
+  for (const Device& o : devs_) if (!o.keyboard && o.connected && o.key == d.key) { d.key = uniqueKey(d.guid, id); break; }
+  d.isSwitch = SDL_JoystickGetVendor(js) == 0x057e && SDL_JoystickGetProduct(js) == 0x2009;
   devs_.push_back(d);
   Device& ref = devs_.back();
   if (!touched_) lastDev = id;                            // a pad is there and nobody has pressed anything: show the pad
@@ -89,20 +93,38 @@ PadProfile* Input::profileFor(Device& d) {
   return it == cfg->pads.end() ? nullptr : &it->second;
 }
 
-static PadProfile guessFor(Device& d) {
+std::vector<int> Input::pads() const {
+  std::vector<const Device*> v; for (const Device& d : devs_) if (!d.keyboard && d.connected && !(scripted && d.isSwitch)) v.push_back(&d);   // scripted tests: not the real ones
+  std::stable_sort(v.begin(), v.end(), [](const Device* a, const Device* b) { return a->key < b->key; });
+  std::vector<int> ids; for (const Device* d : v) ids.push_back(d->id);
+  return ids;
+}
+
+PadProfile Input::guess(Device& d) const {
   SDL_JoystickGUID g = SDL_JoystickGetGUIDFromString(d.guid.c_str());
   char* m = SDL_GameControllerMappingForGUID(g);
   std::string mapping = m ? m : "";
   if (m) SDL_free(m);
-  return seedFromMapping(d.guid, d.name, mapping, d.naxes, d.nbuttons, d.nhats);
+  PadProfile p = seedFromMapping(d.guid, d.name, mapping, d.naxes, d.nbuttons, d.nhats);
+  if (d.isSwitch) {   // SDL names buttons by place; here the letters printed on them count: A is A
+    p.b[(int)Logical::A] = Binding{BindKind::Button, 1, 1, 0, 1}; p.b[(int)Logical::B] = Binding{BindKind::Button, 0, 1, 0, 1};
+    p.b[(int)Logical::Z] = Binding{BindKind::Axis, 4, 1, 0.f, 1.f};
+  }
+  return p;
 }
 
 void Input::applyProfile(Device& d) {
   if (d.keyboard || !cfg) return;
   PadProfile* p = profileFor(d);
+  if (p && d.isSwitch) {   // an older version saved a wrong guess for these pads when the setup was skipped: forget it
+    const PadProfile bad = defaultGuess(d.guid, d.name, d.naxes, d.nbuttons, d.nhats); bool same = true;
+    for (int i = 0; i < LOGICAL_COUNT; i++) same &= p->b[i] == bad.b[i];
+    if (same) { cfg->pads.erase(d.key); cfg->pads.erase(d.guid); cfg->pads.erase(d.guid + "#2"); p = nullptr; }
+  }
   if (!p) {
-    PadProfile g = guessFor(d);
+    PadProfile g = guess(d);
     g.known = false;
+    if (d.isSwitch) { cfg->pads[d.key] = g; d.needsSetup = false; return; }   // ready to play, no setup needed
     cfg->pads[d.key] = g;
     d.needsSetup = true;
   } else d.needsSetup = !p->known;
@@ -136,6 +158,7 @@ void Input::readRaw(Device& d) {
   if (!d.js) return;
   d.raw.axes.resize(d.naxes); d.raw.buttons.resize(d.nbuttons); d.raw.hats.resize(d.nhats);
   for (int i = 0; i < d.naxes; i++) d.raw.axes[i] = std::max(-1.f, SDL_JoystickGetAxis(d.js, i) / 32767.f);
+  if (d.isSwitch) for (int i = 4; i < std::min(6, d.naxes); i++) d.raw.axes[i] = std::max(0.f, d.raw.axes[i]);   // triggers read 0 until first touched, then rest at -1: only the pressed half counts
   for (int i = 0; i < d.nbuttons; i++) d.raw.buttons[i] = SDL_JoystickGetButton(d.js, i);
   for (int i = 0; i < d.nhats; i++) d.raw.hats[i] = SDL_JoystickGetHat(d.js, i);
 }
@@ -191,14 +214,27 @@ void Input::poll() {
       if (e.type == SDL_JOYDEVICEADDED) addJoystick(e.jdevice.which);
       else if (e.type == SDL_JOYDEVICEREMOVED) removeJoystick(e.jdevice.which);
     }
+    // a pad that could not be opened at first (still waking up) gets another chance every second
+    if (const double now = SDL_GetTicks() / 1000.0; now >= nextScan_) {
+      nextScan_ = now + 1.0;
+      for (int i = 0; i < SDL_NumJoysticks(); i++) { const Device* d = find(SDL_JoystickGetDeviceInstanceID(i)); if (!d) addJoystick(i); }
+    }
   }
   for (Device& d : devs_) {
     d.prev = d.frame;
     if (d.keyboard) { if (useKeyboard) readKeyboard(d); else d.frame = PadFrame{}; continue; }
     if (!d.connected || !d.js) continue;
     readRaw(d);
+    if (SDL_GetTicks() / 1000.0 - d.born < 1.5) {       // just woke up: triggers settle at -1, sticks near 0
+      for (size_t i = 0; i < d.raw.axes.size(); i++) if (std::fabs(d.raw.axes[i]) < 0.35f || (i >= 4 && d.raw.axes[i] < -0.9f)) { d.rest.axes.resize(d.raw.axes.size()); d.rest.axes[i] = d.raw.axes[i]; }
+    }
     PadProfile* p = profileFor(d);
     if (p) d.frame = evalProfile(*p, d.raw);
+    if (d.isSwitch && p && !p->known) {   // built-in layout: either trigger is Z, and the cross walks too
+      d.frame.z |= d.raw.axes.size() > 5 && d.raw.axes[5] > 0.5f;
+      auto b = [&](int i) { return i < (int)d.raw.buttons.size() && d.raw.buttons[i]; };
+      if (b(11) || b(12) || b(13) || b(14)) { d.frame.sx = (float)(b(14) - b(13)); d.frame.sy = (float)(b(11) - b(12)); }
+    }
   }
   // what was touched last?
   for (const Device& d : devs_) {

@@ -23,8 +23,10 @@ struct Device {
   int naxes = 0, nbuttons = 0, nhats = 0;
   _SDL_Joystick* js = nullptr;
   RawPad raw, rest;
+  double born = 0;            // when it was plugged in: until it is awake its axes read 0, not their true rest
   PadFrame frame, prev;
   bool needsSetup = false;    // no saved profile yet
+  bool isSwitch = false;      // talks like a Switch Pro Controller (the Retro-Bit Tribute64 does): its buttons are known
 };
 
 // keyboard players: the frame for a set of pressed keys, and what is printed on the keys (0-3 up down left right, 4.. as Btn)
@@ -54,6 +56,8 @@ class Input {
   void readKeyboard(Device& d);
   const std::vector<InputEvent>& events() const { return events_; }
   std::string describe() const;
+  std::vector<int> pads() const;   // connected gamepads, always in the same order (by serial number)
+  PadProfile guess(Device& d) const;   // the best layout without asking
 
   // pad setup: used by the wizard scene and tests
   PadProfile* profileFor(Device& d);
@@ -75,6 +79,7 @@ class Input {
   void addJoystick(int deviceIndex);
   void removeJoystick(int instanceId);
   void readRaw(Device& d);
+  double nextScan_ = 0;
   std::string uniqueKey(const std::string& guid, int instanceId) const;
 };
 

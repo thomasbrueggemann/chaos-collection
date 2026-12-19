@@ -59,6 +59,7 @@ class App {
   Screen screen = Screen::Title;
   float screenT = 0;
   Slot slot[2];
+  bool swapPads = false;   // two gamepads: who is player 1
   bool buddyMode = false;
   int buddyOrderPick = 0;
   int shiftPick = 1;
