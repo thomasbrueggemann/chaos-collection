@@ -94,7 +94,7 @@ PadProfile* Input::profileFor(Device& d) {
 }
 
 std::vector<int> Input::pads() const {
-  std::vector<const Device*> v; for (const Device& d : devs_) if (!d.keyboard && d.connected && !(scripted && d.isSwitch)) v.push_back(&d);   // scripted tests: not the real ones
+  std::vector<const Device*> v; for (const Device& d : devs_) if (!d.keyboard && d.connected && !(scripted && d.key.find('@') != std::string::npos)) v.push_back(&d);   // scripted tests: not the real ones
   std::stable_sort(v.begin(), v.end(), [](const Device* a, const Device* b) { return a->key < b->key; });
   std::vector<int> ids; for (const Device* d : v) ids.push_back(d->id);
   return ids;
@@ -108,7 +108,9 @@ PadProfile Input::guess(Device& d) const {
   PadProfile p = seedFromMapping(d.guid, d.name, mapping, d.naxes, d.nbuttons, d.nhats);
   if (d.isSwitch) {   // SDL names buttons by place; here the letters printed on them count: A is A
     p.b[(int)Logical::A] = Binding{BindKind::Button, 1, 1, 0, 1}; p.b[(int)Logical::B] = Binding{BindKind::Button, 0, 1, 0, 1};
-    p.b[(int)Logical::Z] = Binding{BindKind::Axis, 4, 1, 0.f, 1.f};
+    p.b[(int)Logical::L] = Binding{BindKind::Axis, 4, 1, 0.f, 1.f};          // as measured on a real Tribute64
+    const std::pair<Logical, int> real[] = {{Logical::Z, 9}, {Logical::R, 10}, {Logical::CUp, 8}, {Logical::CDown, 2}, {Logical::CLeft, 3}, {Logical::CRight, 7}, {Logical::Start, 6}};
+    for (auto [l, i] : real) p.b[(int)l] = Binding{BindKind::Button, i, 1, 0, 1};
   }
   return p;
 }
@@ -117,9 +119,11 @@ void Input::applyProfile(Device& d) {
   if (d.keyboard || !cfg) return;
   PadProfile* p = profileFor(d);
   if (p && d.isSwitch) {   // an older version saved a wrong guess for these pads when the setup was skipped: forget it
-    const PadProfile bad = defaultGuess(d.guid, d.name, d.naxes, d.nbuttons, d.nhats); bool same = true;
+    const PadProfile bad = defaultGuess(d.guid, d.name, d.naxes, d.nbuttons, d.nhats); bool same = true, broken = false;
     for (int i = 0; i < LOGICAL_COUNT; i++) same &= p->b[i] == bad.b[i];
-    if (same) { cfg->pads.erase(d.key); cfg->pads.erase(d.guid); cfg->pads.erase(d.guid + "#2"); p = nullptr; }
+    auto pair = [&](Logical a, Logical b) { const Binding &x = p->b[(int)a], &y = p->b[(int)b]; return x.kind == y.kind && x.index == y.index && x.dir == -y.dir; };
+    broken = !pair(Logical::StickUp, Logical::StickDown) || !pair(Logical::StickLeft, Logical::StickRight) || p->b[0].index == p->b[2].index || p->b[(int)Logical::A] == p->b[(int)Logical::B];   // no pad can be like that
+    if (same || broken) { cfg->pads.erase(d.key); cfg->pads.erase(d.guid); cfg->pads.erase(d.guid + "#2"); p = nullptr; }
   }
   if (!p) {
     PadProfile g = guess(d);
@@ -230,8 +234,8 @@ void Input::poll() {
     }
     PadProfile* p = profileFor(d);
     if (p) d.frame = evalProfile(*p, d.raw);
-    if (d.isSwitch && p && !p->known) {   // built-in layout: either trigger is Z, and the cross walks too
-      d.frame.z |= d.raw.axes.size() > 5 && d.raw.axes[5] > 0.5f;
+    if (d.isSwitch && p && !p->known) {   // built-in layout: a second stick works as the C buttons, and the cross walks too
+      if (d.raw.axes.size() > 3) { d.frame.cr |= d.raw.axes[2] > 0.6f; d.frame.cl |= d.raw.axes[2] < -0.6f; d.frame.cd |= d.raw.axes[3] > 0.6f; d.frame.cu |= d.raw.axes[3] < -0.6f; }
       auto b = [&](int i) { return i < (int)d.raw.buttons.size() && d.raw.buttons[i]; };
       if (b(11) || b(12) || b(13) || b(14)) { d.frame.sx = (float)(b(14) - b(13)); d.frame.sy = (float)(b(11) - b(12)); }
     }

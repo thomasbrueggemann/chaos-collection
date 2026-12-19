@@ -1,0 +1,74 @@
+# two Tribute64 pads are set up one after the other
+pad 1 switch
+pad 2 switch
+wait 2
+tap DOWN
+tap DOWN
+tap DOWN
+tap F
+until wizard
+wait 0.8
+shot pick
+pad 1 btn 1
+wait 1
+pad 1 axis 1 -1
+wait 0.7
+pad 1 axis 1 1
+wait 0.7
+pad 1 axis 0 -1
+wait 0.7
+pad 1 btn 1
+wait 0.7
+pad 1 btn 1
+wait 0.7
+shot taken
+pad 1 btn 0
+wait 0.7
+pad 1 btn 9
+wait 0.7
+pad 1 axis 4 1
+wait 0.7
+pad 1 btn 10
+wait 0.7
+pad 1 btn 8
+wait 0.7
+pad 1 btn 2
+wait 0.7
+pad 1 btn 3
+wait 0.7
+pad 1 btn 7
+wait 0.7
+pad 1 btn 6
+wait 0.7
+wait 1.6
+expect wizard
+shot pick_next
+pad 2 btn 1
+wait 1
+pad 2 axis 1 -1
+wait 0.7
+pad 2 axis 0 -1
+wait 0.7
+pad 2 btn 1
+wait 0.7
+pad 2 btn 0
+wait 0.7
+pad 2 btn 9
+wait 0.7
+pad 2 axis 4 1
+wait 0.7
+pad 2 btn 10
+wait 0.7
+pad 2 btn 8
+wait 0.7
+pad 2 btn 2
+wait 0.7
+pad 2 btn 3
+wait 0.7
+pad 2 btn 7
+wait 0.7
+pad 2 btn 6
+wait 0.7
+wait 1.6
+until title 5
+expect layout

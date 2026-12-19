@@ -1,4 +1,5 @@
 #pragma once
+#include <set>
 // The windowed application: screens, input routing, the fixed-step loop, rendering of viewports.
 #include "app/args.hpp"
 #include "app/config.hpp"
@@ -32,6 +33,8 @@ struct Nav {
 };
 
 struct WizardState {
+  bool pick = false, pickArmed = false; std::set<int> finished;   // several pads: press a button on the one to set up
+  int dups = 0;
   int devId = 0;
   int step = 0;            // index into Logical
   Capture cap;
@@ -205,6 +208,7 @@ class App {
   void resultsFrame(float dt);
   void settingsFrame(float dt);
   void wizardFrame(float dt);
+  void wizardPick(float dt);
   void wizardBegin(int devId, int returnTo);
   void sillyPress(const Nav& n, V3 where);
   void drawStageBackdrop(const std::function<void(DrawCtx&)>& fn, Color top, Color bot, V3 camPos, V3 camTgt, float fov, const std::function<void(int, int)>& sky = {});

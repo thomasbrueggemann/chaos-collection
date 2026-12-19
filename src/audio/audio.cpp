@@ -2,6 +2,8 @@
 #include "core/util.hpp"
 #include <cstdio>
 #include <cstring>
+#include <atomic>
+#include <thread>
 
 namespace cc {
 
@@ -20,6 +22,13 @@ bool Audio::init(bool enable) {
   InitAudioDevice();
   if (!IsAudioDeviceReady()) { enabled = false; return false; }
   slots_.resize(SFX_COUNT);
+  SetAudioStreamBufferSizeDefault(16384);      // a third of a second of music in hand: a slow picture must not be heard
+  {                                            // every sound is made now, on all cores, never in the middle of the game
+    std::vector<Pcm> pcm(SFX_COUNT); std::atomic<int> at{0}; std::vector<std::thread> pool;
+    for (int k = 0; k < 8; k++) pool.emplace_back([&] { for (int i; (i = at++) < (int)SFX_COUNT;) pcm[(size_t)i] = synthSfx((Sfx)i); });
+    for (std::thread& th : pool) th.join();
+    for (int i = 0; i < (int)SFX_COUNT; i++) if (!pcm[(size_t)i].s.empty()) load(slots_[(size_t)i], pcm[(size_t)i]);
+  }
   for (int i = 0; i < (int)MusicKind::COUNT; i++) {
     Pcm p = synthMusic((MusicKind)i);
     music_[i].bytes = wavBytes(p);
@@ -31,8 +40,7 @@ bool Audio::init(bool enable) {
   return true;
 }
 
-void Audio::load(Slot& s, Sfx id) {
-  Pcm p = synthSfx(id);
+void Audio::load(Slot& s, const Pcm& p) {
   std::vector<short> store;
   Wave w = toWave(p, store);
   s.snd = LoadSoundFromWave(w);
@@ -82,7 +90,7 @@ void Audio::play(Sfx id, float vol, float pitch, float pan) {
   int i = (int)id;
   if (i < 0 || i >= (int)slots_.size()) return;
   Slot& s = slots_[i];
-  if (!s.ok && s.alias.empty()) { load(s, id); if (!s.ok) return; }
+  if (!s.ok && s.alias.empty()) return;
   if (playedThisFrame >= 6 || active_ >= 22) return;
   if (clock_ - s.last < 0.04f) return;   // same sound twice within 40 ms is mush
   s.last = clock_;

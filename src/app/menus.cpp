@@ -197,7 +197,7 @@ void App::titleFrame(float dt) {
       // set up the first real pad found, otherwise explain
       Device* pad = nullptr;
       for (Device& d : input.devices()) if (!d.keyboard && d.connected) { pad = &d; if (d.id == pickedDev) break; }   // the pad that asked, else the last one
-      if (pad) wizardBegin(pad->id, (int)Screen::Title);
+      if (pad) { wizardBegin(pad->id, (int)Screen::Title); wiz.pick = input.pads().size() > 1; }
       else say("No pad found. Plug it in. It will be delighted.");
     } else if (menuSel == 4) changeScreen(Screen::Settings);
     else { quitAsk = true; quitSel = 0; hotsNext.clear(); }
@@ -755,15 +755,47 @@ static void drawPadSchematic(float cx, float cy, float u, Logical hi, float t) {
   ui::text("Z (trigger)", cx, cy + 362 * u, 28 * u, WHITE, Align::Center, INK, 2);
 }
 
+// several pads: whoever presses a button gets their pad set up; a finished pad (or Esc) goes back
+void App::wizardPick(float dt) {
+  wiz.timer += dt;
+  const std::vector<int> ids = input.pads(); int hit = -1; bool any = false;
+  for (int id : ids) if (const Device* d = input.find(id); d && rawTouched(*d)) { any = true; hit = id; }
+  if (!any && wiz.timer > 0.3f) wiz.pickArmed = true;
+  if (input.pressed(KEY_ESCAPE) || ids.empty()) { changeScreen((Screen)wiz.returnTo); return; }
+  if (wiz.pickArmed && hit >= 0) {
+    audio.play(Sfx::UiSelect);
+    if (wiz.finished.count(hit)) { changeScreen((Screen)wiz.returnTo); return; }
+    const std::set<int> fin = wiz.finished; const int ret = wiz.returnTo;
+    wizardBegin(hit, ret); wiz.finished = fin; wiz.finished.insert(-1);      // -1: we came from here and go back here
+    return;
+  }
+  const float u = U(H);
+  BeginDrawing();
+  ClearBackground(C(35, 30, 85));
+  ui::sunburst(W * 0.5f, H * 0.45f, W, 32, timeS * 0.04f, C(70, 58, 150, 255), C(35, 30, 85, 255));
+  ui::text("CONTROLLER SETUP", W / 2.f, 24 * u, 90 * u, C(255, 220, 50), Align::Center, INK, 6 * u);
+  const bool more = wiz.finished.size() > 1;
+  ui::text(more ? "NEXT ONE! PRESS A BUTTON ON THE OTHER CONTROLLER" : "PRESS ANY BUTTON ON THE CONTROLLER TO SET UP", W / 2.f, 190 * u, 52 * u, WHITE, Align::Center, INK, 4 * u);
+  for (size_t i = 0; i < ids.size(); i++) {
+    const bool fin = wiz.finished.count(ids[i]) > 0; const float cw = 520 * u, cx = W / 2.f + ((float)i - (ids.size() - 1) / 2.f) * (cw + 50 * u), cy = 380 * u;
+    ui::ticket(Rectangle{cx - cw / 2, cy, cw, 300 * u}, C(255, 248, 225), i % 2 ? 0.012f : -0.012f);
+    ui::text("GAMEPAD " + std::to_string(i + 1), cx, cy + 60 * u, 64 * u, C(80, 60, 120), Align::Center, C(0, 0, 0, 0));
+    ui::text(fin ? "ALL SET!" : "PRESS ME!", cx, cy + 160 * u, 56 * u, fin ? C(70, 205, 100) : C(255, 150, 40), Align::Center, INK, 4 * u);
+  }
+  ui::text(more ? "FINISHED? PRESS A BUTTON ON THE ONE THAT IS ALL SET, OR ESC" : "ESC = BACK", W / 2.f, H - 80 * u, 34 * u, C(200, 190, 255), Align::Center, C(0, 0, 0, 0));
+  endDrawing();
+}
+
 void App::wizardFrame(float dt) {
   Device* d = input.find(wiz.devId);
   auto leave = [&]() { changeScreen((Screen)wiz.returnTo); };
+  if (wiz.pick) { wizardPick(dt); return; }
   if (!d || !d->connected) { say("The controller wandered off."); leave(); return; }
   wiz.timer += dt;
   // keyboard / other devices: Esc or B on keyboard skips with a sensible guess
-  if (input.pressed(KEY_ESCAPE)) { if (!d->isSwitch) input.saveProfile(*d, input.guess(*d)); say("Kept the normal buttons."); leave(); return; }
+  if (input.pressed(KEY_ESCAPE)) { if (!d->isSwitch) input.saveProfile(*d, input.guess(*d)); else { cfg.pads.erase(d->guid); cfg.pads[d->key] = input.guess(*d); d->needsSetup = false; cfg.save(); } say("Kept the normal buttons."); leave(); return; }
   if ((input.pressed(KEY_SPACE) || input.pressed(KEY_ENTER)) && !wiz.done) {   // this pad has no such button, or it does not react: next one
-    wiz.step++; wiz.msg.clear(); wiz.waitingRest = true; wiz.waitingRelease = false; wiz.timer = 0;
+    wiz.step++; wiz.msg.clear(); wiz.dups = 0; wiz.waitingRest = true; wiz.waitingRelease = false; wiz.timer = 0;
     if (wiz.step >= LOGICAL_COUNT) { wiz.done = true; wiz.doneT = 0; }
   }
   Logical L = (Logical)std::min(wiz.step, LOGICAL_COUNT - 1);
@@ -772,7 +804,12 @@ void App::wizardFrame(float dt) {
     bool quiet = !rawTouched(*d);
     if ((quiet && wiz.timer > 0.4f) || wiz.timer > 3.f) { input.captureRest(*d); wiz.cap.arm(d->raw); wiz.waitingRest = false; wiz.waitingRelease = false; }
   } else if (!wiz.waitingRelease) {
-    if (wiz.cap.feed(d->raw, true)) {
+    RawPad now = d->raw; const bool stickStep = wiz.step < 4;
+    if (d->isSwitch) {        // the stick is the stick and a button is a button: a bumped stick never counts as a button
+      if (stickStep) { now.buttons = wiz.cap.baseline.buttons; for (size_t i = 2; i < now.axes.size(); i++) now.axes[i] = wiz.cap.baseline.axes[i]; }
+      else for (size_t i = 0; i < 2 && i < now.axes.size(); i++) now.axes[i] = wiz.cap.baseline.axes[i];
+    }
+    if (wiz.cap.feed(now, true)) {
       wiz.waitingRelease = true; audio.play(Sfx::Ding, 0.9f, 1.f + wiz.step * 0.04f);
     }
   } else {
@@ -781,10 +818,14 @@ void App::wizardFrame(float dt) {
       Binding b = wiz.cap.result;
       // a binding already used by another control? ask again
       bool dup = false;
-      for (int i = 0; i < wiz.step; i++) if (wiz.prof.b[i] == b) dup = true;
-      if (dup && wiz.msg.empty()) { wiz.msg = "Already used! Press it again to use it for both."; audio.play(Sfx::Squeak); wiz.waitingRest = true; wiz.timer = 0; }
+      for (int i = 0; i < wiz.step; i++) { const Binding& o = wiz.prof.b[i]; if (o == b || (i < 4 && b.kind == BindKind::Axis && o.kind == BindKind::Axis && o.index == b.index)) dup = true; }
+      if (dup && ++wiz.dups >= 4) { dup = false; b = wiz.prof.b[(int)L]; }      // it really has no other button: keep the normal one
+      if (dup) { wiz.msg = wiz.step < 4 ? "That was UP or DOWN. Push it LEFT." : "That one is taken! Press a different one."; audio.play(Sfx::Squeak); wiz.waitingRest = true; wiz.timer = 0; }
       else {
-        wiz.prof.b[(int)L] = b; wiz.msg.clear(); wiz.step++;
+        wiz.prof.b[(int)L] = b; wiz.msg.clear(); wiz.dups = 0; wiz.step++;
+        if (b.kind == BindKind::Axis && (L == Logical::StickUp || L == Logical::StickLeft)) {   // the other way is simply the other way
+          Binding o = b; o.dir = -b.dir; wiz.prof.b[(int)L + 1] = o; wiz.step++;
+        }
         if (wiz.step >= LOGICAL_COUNT) { wiz.done = true; wiz.doneT = 0; }
         wiz.waitingRest = true; wiz.timer = 0;
       }
@@ -793,7 +834,11 @@ void App::wizardFrame(float dt) {
   if (wiz.done) {
     wiz.doneT += dt;
     if (wiz.doneT > 0.1f && wiz.doneT < 0.2f) { input.saveProfile(*d, wiz.prof); cfg.practiced.erase(d->key); audio.play(Sfx::Fanfare); }   // new buttons: try them out again
-    if (wiz.doneT > 1.8f) { leave(); return; }
+    if (wiz.doneT > 1.4f) {
+      wiz.finished.insert(d->id); bool open = false; for (int id : input.pads()) open |= !wiz.finished.count(id);
+      if (open && wiz.finished.count(-1)) { const std::set<int> fin = wiz.finished; const int ret = wiz.returnTo; wiz = WizardState{}; wiz.finished = fin; wiz.returnTo = ret; wiz.pick = true; wiz.devId = d->id; return; }
+      leave(); return;
+    }
   }
   float u = U(H);
   BeginDrawing();
@@ -802,7 +847,9 @@ void App::wizardFrame(float dt) {
   ui::halftone(Rectangle{0, 0, 520 * u, 380 * u}, C(255, 255, 255, 40), 22 * u, timeS, 0);
   ui::halftone(Rectangle{W - 520 * u, H - 380 * u, 520 * u, 380 * u}, C(255, 255, 255, 40), 22 * u, timeS, 3);
   ui::text("CONTROLLER SETUP", W / 2.f, 24 * u, 90 * u, C(255, 220, 50), Align::Center, INK, 6 * u);
-  ui::text(d->name.empty() ? "Mystery Controller" : d->name, W / 2.f, 120 * u, 32 * u, WHITE, Align::Center, INK, 3 * u);
+  std::string padName = d->name.empty() ? "Mystery Controller" : d->name;
+  if (const std::vector<int> ids = input.pads(); ids.size() > 1) for (size_t i = 0; i < ids.size(); i++) if (ids[i] == d->id) padName = "GAMEPAD " + std::to_string(i + 1);
+  ui::text(padName, W / 2.f, 120 * u, 32 * u, WHITE, Align::Center, INK, 3 * u);
   if (wiz.done) {
     ui::text("ALL SET!", W / 2.f, H * 0.42f, 160 * u, C(120, 255, 160), Align::Center, INK, 8 * u);
     ui::text("(saved. you will never see this again. probably.)", W / 2.f, H * 0.62f, 34 * u, WHITE, Align::Center, INK, 3 * u);

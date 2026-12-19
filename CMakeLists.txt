@@ -16,6 +16,7 @@ FetchContent_Declare(raylib
   GIT_TAG 6.0
   GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(raylib)
+target_compile_definitions(raylib PRIVATE AUDIO_DEVICE_PERIOD_SIZE_IN_FRAMES=1024)   # 21 ms: TVs and projectors stutter with 10
 
 find_package(SDL2 QUIET)
 if(NOT SDL2_FOUND)

@@ -338,7 +338,7 @@ Pcm make(Sfx id) {
     case Sfx::AngryGibber: {   // rapid, low, rough: "GRAH-BRO-GROR-NAH!"
       Buf a = gibberish(155.f, 9, seed + 3, 0.8f, 0.62f);
       for (float& x : a.v) x = std::tanh(x * 2.6f);
-      Buf g = gen(a.n() / SR, [&](float t, size_t) { static float ph = 0; ph += (62.f + 9.f * std::sin(t * 40.f)) / SR; return saw(ph) * 0.12f * (0.5f + 0.5f * std::sin(t * 31.f)); });
+      Buf g = gen(a.n() / SR, [&](float t, size_t) { static thread_local float ph = 0; ph += (62.f + 9.f * std::sin(t * 40.f)) / SR; return saw(ph) * 0.12f * (0.5f + 0.5f * std::sin(t * 31.f)); });
       a.mix(g, 0.f); return finish(a, 0.7f); }
     case Sfx::SlipperWhoosh: {   // flup-flup-flup through the air
       Noise nn(seed); BP b; float ph = 0;

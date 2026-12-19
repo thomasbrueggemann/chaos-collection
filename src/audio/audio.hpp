@@ -42,7 +42,7 @@ class Audio {
   void stopAll();
   float clock_ = 0;
   int active_ = 0;
-  void load(Slot& s, Sfx id);
+  void load(Slot& s, const Pcm& p);
 };
 
 }  // namespace cc

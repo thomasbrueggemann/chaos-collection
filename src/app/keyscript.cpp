@@ -32,6 +32,16 @@ void App::scriptLoad() {
 void App::scriptPad(const std::vector<std::string>& c, int& phase, float& wait) {
   static std::map<std::string, int> pads;
   const std::string no = c.size() > 1 ? c[1] : "", what = c.size() > 2 ? c[2] : "", which = c.size() > 3 ? c[3] : "";
+  if (what == "switch") {          // one that talks like the real Tribute64
+    const int id = pads[no] = input.attachVirtual(6, 20, 0); Device* d = input.find(id); if (!d) { phase = -1; return; }
+    cfg.pads.erase(d->key); d->isSwitch = true; input.applyProfile(*d); return;
+  }
+  if (what == "btn" || what == "axis") {   // raw: pad 1 btn 9, pad 1 axis 1 -1
+    if (!pads.count(no)) { phase = -1; return; }
+    const int i = std::atoi(which.c_str()); const bool on = phase == 0;
+    if (what == "btn") input.setVirtualButton(pads[no], i, on); else input.setVirtualAxis(pads[no], i, on ? std::stof(c[4]) : i >= 4 ? -1.f : 0.f);
+    phase = on ? 1 : 0; wait = 0.15f; return;
+  }
   if (what == "on") {
     const int id = pads[no] = input.attachVirtual(2, LOGICAL_COUNT, 0); Device* d = input.find(id); if (!d) { phase = -1; return; }
     PadProfile p; for (int l = 0; l < LOGICAL_COUNT; l++) p.b[(size_t)l] = Binding{BindKind::Button, l, 1, 0.f, 1.f};
@@ -89,6 +99,11 @@ void App::scriptFrame(float dt) {
     else if (w == "duo") ok = screen == Screen::Play && a.ctl == Ctl::Human && b.ctl == Ctl::Human && a.dev != b.dev;
     else if (w == "mark") { markA = a.pos; markB = b.pos; ok = true; }
     else if (w == "moved") { const float d0 = distXZ(a.pos, markA), d1 = distXZ(b.pos, markB); ok = arg(2, "1") == "1" ? d0 > 1.f && (b.ctl != Ctl::Human || d1 < 0.5f) : d1 > 1.f && d0 < 0.5f; }   // only this player walked since the mark
+    else if (w == "layout") {   // both pads: every control where it was put, and the stick goes all four ways
+      ok = true; int n = 0;
+      for (int id : input.pads()) { Device* d = input.find(id); const PadProfile* p = input.profileFor(*d); const PadProfile g = input.guess(*d); n++; ok &= p && p->known; for (int i = 0; p && i < LOGICAL_COUNT; i++) ok &= p->b[i] == g.b[i]; }
+      ok &= n == 2;
+    }
     else if (w == "hints") ok = firstDone == 7 && cfg.hinted;
     else ok = screenName() == w;
     if (ok) next(0); else fail("is not so");
