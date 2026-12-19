@@ -26,6 +26,7 @@ class Audio {
   int sounding() const;             // voices, music and engine that are audible right now
   static constexpr float HUSH = 0.1f;
   void update(float dt);
+  void report() const;              // gaps the sound card saw (CC_AUDIOLOG)
   int playedThisFrame = 0;
   long totalPlayed = 0;
   void applyVolumes();
@@ -33,8 +34,6 @@ class Audio {
  private:
   struct Slot { Sound snd{}; std::vector<Sound> alias; int next = 0; bool ok = false; float last = -1; };
   std::vector<Slot> slots_;
-  struct Mus { Music m{}; std::vector<unsigned char> bytes; bool ok = false; };
-  Mus music_[(int)MusicKind::COUNT];
   int curMusic_ = -1, wantMusic_ = -1;
   float musicFade_ = 0, tempo_ = 1;
   float engineVol_ = 0, engineRpm_ = 0; bool engineOn_ = false;
