@@ -225,3 +225,28 @@ quick, like 1 minute, nothing crazy. There's not really rewards needed. Maybe a 
 - All ticked, skipped, or after about 90 seconds: on to the game. No medals, scores, ghost characters or cooperative tasks.
 - A little fun: the normal silly sounds and reactions of the game, and Boss Bruno asleep in a deckchair who wakes up at every honk.
 - Tests: finish by scripted input on pad and keyboard, skip, one and two players, pad disconnect; headless shift results unchanged.
+
+## Button prompts (added by the user)
+"when a gamepad is connected, we should show the actual keys on the gamepad. when we play with keyboard it should show the keyboard keys"
+- Every prompt shows the device that controls that player, per player in split screen, and switches at once when the device changes.
+- Pad: real Tribute64 labels, colours and shapes. Keyboard: keycaps with that player's real keys, as printed on the user's layout.
+- Applies to the HUD, menus, pause, garage, results, phone screens, practice yard, hints and every text that names a button.
+
+## More fun and chaos in play (added by the user: "we need something more fun and chaotic happening during the gameplay")
+Measured: a shift already has 35-50 small events, one every 12-16 s, but they are small, short, often off screen and unconnected. So: fewer
+random pings, more BIG moments the player sees, causes, and can make worse or better. Quality of laughs, not event count.
+- **Set pieces**: 8-10 new ones, 2-3 per shift plus one finale near the dump, each 15-40 s, filling the screen, changing the street and
+  what the players do. Build-up (a sound, a shadow, a wobble) -> blow-up -> silly aftermath that stays visible. Ideas, pick the funniest:
+  a giant rubber duck rolling down the street; the truck overeats and burps everything back in a fountain; a trampoline delivery gone wrong, so
+  everyone and all bins bounce; a foam flood from a washing machine, with sliding; a runaway ice-cream van chased by the whole
+  neighbourhood; an inflatable castle that takes off with someone hanging on; a magnet that sticks all metal bins to the truck (and the robot);
+  garden gnomes on the march to free a gnome; a pudding lorry; a goose parade that ignores traffic; low gravity from a leaking helium tank.
+- **Chain reactions**: simple general rules instead of scripts: foam makes slippery, wind moves light things, bouncy things launch, beans
+  make gas, gas plus fire makes a (cartoon) rocket truck, animals follow food, magnets pull metal. Events should set each other off; things
+  the players do (throw, feed, honk) must be able to start, steer and end them.
+- **Player toys**: a few found items that are fun to use at once, e.g. leaf blower, plunger, banana box, whoopee cushion, megaphone.
+- **The truck reacts big**: wrong food has a clear, strong, short effect (hiccups hop the truck, chilli gives a flame burp, soap blows bubbles).
+- **Pace**: first laugh within 15 s of the shift, for a player who does nothing too; first set piece within 60-90 s; then calm - build - peak, with
+  real quiet gaps. Never two set pieces at once unless one causes the other. Stay in view: start near the players, camera gives a short look, no lost control.
+- **Fair**: chaos costs a laugh, rarely the shift. Control is back in 2-3 s. Kid and easy mode: as much chaos, fewer penalties. No violence, nothing
+  mean or scary. Fits with phone calls: none starts during a call or the 10 s around it.

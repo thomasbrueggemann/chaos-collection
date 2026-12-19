@@ -329,6 +329,7 @@ static void testRage() {
 
 #include "phone_tests.inc"
 #include "practice_tests.inc"
+#include "keys_tests.inc"
 
 int main(int argc, char** argv) {
   if (argc > 3 && std::string(argv[1]) == "--phone-server") return phoneServerRun(argv[2], argv[3]);   // by hand, see README
@@ -341,6 +342,7 @@ int main(int argc, char** argv) {
   testRage();
   testPhone();
   testPractice();
+  testKeys();
   std::printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

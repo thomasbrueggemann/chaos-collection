@@ -2,7 +2,9 @@
 // Devices: SDL2 joysticks (no SDL video) plus two keyboard clusters. Produces PadFrames.
 #include "app/config.hpp"
 #include "input/pad.hpp"
+#include "raylib.h"
 #include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -27,7 +29,8 @@ struct Device {
 
 // keyboard players: the frame for a set of pressed keys, and what is printed on the keys (0-3 up down left right, 4.. as Btn)
 PadFrame keyboardFrame(int dev, const std::function<bool(int)>& down);
-const char* keyLabel(int dev, int i);
+std::string keyLabel(int dev, int i);                      // as printed on the keyboard in use
+extern std::function<std::string(int)> keyNameOf;          // raylib key -> printed letter (tests put another layout here)
 
 struct InputEvent { enum K { Added, Removed } k; int id; };
 
@@ -40,6 +43,15 @@ class Input {
   void poll();                   // pump SDL, evaluate frames (call once per rendered frame)
   std::vector<Device>& devices() { return devs_; }
   Device* find(int id);
+  // one person at the keyboard drives with both key sets (and the space bar as A); split: two people, one set each
+  bool splitKeys = false;
+  int lastDev = DEV_KB0;         // the device touched last: screens show its buttons
+  bool down(int key) const, pressed(int key) const;
+  struct Mouse { Vector2 pos{}; bool moved = false, click = false; } mouse;
+  bool mouseOn = true;
+  // scripted keyboard and mouse (tests): when on, the real ones are ignored
+  bool scripted = false; std::set<int> keys, keysPrev; Vector2 scriptMouse{-1, -1}; bool scriptClick = false;
+  void readKeyboard(Device& d);
   const std::vector<InputEvent>& events() const { return events_; }
   std::string describe() const;
 
@@ -58,12 +70,11 @@ class Input {
 
  private:
   std::vector<Device> devs_;
-  std::vector<InputEvent> events_;
-  bool sdlOk_ = false;
+  std::vector<InputEvent> pending_, events_;
+  bool sdlOk_ = false, touched_ = false;
   void addJoystick(int deviceIndex);
   void removeJoystick(int instanceId);
   void readRaw(Device& d);
-  void readKeyboard(Device& d);
   std::string uniqueKey(const std::string& guid, int instanceId) const;
 };
 

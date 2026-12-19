@@ -26,6 +26,7 @@ struct Config {
   bool qualityAuto = true;            // the game may lower the quality by itself when the frame rate cannot keep up (off once the player picks one)
   int renderScale = 100;              // percent of native resolution (50..200)
   std::set<std::string> practiced;    // pads (and "keyboard") that have been through the practice yard
+  bool hinted = false;                // has grabbed, fed and crushed alone once: no more hints
   bool phoneOn = true;                // characters may ring the player's phone
   std::map<std::string, PadProfile> pads;   // by GUID (+ suffix when two pads share one)
 

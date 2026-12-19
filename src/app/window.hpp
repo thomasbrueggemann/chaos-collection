@@ -8,4 +8,6 @@ namespace cc {
 void openWindow(int w, int h, const char* title, bool fit, unsigned flags);
 // Re-fit an open window to the usable area of the monitor it is on.
 void fitWindowToMonitor(int wantW, int wantH);
+// Ask for the keyboard: a program started from a terminal may open behind it.
+void bringToFront();
 }  // namespace cc

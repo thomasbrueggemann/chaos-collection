@@ -1,0 +1,24 @@
+# someone who only knows the ENTER key
+wait 1
+shot title_keys
+tap ENTER
+until join
+wait 0.5
+shot join_choice
+tap ENTER
+until select
+shot select_keys
+tap ENTER
+tap ENTER
+wait 1.5
+shot after_select
+repeat ENTER shift 90
+expect solo
+wait 4
+shot first_grab
+follow hints 120
+expect hints
+shot hints_done
+tap ESC
+expect pause
+shot pause_keys

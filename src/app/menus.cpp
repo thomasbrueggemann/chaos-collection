@@ -1,5 +1,6 @@
 // Title, join, character select, garage, results, settings, pad wizard and pause screens.
 #include "app/app.hpp"
+#include "app/guide.hpp"
 #include <cstdio>
 #include "rlgl.h"
 
@@ -157,10 +158,6 @@ void App::sillyPress(const Nav& n, V3 where) {
 
 static void backdropTint(App& a, float alpha) { DrawRectangle(0, 0, a.W, a.H, C(20, 15, 40, (int)(alpha * 255))); }
 
-static void drawMenuRow(float x, float y, float w, float h, const std::string& label, const std::string& value, bool sel, bool arrows, float t, Color swatch = Color{0, 0, 0, 0}) {
-  ui::comicButton(Rectangle{x, y, w, h}, label, value, ui::iconForLabel(label), sel, arrows, t, swatch);
-}
-
 // ---------------------------------------------------------------- title
 void App::titleFrame(float dt) {
   sillyT = std::max(0.f, sillyT - dt);
@@ -171,8 +168,16 @@ void App::titleFrame(float dt) {
     if (!d.connected) continue;
     Nav n = nav(d, dt);
     sillyPress(n, V3{});
-    if (n.up) { menuSel = (menuSel + count - 1) % count; audio.play(Sfx::UiMove); }
-    if (n.down) { menuSel = (menuSel + 1) % count; audio.play(Sfx::UiMove); }
+    if (d.id == DEV_KB0) mouseRows(n, quitAsk ? quitSel : menuSel);
+    if (quitAsk) {
+      if (n.up || n.down || n.left || n.right) { quitSel ^= 1; audio.play(Sfx::UiMove); }
+      if (n.b || ((n.a || n.start) && quitSel == 0)) { quitAsk = false; audio.play(Sfx::UiSelect); break; }
+      if (n.a || n.start) { quit = true; break; }
+      continue;
+    }
+    if (n.up && menuSel > 0) { menuSel--; audio.play(Sfx::UiMove); }                 // no way around the end: up on PLAY stays on PLAY
+    if (n.down && menuSel < count - 1) { menuSel++; audio.play(Sfx::UiMove); }
+    if (n.b) { menuSel = count - 1; ok = true; break; }
     if (n.a || n.start) { ok = true; pickedDev = d.id; }
   }
   audio.setMusic((int)MusicKind::Menu, 1.f);
@@ -195,7 +200,7 @@ void App::titleFrame(float dt) {
       if (pad) wizardBegin(pad->id, (int)Screen::Title);
       else say("No pad found. Plug it in. It will be delighted.");
     } else if (menuSel == 4) changeScreen(Screen::Settings);
-    else quit = true;
+    else { quitAsk = true; quitSel = 0; hotsNext.clear(); }
   }
   float u = U(H);
   float bounce = std::sin(timeS * 2.2f) * 0.25f;
@@ -234,14 +239,28 @@ void App::titleFrame(float dt) {
   float mw = 520 * u, mh = 64 * u, mx = W / 2.f - mw / 2.f - 360 * u, my = H * 0.525f;
   if (mx < 20) mx = 20;
   for (int i = 0; i < count; i++) {
-    drawMenuRow(mx, my + i * (mh + 9 * u), mw, mh, items[i], i == 2 && desk.ready ? "Ready!" : "", i == menuSel, false, timeS);
+    menuRow(i, Rectangle{mx, my + i * (mh + 9 * u), mw, mh}, items[i], i == 2 && desk.ready ? "Ready!" : "", i == menuSel, false, i == 1 ? ui::Icon::Fist : ui::Icon::None);
   }
-  ui::text("Press the buttons. All of them. It's allowed.", W / 2.f, H - 60 * u, 28 * u, WHITE, Align::Center, INK, 3 * u);
   if (toastT > 0) ui::text(toast, W / 2.f, H - 110 * u, 30 * u, C(255, 240, 120), Align::Center, INK, 3 * u);
   int padCount = 0; for (Device& d : input.devices()) if (!d.keyboard && d.connected) padCount++;
-  char b[96]; std::snprintf(b, sizeof b, "%d controller%s detected + keyboard", padCount, padCount == 1 ? "" : "s");
-  ui::text(b, W - 20 * u, 20 * u, 26 * u, WHITE, Align::Right, INK, 3 * u);
-  EndDrawing();
+  char b[96]; std::snprintf(b, sizeof b, "%d controller%s + keyboard", padCount, padCount == 1 ? "" : "s");
+  if (padCount) ui::text(b, W - 20 * u, 20 * u, 26 * u, WHITE, Align::Right, INK, 3 * u);
+  else for (int i = 0; i < 2; i++) {   // no pads: who plays with which keys
+    const Device* d = input.find(i ? DEV_KB1 : DEV_KB0); const float x = W - 400 * u, y = (24 + i * 124) * u;
+    DrawRectangleRounded(Rectangle{x - 4 * u, y - 4 * u, 388 * u, 116 * u}, 0.25f, 8, INK); DrawRectangleRounded(Rectangle{x, y, 380 * u, 108 * u}, 0.23f, 8, i ? C(140, 90, 220) : C(232, 70, 70));
+    ui::text(i ? "PLAYER 2" : "PLAYER 1", x + 16 * u, y + 36 * u, 36 * u, WHITE, Align::Left, INK, 3 * u);
+    drawGlyph(d, Btn::COUNT, x + 236 * u, y + 54 * u, 46 * u); drawGlyph(d, Btn::A, x + 334 * u, y + 54 * u, 32 * u);
+  }
+  if (quitAsk) {
+    hotsNext.clear(); DrawRectangle(0, 0, W, H, C(20, 15, 40, 170));
+    const float qw = 760 * u, qx = (W - qw) / 2, qy = H * 0.28f;
+    ui::ticket(Rectangle{qx, qy, qw, 420 * u}, C(255, 248, 225), -0.008f);
+    ui::logoText("REALLY QUIT?", W / 2.f, qy + 26 * u, 92 * u, C(255, 220, 50), INK, timeS, 3.f);
+    menuRow(0, Rectangle{qx + 90 * u, qy + 160 * u, qw - 180 * u, 92 * u}, "NO, KEEP PLAYING", "", quitSel == 0, false, ui::Icon::Play);
+    menuRow(1, Rectangle{qx + 90 * u, qy + 276 * u, qw - 180 * u, 92 * u}, "YES, QUIT", "", quitSel == 1, false, ui::Icon::Quit);
+  }
+  hintBar({{Tip::Move, "CHOOSE"}, {Tip::OK, "OK"}});
+  endDrawing();
 }
 
 // ---------------------------------------------------------------- join
@@ -264,36 +283,41 @@ void App::joinFrame(float dt) {
   sillyT = std::max(0.f, sillyT - dt);
   audio.setMusic((int)MusicKind::Menu, 1.f);
   bool go = false;
+  auto empty = [&]() { slot[1] = Slot{}; slot[1].ch = cfg.lastChar[1]; slot[1].col = cfg.lastCol[1]; };
+  auto join = [&](int i, int dev) { slot[i].joined = true; slot[i].buddy = false; slot[i].dev = dev; buddyMode = false; menuSel = 0; audio.play(Sfx::Ding, 1.f, i ? 1.3f : 1.f); };
+  auto act = [&]() {                                                 // player 1 confirms: the robot, a friend at the keyboard, or on we go
+    if (slot[1].joined) go = true;
+    else if (menuSel == 1) { join(1, slot[0].dev == DEV_KB0 ? DEV_KB1 : DEV_KB0); shareKeys(); }
+    else { slot[1].joined = slot[1].buddy = true; buddyMode = go = true; }
+  };
+  // somebody else at the same keyboard presses their own key
+  const bool friendKey = !input.splitKeys && slot[0].joined && slot[0].dev == DEV_KB0 && !slot[1].joined && (input.pressed(KEY_PERIOD) || input.pressed(KEY_KP_0));
+  if (friendKey) { join(1, DEV_KB1); shareKeys(); }
   for (Device& d : input.devices()) {
     if (!d.connected) continue;
     // unknown pads: any touch starts the setup wizard
     if (d.needsSetup && !d.keyboard && rawTouched(d) && screenT > 0.5f) { wizardBegin(d.id, (int)Screen::Join); return; }
     Nav n = nav(d, dt);
     sillyPress(n, V3{});
+    if (d.id == DEV_KB0 && mouseRows(n, menuSel) && slot[0].joined) { act(); break; }      // the mouse speaks for player 1
     int mine = slot[0].joined && slot[0].dev == d.id ? 0 : (slot[1].joined && !slot[1].buddy && slot[1].dev == d.id ? 1 : -1);
     if ((n.a || n.start) && mine < 0 && !d.needsSetup) {
-      if (!slot[0].joined) { slot[0].joined = true; slot[0].dev = d.id; audio.play(Sfx::Ding); }
-      else if (!slot[1].joined || slot[1].buddy) { slot[1].joined = true; slot[1].buddy = false; slot[1].dev = d.id; buddyMode = false; audio.play(Sfx::Ding, 1.f, 1.3f); }
+      if (!slot[0].joined) join(0, d.id);
+      else if (!slot[1].joined) join(1, d.id);
     } else if (mine >= 0) {
-      if (n.start || n.a) {
-        if (slot[1].joined || mine == 0) {
-          if (!slot[1].joined) { slot[1].joined = true; slot[1].buddy = true; buddyMode = true; }
-          go = true;
-        }
-      }
-      if (n.z && mine == 0 && !slot[1].joined) { slot[1].joined = true; slot[1].buddy = true; buddyMode = true; audio.play(Sfx::Fanfare, 0.7f, 1.4f); }
-      else if (n.z && mine == 0 && slot[1].buddy) { slot[1] = Slot{ }; slot[1].ch = cfg.lastChar[1]; slot[1].col = cfg.lastCol[1]; buddyMode = false; }
+      if (mine == 0 && !slot[1].joined && (n.up || n.down || n.left || n.right)) { menuSel ^= 1; audio.play(Sfx::UiMove); }
+      if (n.start || n.a) { if (mine == 0) act(); else go = true; break; }
       if (n.b) {
-        if (mine == 1) { slot[1] = Slot{}; slot[1].ch = cfg.lastChar[1]; slot[1].col = cfg.lastCol[1]; }
-        else if (slot[1].joined && !slot[1].buddy) { slot[0] = slot[1]; slot[0].ready = false; slot[1] = Slot{}; slot[1].ch = cfg.lastChar[1]; slot[1].col = cfg.lastCol[1]; }
-        else { slot[0] = Slot{}; slot[1] = Slot{}; changeScreen(Screen::Title); return; }
-        audio.play(Sfx::UiMove, 1.f, 0.8f);
+        if (mine == 1) empty();
+        else if (slot[1].joined) { slot[0] = slot[1]; slot[0].ready = false; empty(); }
+        else { slot[0] = Slot{}; empty(); changeScreen(Screen::Title); return; }
+        audio.play(Sfx::UiMove, 1.f, 0.8f); break;
       }
     }
   }
   if (go) {
     audio.play(Sfx::UiSelect);
-    if (slot[1].buddy) { slot[1].dev = -1; if (slot[1].ch == slot[0].ch) slot[1].ch = (slot[0].ch + 3) % CHAR_COUNT; }
+    if (slot[1].buddy) { slot[1].dev = -99; if (slot[1].ch == slot[0].ch) slot[1].ch = (slot[0].ch + 3) % CHAR_COUNT; }
     slot[0].ready = slot[1].ready = false;
     changeScreen(Screen::Select);
     return;
@@ -312,8 +336,8 @@ void App::joinFrame(float dt) {
   ui::halftone(Rectangle{W - 520 * u, 0, 520 * u, 380 * u}, C(20, 15, 40, 50), 22 * u, timeS, 1);
   ui::logoText("WHO'S ON THE CREW?", W / 2.f, 20 * u, 100 * u, C(255, 220, 50), INK, timeS, screenT * 1.5f);
   for (int i = 0; i < 2; i++) {
-    float cw = 520 * u, ch = 560 * u;
-    float cx = W / 2.f + (i == 0 ? -1 : 1) * (cw / 2 + 30 * u), cy = 190 * u;
+    float cw = 560 * u, ch = 520 * u;
+    float cx = W / 2.f + (i == 0 ? -1 : 1) * (cw / 2 + 30 * u), cy = 200 * u;
     Slot& s = slot[i];
     float enter = ui::easeOutBack(std::min(1.f, std::max(0.f, screenT * 2.f - i * 0.25f)));
     cy += (1.f - enter) * 700 * u;
@@ -326,49 +350,34 @@ void App::joinFrame(float dt) {
       DrawRectangleRounded(Rectangle{cx - rw2 / 2 + 10, cy - 30 * u + 5, rw2 - 20, rh2 * 0.3f}, 0.8f, 6, ui::withAlpha(WHITE, 0.3f));
       ui::text(i == 0 ? "PLAYER 1" : "PLAYER 2", cx, cy - 22 * u, 54 * u, WHITE, Align::Center, INK, 4 * u);
     }
-    if (s.joined && !s.buddy) {
-      Device* d = input.find(s.dev);
-      std::string nm = d ? (d->keyboard ? (d->id == DEV_KB0 ? "KEYBOARD: WASD + F G" : "KEYBOARD: ARROWS + . /") : d->name) : "?";
+    if (s.joined) {
+      const Device* d = input.find(s.dev);
+      std::string nm = d ? (d->keyboard ? (input.splitKeys ? "KEYBOARD" : "WHOLE KEYBOARD") : d->name) : "?";
       if (nm.size() > 30) nm = nm.substr(0, 30);
-      ui::logoText("READY!", cx, cy + 140 * u, 120 * u, C(70, 205, 100), INK, timeS, screenT * 2.f - 0.4f, (float)i);
-      ui::text(nm, cx, cy + 300 * u, 30 * u, C(80, 60, 120), Align::Center, C(0, 0, 0, 0));
-      ui::text("(B to leave)", cx, cy + 340 * u, 26 * u, C(120, 100, 150), Align::Center, C(0, 0, 0, 0));
-    } else if (s.joined && s.buddy) {
-      // robot buddy card
-      float bx = cx, by = cy + 300 * u, r = 110 * u;
-      DrawRectangleRounded(Rectangle{bx - r, by - r * 0.8f, r * 2, r * 1.6f}, 0.3f, 8, C(150, 170, 200));
-      DrawRectangleRoundedLines(Rectangle{bx - r, by - r * 0.8f, r * 2, r * 1.6f}, 0.3f, 8, INK);
-      for (int e = -1; e <= 1; e += 2) { DrawCircle((int)(bx + e * r * 0.42f), (int)(by - r * 0.1f), r * 0.34f, WHITE); DrawCircleLines((int)(bx + e * r * 0.42f), (int)(by - r * 0.1f), r * 0.34f, INK); DrawCircle((int)(bx + e * r * 0.42f + std::sin(timeS * 3 + e) * 8 * u), (int)(by - r * 0.1f), r * 0.14f, INK); }
-      DrawRectangle((int)(bx - r * 0.4f), (int)(by + r * 0.4f), (int)(r * 0.8f), (int)(8 * u), INK);
-      DrawLineEx(Vector2{bx, by - r * 0.8f}, Vector2{bx, by - r * 1.15f}, 6 * u, INK);
-      DrawCircle((int)bx, (int)(by - r * 1.2f + std::sin(timeS * 8) * 4 * u), 14 * u, C(255, 90, 90));
-      ui::text("ROBOT BUDDY", cx, cy + 90 * u, 54 * u, C(60, 100, 160), Align::Center, C(0, 0, 0, 0));
-      ui::text("Helps. Mostly.", cx, cy + 470 * u, 30 * u, C(100, 90, 140), Align::Center, C(0, 0, 0, 0));
-      ui::buttonIcon(Btn::Z, cx + 150 * u, cy + 520 * u, 22 * u);
-      ui::text("= no thanks", cx + 180 * u, cy + 500 * u, 28 * u, C(120, 100, 150), Align::Left, C(0, 0, 0, 0));
+      ui::logoText("READY!", cx, cy + 90 * u, 120 * u, C(70, 205, 100), INK, timeS, screenT * 2.f - 0.4f, (float)i);
+      ui::text(nm, cx, cy + 240 * u, 34 * u, C(80, 60, 120), Align::Center, C(0, 0, 0, 0));
+      drawGlyph(d, Btn::COUNT, cx - 120 * u, cy + 370 * u, 72 * u); drawGlyph(d, Btn::A, cx + 40 * u, cy + 370 * u, 44 * u); drawGlyph(d, Btn::B, cx + 150 * u, cy + 370 * u, 44 * u);
     } else {
-      float pulse = 1.f + std::sin(timeS * 5.f) * 0.05f;
-      ui::text("PRESS", cx, cy + 90 * u, 60 * u, WHITE, Align::Center, INK, 4 * u);
-      ui::buttonIcon(Btn::A, cx - 70 * u, cy + 230 * u, 52 * u * pulse);
-      ui::buttonIcon(Btn::START, cx + 90 * u, cy + 230 * u, 40 * u * pulse);
-      ui::text("on a controller", cx, cy + 300 * u, 34 * u, WHITE, Align::Center, INK, 3 * u);
-      if (i == 1 && slot[0].joined) {
-        ui::text("or play solo with", cx, cy + 380 * u, 34 * u, C(255, 240, 150), Align::Center, INK, 3 * u);
-        ui::buttonIcon(Btn::Z, cx - 160 * u, cy + 480 * u, 28 * u);
-        ui::text("a ROBOT BUDDY", cx + 20 * u, cy + 452 * u, 48 * u, C(160, 255, 230), Align::Center, INK, 4 * u);
-      }
+      const float pulse = 1.f + std::sin(timeS * 5.f) * 0.05f; const bool keys = i == 1 && slot[0].joined && slot[0].dev == DEV_KB0;
+      const Device* kb = input.find(keys ? DEV_KB1 : DEV_KB0), *pad = nullptr; for (const Device& d : input.devices()) if (!d.keyboard) pad = &d;
+      static const Device anyPad;
+      ui::text(i ? "2ND PLAYER? PRESS" : "PRESS", cx, cy + 80 * u, 50 * u, WHITE, Align::Center, INK, 4 * u);
+      drawGlyph(kb, Btn::A, cx - 130 * u, cy + 220 * u, 62 * u * pulse); ui::text("KEYBOARD", cx - 130 * u, cy + 290 * u, 34 * u, WHITE, Align::Center, INK, 3 * u);
+      ui::text("OR", cx, cy + 200 * u, 40 * u, C(255, 240, 150), Align::Center, INK, 3 * u);
+      drawGlyph(pad ? pad : &anyPad, Btn::A, cx + 130 * u, cy + 220 * u, 52 * u * pulse); ui::text("GAMEPAD", cx + 130 * u, cy + 290 * u, 34 * u, WHITE, Align::Center, INK, 3 * u);
+      if (keys) { drawGlyph(kb, Btn::COUNT, cx - 60 * u, cy + 410 * u, 60 * u); drawGlyph(kb, Btn::A, cx + 60 * u, cy + 410 * u, 38 * u); drawGlyph(kb, Btn::B, cx + 150 * u, cy + 410 * u, 38 * u); }
     }
   }
   if (slot[0].joined) {
-    const char* go2 = slot[1].joined ? "CONTINUE" : "SOLO WITH ROBOT BUDDY";
-    float gw = ui::textWidth(go2, 44 * u) + 150 * u, gx = W / 2.f - gw / 2, gy = H - 118 * u;
-    DrawRectangleRounded(Rectangle{gx + 6, gy + 8, gw, 86 * u}, 0.5f, 8, C(20, 15, 40, 140));
-    DrawRectangleRounded(Rectangle{gx - 4, gy - 4, gw + 8, 86 * u + 8}, 0.5f, 8, INK);
-    DrawRectangleRounded(Rectangle{gx, gy, gw, 86 * u}, 0.5f, 8, C(60, 200, 110));
-    ui::buttonIcon(Btn::START, gx + 80 * u, gy + 43 * u, 28 * u);
-    ui::text(go2, gx + 140 * u + (gw - 150 * u) * 0.5f, gy + 17 * u, 44 * u, WHITE, Align::Center, INK, 4 * u);
+    const float bh = 104 * u, by = H - 196 * u;
+    if (slot[1].joined) menuRow(0, Rectangle{W / 2.f - 260 * u, by, 520 * u, bh}, "LET'S GO!", "", true, false, ui::Icon::Flag);
+    else {
+      menuRow(0, Rectangle{W / 2.f - 850 * u, by, 900 * u, bh}, "PLAY ALONE WITH THE ROBOT", "", menuSel == 0, false, ui::Icon::Robot);
+      menuRow(1, Rectangle{W / 2.f + 90 * u, by, 760 * u, bh}, slot[0].dev >= 0 ? "FRIEND AT THE KEYBOARD" : "TWO AT THE KEYBOARD", "", menuSel == 1, false, ui::Icon::Kid);
+    }
   }
-  EndDrawing();
+  hintBar({{Tip::Side, "CHOOSE"}, {Tip::OK, "OK"}, {Tip::Back, "BACK"}});
+  endDrawing();
 }
 
 // ---------------------------------------------------------------- character select
@@ -381,20 +390,32 @@ static void statBar(float x, float y, float w, float h, const char* label, float
 void App::selectFrame(float dt) {
   sillyT = std::max(0.f, sillyT - dt);
   audio.setMusic((int)MusicKind::Menu, 1.f);
-  bool allReady = true;
+  bool allReady = true; const bool p1Ready = slot[0].ready;
+  const Hot* clicked = input.mouse.click ? hotUnder(input.mouse.pos) : nullptr;
   // who controls which card: humans control their own, the buddy card is controlled by P1 after P1 is ready
   for (int i = 0; i < 2; i++) {
     Slot& s = slot[i];
     if (!s.joined) continue;
     int ctlDev = s.buddy ? slot[0].dev : s.dev;
-    bool active = !s.buddy || slot[0].ready;
     Device* d = input.find(ctlDev);
     if (!d || !d->connected) { allReady = false; continue; }
+    // one device, two cards: player 1 first, then the robot. Only the card whose turn it is reads the buttons (a press counts once)
+    const bool turn = !slot[1].buddy || (i == 1) == p1Ready;
+    if (!turn) { if (!s.ready) allReady = false; continue; }
     Nav n = nav(*d, dt);
-    // avoid P1 and the buddy card sharing one press: while P1 is not ready, the buddy card ignores input
-    if (s.buddy && !active) { allReady = false; continue; }
-    if (s.buddy && screenT < 0.1f) { allReady = false; continue; }
-    if (n.a == false && n.b == false) {}
+    if (clicked && clicked->id / 100 == i) {
+      const int k = clicked->id % 100;
+      if (k == 0) n.left = true; else if (k == 1) n.right = true; else if (k == 2) (s.ready ? n.b : n.a) = true; else if (k == 3) n.l = true;
+      else if (!s.ready) { s.col = std::min(k - 10, PAINT_COUNT - 1); audio.play(Sfx::Pop, 0.7f, 1.2f); }
+    }
+    if (n.b && !s.ready) {                                       // back: from the robot to player 1, from player 1 to the crew
+      audio.play(Sfx::UiMove, 1.f, 0.8f);
+      if (s.buddy) { slot[0].ready = false; allReady = false; continue; }
+      for (Slot& o : slot) o.ready = false;
+      if (slot[1].buddy) { slot[1] = Slot{}; slot[1].ch = cfg.lastChar[1]; slot[1].col = cfg.lastCol[1]; buddyMode = false; }
+      changeScreen(Screen::Join); return;
+    }
+
     sillyPress(n, V3{});
     if (!s.ready) {
       if (n.left) { s.ch = (s.ch + CHAR_COUNT - 1) % CHAR_COUNT; audio.play(Sfx::UiMove); sillyT = 0.3f; sillyKind = i; audio.play((Sfx)((int)Sfx::Voice1 + charDef(s.ch).voice), 0.6f, charDef(s.ch).pitch); }
@@ -408,13 +429,6 @@ void App::selectFrame(float dt) {
     if (!s.ready) allReady = false;
     // kid mode via L button (clearly labelled on screen)
     if (n.l && !s.ready) { s.kid = !s.kid; audio.play(s.kid ? Sfx::Ding : Sfx::Tick); }
-    // back out
-    if (n.b && !s.ready && false) {}
-  }
-  // B on an un-ready P1 with nothing ready goes back to the join screen
-  if (!slot[0].ready) {
-    Device* d = input.find(slot[0].dev);
-    if (d) { PadFrame& pv = navPrev[d->id]; (void)pv; }
   }
   if (allReady) {
     for (int i = 0; i < 2; i++) if (slot[i].joined) { cfg.lastChar[i] = slot[i].ch; cfg.lastCol[i] = slot[i].col; cfg.kid[i] = slot[i].kid; }
@@ -430,13 +444,13 @@ void App::selectFrame(float dt) {
     gfx.prim(P_BOX, {0, -0.55f, 0}, {80, 1, 60}, C(120, 96, 190), 0, Mode::Lit);
     for (int i = 0; i < 2; i++) {
       if (!slot[i].joined) continue;
-      float x = n2 == 1 ? 0.f : (i == 0 ? -2.6f : 2.6f);
+      float x = n2 == 1 ? 0.f : (i == 0 ? 2.6f : -2.6f);   // the camera looks along +z, so +x is on the left, above player 1's card
       gfx.prim(P_CYL, {x, 0.12f, 0}, {5.4f, 0.24f, 5.4f}, C(48, 40, 84), 0, Mode::Lit, exOf(0, MAT_METAL));
       gfx.prim(P_DISC, {x, 0.26f, 0}, {5.0f, 1, 5.0f}, kPaints[slot[i].col % PAINT_COUNT].c, 0, Mode::Lit, exOf(0, MAT_EMIT));
       gfx.prim(P_DISC, {x, 0.27f, 0}, {4.2f, 1, 4.2f}, C(246, 242, 255), 0, Mode::Lit, exOf(0, MAT_GLOSS));
       gfx.prim(P_CONE, {x, 7.f, 0}, {6.5f, 14.f, 6.5f}, C(255, 244, 200), 0, Mode::Add, 0.0f);
       float spin = std::sin(timeS * 0.9f + i) * 0.35f;
-      drawCrewStage(c, slot[i].ch, slot[i].col, V3{x, 0.28f, 0}, PI_F + spin + (i == 0 ? 0.2f : -0.2f), i, slot[i].ready ? Arms::Up : Arms::Hang, 0.f, slot[i].ready ? i % 3 : -1);
+      drawCrewStage(c, slot[i].ch, slot[i].col, V3{x, 0.28f, 0}, PI_F + spin + (i == 0 ? -0.2f : 0.2f), i, slot[i].ready ? Arms::Up : Arms::Hang, 0.f, slot[i].ready ? i % 3 : -1);
     }
   }, C(95, 60, 170), C(235, 140, 190), V3{0, 0.9f, -9.f}, V3{0, -0.3f, 0}, 34.f,
      [&](int tw, int th) { ui::sunburst(tw * 0.5f, th * 0.4f, std::max(tw, th) * 2.2f, 30, timeS * 0.05f, C(255, 255, 255, 44), C(255, 255, 255, 0)); });
@@ -448,7 +462,7 @@ void App::selectFrame(float dt) {
     Slot& s = slot[i];
     const CharDef& cd = charDef(s.ch);
     float pw = 560 * u, px = n2 == 1 ? W / 2.f - pw / 2 : (i == 0 ? W * 0.25f - pw / 2 : W * 0.75f - pw / 2);
-    float py = H - 405 * u;
+    float py = H - 440 * u;
     bool waiting = s.buddy && !slot[0].ready;
     ui::ticket(Rectangle{px, py, pw, 345 * u}, s.ready ? C(205, 255, 214) : C(255, 248, 225), i == 0 ? -0.008f : 0.008f);
     std::string who = s.buddy ? "ROBOT BUDDY" : (i == 0 ? "PLAYER 1" : "PLAYER 2");
@@ -461,24 +475,33 @@ void App::selectFrame(float dt) {
     statBar(bx, by + gap * 2, bw, bh, "THROW", cd.throwMul / 1.3f, C(255, 190, 40), ui::Icon::Star);
     statBar(bx, by + gap * 3, bw, bh, "FIREPROOF", cd.fireResist / 1.0f, C(235, 90, 150), ui::Icon::Flame);
     std::string kid = s.kid ? "KID MODE ON (gentle)" : "kid mode off";
-    ui::buttonIcon(Btn::L, px + 40 * u, py + 316 * u, 18 * u);
-    ui::text(kid, px + 70 * u, py + 300 * u, 26 * u, s.kid ? C(40, 150, 80) : C(120, 100, 150), Align::Left, C(0, 0, 0, 0));
+    const Device* own = input.find(s.buddy ? slot[0].dev : s.dev); const bool mayClick = s.buddy ? slot[0].ready : !(slot[1].buddy && s.ready);
+    drawGlyph(own, Btn::L, px + 44 * u, py + 314 * u, 20 * u);
+    if (mayClick) {
+      const float yy = H * 0.36f, r2 = 52 * u; hot(Rectangle{px + 20 * u, py + 292 * u, 300 * u, 46 * u}, i * 100 + 3, "KID");
+      if (!s.ready) for (int k = 0; k < 2; k++) {                  // big arrows left and right of the fighter
+        const float ax = px + (k ? pw - 70 * u : 70 * u), hop = std::sin(timeS * 5.f) * 5 * u; DrawCircleV(Vector2{ax, yy}, r2 + 6 * u, INK); DrawCircleV(Vector2{ax, yy}, r2, C(255, 226, 80));
+        DrawPoly(Vector2{ax + (k ? hop : -hop), yy}, 3, r2 * 0.6f, k ? 0.f : 180.f, C(80, 30, 90)); hot(Rectangle{ax - r2, yy - r2, 2 * r2, 2 * r2}, i * 100 + k, k ? "NEXT FIGHTER" : "PREVIOUS FIGHTER");
+      }
+    }
+    ui::text(kid, px + 76 * u, py + 301 * u, 26 * u, s.kid ? C(40, 150, 80) : C(120, 100, 150), Align::Left, C(0, 0, 0, 0));
     if (s.ready) ui::text("READY!", px + pw - 30 * u, py + 292 * u, 52 * u, C(40, 170, 80), Align::Right, INK, 3 * u);
     else if (waiting) ui::text("waiting for P1...", px + pw - 30 * u, py + 300 * u, 28 * u, C(120, 100, 150), Align::Right, C(0, 0, 0, 0));
     else {
-      ui::text("<  >", px + pw - 30 * u, py + 292 * u, 40 * u, C(150, 60, 120), Align::Right, C(0, 0, 0, 0));
+      menuRow(i * 100 + 2, Rectangle{px + pw - 204 * u, py + 276 * u, 190 * u, 62 * u}, "READY", "", true, false, ui::Icon::Play);
     }
+    if (s.ready && mayClick) hot(Rectangle{px, py, pw, 280 * u}, i * 100 + 2, "NOT READY");
     // colour swatch row
     for (int k = 0; k < PAINT_COUNT; k++) {
       float sx = px + 28 * u + k * 30 * u, sy = py + 268 * u;
       DrawCircle((int)(sx + 12 * u), (int)(sy + 12 * u), 13 * u + (k == s.col ? 6 * u : 0), k == s.col ? INK : C(20, 15, 40, 90));
       if (k == s.col) DrawCircle((int)(sx + 12 * u), (int)(sy + 12 * u), 16 * u, WHITE);
       DrawCircle((int)(sx + 12 * u), (int)(sy + 12 * u), (k == s.col ? 13.f : 11.f) * u, kPaints[k].c);
+      if (mayClick) hot(Rectangle{sx - 3 * u, sy - 6 * u, 30 * u, 36 * u}, i * 100 + 10 + k, "COLOUR");
     }
-    if (s.buddy && !waiting && !s.ready) { ui::buttonIcon(Btn::Z, px + pw - 60 * u, py + 330 * u, 14 * u); }
   }
-  ui::text("STICK: LEFT/RIGHT = FIGHTER   UP/DOWN = COLOUR   A = READY   B = OOPS", W / 2.f, H - 40 * u, 26 * u, WHITE, Align::Center, INK, 3 * u);
-  EndDrawing();
+  hintBar({{Tip::Side, "FIGHTER"}, {Tip::Move, "COLOUR"}, {Tip::OK, "READY"}, {Tip::Back, "BACK"}});
+  endDrawing();
 }
 
 // ---------------------------------------------------------------- garage
@@ -506,6 +529,7 @@ void App::garageFrame(float dt) {
     if (!d || !d->connected) continue;
     Nav n = nav(*d, dt);
     sillyPress(n, V3{});
+    if (i == 0) mouseRows(n, menuSel);
     if (n.up) { menuSel = (menuSel + GARAGE_ROWS - 1) % GARAGE_ROWS; audio.play(Sfx::UiMove); }
     if (n.down) { menuSel = (menuSel + 1) % GARAGE_ROWS; audio.play(Sfx::UiMove); }
     int dir = n.right ? 1 : (n.left ? -1 : 0);
@@ -529,7 +553,8 @@ void App::garageFrame(float dt) {
     if (n.a || n.start) {
       if (menuSel == 10 || n.start) go = true;
       else if (menuSel == 4) { audio.play((Sfx)((int)Sfx::HornClassic + st.horn), 1.f); sillyT = 0.6f; sillyKind = 1; }
-      else { audio.play(Sfx::UiSelect, 0.7f); menuSel = std::min(menuSel + 1, 10); }
+      else audio.play(Sfx::UiSelect, 0.7f);
+      menuSel = 10;                                              // the same key twice always starts the shift
     }
     if (n.b) { for (Slot& s : slot) s.ready = false; changeScreen(Screen::Select); return; }
   }
@@ -567,7 +592,7 @@ void App::garageFrame(float dt) {
       case 9: v = cfg.difficulty == 0 ? "Easy (forgiving)" : (cfg.difficulty == 1 ? "Normal" : "Hard (spicy)"); break;
       default: v = "START SHIFT"; arrows = false;
     }
-    drawMenuRow(rx, ry + i * (rh + 8 * u), rw, rh, kRowNames[i], v, i == menuSel, arrows, timeS);
+    menuRow(i, Rectangle{rx, ry + i * (rh + 8 * u), rw, rh}, kRowNames[i], v, i == menuSel, arrows);
   }
   // description + unlock hint
   std::string desc, hint;
@@ -590,8 +615,8 @@ void App::garageFrame(float dt) {
   if (!hint.empty()) ui::text(hint, rx, ry + GARAGE_ROWS * (rh + 8 * u) + 44 * u, 26 * u, C(255, 220, 120), Align::Left, INK, 3 * u);
   char mb[64]; std::snprintf(mb, sizeof mb, "MEDALS: %d", medals);
   ui::text(mb, W - 30 * u, 24 * u, 40 * u, C(255, 220, 60), Align::Right, INK, 4 * u);
-  ui::text("A on HORN = HONK.  Z L R and C = silly stuff.", W - 30 * u, H - 54 * u, 26 * u, WHITE, Align::Right, INK, 3 * u);
-  EndDrawing();
+  hintBar({{Tip::Move, "CHOOSE"}, {Tip::Side, "CHANGE"}, {Tip::OK, "OK"}, {Tip::Back, "BACK"}});
+  endDrawing();
 }
 
 // ---------------------------------------------------------------- settings
@@ -605,6 +630,7 @@ void App::settingsFrame(float dt) {
     if (!d.connected) continue;
     Nav n = nav(d, dt);
     sillyPress(n, V3{});
+    if (d.id == DEV_KB0) mouseRows(n, menuSel);
     if (n.up) { menuSel = (menuSel + rows - 1) % rows; audio.play(Sfx::UiMove); }
     if (n.down) { menuSel = (menuSel + 1) % rows; audio.play(Sfx::UiMove); }
     int dir = n.right ? 1 : (n.left ? -1 : 0);
@@ -642,9 +668,9 @@ void App::settingsFrame(float dt) {
   static const char* qn[4] = {"Low", "Medium", "High", "Ultra"};
   std::string vals[11] = {pct(cfg.master), pct(cfg.music), pct(cfg.sfx), diffName(cfg.difficulty), cfg.screenShake ? "On" : "Off", cfg.splitVertical ? "Top / Bottom" : "Side by Side", cfg.musicOn ? "On" : "Off", qn[std::clamp(cfg.quality, 0, 3)], std::to_string(cfg.renderScale) + "%", cfg.phoneOn ? "On" : "Off", ""};
   const char* names[11] = {"MASTER VOLUME", "MUSIC VOLUME", "SFX VOLUME", "DIFFICULTY", "SCREEN SHAKE", "SPLIT SCREEN", "MUSIC", "GRAPHICS", "RENDER SCALE", "PHONE CALLS", "BACK"};
-  for (int i = 0; i < rows; i++) drawMenuRow(rx, ry + i * (rh + 7 * u), rw, rh, names[i], vals[i], i == menuSel, i < 10, timeS);
-  ui::text("Kid mode and robot buddy are chosen when you join.", W / 2.f, H - 60 * u, 28 * u, WHITE, Align::Center, INK, 3 * u);
-  EndDrawing();
+  for (int i = 0; i < rows; i++) menuRow(i, Rectangle{rx, ry + i * (rh + 7 * u), rw, rh}, names[i], vals[i], i == menuSel, i < 10);
+  hintBar({{Tip::Move, "CHOOSE"}, {Tip::Side, "CHANGE"}, {Tip::OK, "OK"}, {Tip::Back, "BACK"}});
+  endDrawing();
 }
 
 // ---------------------------------------------------------------- pad wizard
@@ -701,7 +727,7 @@ void App::wizardFrame(float dt) {
   if (!d || !d->connected) { say("The controller wandered off."); leave(); return; }
   wiz.timer += dt;
   // keyboard / other devices: Esc or B on keyboard skips with a sensible guess
-  if (IsKeyPressed(KEY_ESCAPE)) { PadProfile g = defaultGuess(d->guid, d->name, d->naxes, d->nbuttons, d->nhats); input.saveProfile(*d, g); say("Guessed the buttons. Good luck!"); leave(); return; }
+  if (input.pressed(KEY_ESCAPE)) { PadProfile g = defaultGuess(d->guid, d->name, d->naxes, d->nbuttons, d->nhats); input.saveProfile(*d, g); say("Guessed the buttons. Good luck!"); leave(); return; }
   Logical L = (Logical)std::min(wiz.step, LOGICAL_COUNT - 1);
   if (wiz.waitingRest) {
     // wait for a quiet pad (nothing held) then arm
@@ -751,9 +777,9 @@ void App::wizardFrame(float dt) {
     if (!wiz.msg.empty()) ui::text(wiz.msg, W / 2.f, 275 * u, 34 * u, C(255, 130, 120), Align::Center, INK, 3 * u);
     // progress dots
     for (int i = 0; i < LOGICAL_COUNT; i++) DrawCircle((int)(W / 2.f + (i - LOGICAL_COUNT / 2.f + 0.5f) * 34 * u), (int)(H - 70 * u), 11 * u, i < wiz.step ? C(120, 255, 160) : (i == wiz.step ? C(255, 220, 60) : C(90, 80, 150)));
-    ui::text("Esc = skip (guess the buttons)", W / 2.f, H - 40 * u, 24 * u, C(200, 190, 255), Align::Center, C(0, 0, 0, 0));
+    ui::text("ESC = SKIP (GUESS THE BUTTONS)", W / 2.f, H - 48 * u, 34 * u, C(200, 190, 255), Align::Center, C(0, 0, 0, 0));
   }
-  EndDrawing();
+  endDrawing();
 }
 
 // ---------------------------------------------------------------- results
@@ -779,8 +805,9 @@ void App::resultsFrame(float dt) {
     if (!d.connected) continue;
     Nav n = nav(d, dt);
     sillyPress(n, V3{});
-    if (n.up) { resultsSel = (resultsSel + opts - 1) % opts; audio.play(Sfx::UiMove); }
-    if (n.down) { resultsSel = (resultsSel + 1) % opts; audio.play(Sfx::UiMove); }
+    if (d.id == DEV_KB0) mouseRows(n, resultsSel);
+    if (n.up || n.left) { resultsSel = (resultsSel + opts - 1) % opts; audio.play(Sfx::UiMove); }
+    if (n.down || n.right) { resultsSel = (resultsSel + 1) % opts; audio.play(Sfx::UiMove); }
     if ((n.a || n.start) && screenT > 0.8f) pick = resultsSel;
   }
   if (pick >= 0) {
@@ -833,7 +860,7 @@ void App::resultsFrame(float dt) {
   ui::logoText(win ? "SHIFT COMPLETE!" : "KABLAMMO!", W * 0.5f, 10 * u, 120 * u, win ? C(255, 214, 50) : C(255, 100, 70), INK, timeS, screenT * 1.2f);
   if (title) ui::text(title, W * 0.5f, 138 * u, 38 * u, WHITE, Align::Center, INK, 3.5f * u);
   // the score card
-  float cw = std::min(820.f * u, W * 0.5f), cx0 = 50 * u, cy0 = 200 * u, ch = H - cy0 - 190 * u;
+  float cw = std::min(820.f * u, W * 0.5f), cx0 = 50 * u, cy0 = 200 * u, ch = H - cy0 - 220 * u;
   float slideIn = ui::easeOutBack(std::min(1.f, screenT * 2.2f));
   ui::ticket(Rectangle{cx0 - (1.f - slideIn) * (cw + 80 * u), cy0, cw, ch}, C(255, 248, 225), -0.012f);
   float colL = cx0 + 36 * u, colW = cw - 72 * u;
@@ -899,34 +926,34 @@ void App::resultsFrame(float dt) {
     ui::text(rows[i].v, colL + colW + off, ry + rh * 0.5f - fs * 0.5f, fs, C(214, 60, 90), Align::Right, C(0, 0, 0, 0));
   }
   // big friendly buttons along the bottom, each with a picture
-  float bw = std::min(420.f * u, (W - 80 * u - (opts - 1) * 24 * u) / opts), bh = 96 * u, bx0 = W * 0.5f - (bw * opts + 24 * u * (opts - 1)) * 0.5f, by = H - 150 * u;
+  float bw = std::min(420.f * u, (W - 80 * u - (opts - 1) * 24 * u) / opts), bh = 96 * u, bx0 = W * 0.5f - (bw * opts + 24 * u * (opts - 1)) * 0.5f, by = H - 186 * u;
   for (int i = 0; i < opts; i++) {
     float e = ui::easeOutBack(std::min(1.f, std::max(0.f, (screenT - 0.9f - i * 0.1f) * 3.f)));
-    drawMenuRow(bx0 + i * (bw + 24 * u), by + (1.f - e) * 220 * u, bw, bh, names[i], "", i == resultsSel, false, timeS);
+    menuRow(i, Rectangle{bx0 + i * (bw + 24 * u), by + (1.f - e) * 260 * u, bw, bh}, names[i], "", i == resultsSel, false);
   }
-  EndDrawing();
+  hintBar({{Tip::Side, "CHOOSE"}, {Tip::OK, "OK"}});
+  endDrawing();
 }
 
 // ---------------------------------------------------------------- pause
+std::vector<App::PauseE> App::pauseEntries() const {
+  std::vector<PauseE> es; int humans = 0; bool robot = false, kb = false;
+  for (const Player& p : game.pl) if (p.joined) { humans += p.ctl == Ctl::Human; robot |= p.ctl == Ctl::Buddy; kb |= p.ctl == Ctl::Human && p.dev == DEV_KB0; }
+  es.push_back({"RESUME", "", 0});
+  if (disconnectedPause) { es.push_back({"GO ON WITH THE KEYBOARD", "", 7}); es.push_back({"ROBOT BUDDY TAKES OVER", "", 5}); }
+  else if (humans == 2) es.push_back({"HAND P2 TO A ROBOT BUDDY", "", 3});
+  else if (robot && kb) es.push_back({"PLAYER 2 JOINS (ARROW KEYS)", "", 6});
+  es.push_back({"MUSIC VOLUME", pct(cfg.music), 10}); es.push_back({"SFX VOLUME", pct(cfg.sfx), 11});
+  es.push_back({"DIFFICULTY", diffName(cfg.difficulty), 12});
+  es.push_back({"KID MODE: PLAYER 1", slot[0].kid ? "On" : "Off", 13});
+  if (humans == 2) es.push_back({"KID MODE: PLAYER 2", slot[1].kid ? "On" : "Off", 14});
+  es.push_back({"QUIT TO TITLE", "", 20});
+  return es;
+}
+
 void App::pauseUpdate(float dt) {
   pauseT += dt;
-  // entries
-  struct E { std::string name; int id; };
-  std::vector<E> es;
-  bool buddyPresent = false, hasHumanSlot = false;
-  for (int i = 0; i < 2; i++) { if (game.pl[i].joined && game.pl[i].ctl == Ctl::Buddy) buddyPresent = true; if (game.pl[i].joined && game.pl[i].ctl == Ctl::Human) hasHumanSlot = true; }
-  (void)hasHumanSlot;
-  int nHumans = 0; for (const Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human) nHumans++;
-  es.push_back({"RESUME", 0});
-  if (disconnectedPause) es.push_back({"ROBOT BUDDY TAKES OVER", 5});
-  else if (nHumans == 2) es.push_back({"HAND P2 TO A ROBOT BUDDY", 3});
-  if (buddyPresent && nHumans == 1) es.push_back({"HAND BACK TO ROBOT BUDDY... (it is the buddy)", -1});
-  es.push_back({"MUSIC VOLUME", 10}); es.push_back({"SFX VOLUME", 11}); es.push_back({"DIFFICULTY", 12});
-  es.push_back({"KID MODE: PLAYER 1", 13});
-  if (nHumans == 2) es.push_back({"KID MODE: PLAYER 2", 14});
-  es.push_back({"QUIT TO TITLE", 20});
-  // remove the placeholder entry
-  es.erase(std::remove_if(es.begin(), es.end(), [](const E& e) { return e.id == -1; }), es.end());
+  const std::vector<PauseE> es = pauseEntries();
   int count = (int)es.size();
   if (pauseSel >= count) pauseSel = 0;
   for (Device& d : input.devices()) {
@@ -934,7 +961,8 @@ void App::pauseUpdate(float dt) {
     Nav n = nav(d, dt);
     sillyPress(n, V3{});
     bool inGame = false; for (const Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human && p.dev == d.id) inGame = true;
-    if (!inGame && !(disconnectedPause)) continue;
+    if (d.id == DEV_KB0 && mouseRows(n, pauseSel)) inGame = true;
+    if (!inGame && !d.keyboard && !disconnectedPause) continue;        // the keyboard may always help out
     if (n.up) { pauseSel = (pauseSel + count - 1) % count; audio.play(Sfx::UiMove); }
     if (n.down) { pauseSel = (pauseSel + 1) % count; audio.play(Sfx::UiMove); }
     int dir = n.right ? 1 : (n.left ? -1 : 0);
@@ -952,7 +980,7 @@ void App::pauseUpdate(float dt) {
         if (!(disconnectedPause && id != 5 && id != 0)) { /* resume */ }
         if (disconnectedPause) {
           // resuming without a pad: buddy takes over anyway so nobody is stuck
-          for (Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human && !(input.find(p.dev) && input.find(p.dev)->connected)) game.handBackToBuddy(p.idx);
+          for (Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human && !(input.find(p.dev) && input.find(p.dev)->connected)) { game.handBackToBuddy(p.idx); slot[p.idx].buddy = true; buddyMode = true; }
           disconnectedPause = false;
         }
         paused = false; audio.play(Sfx::UiSelect, 0.8f); return;
@@ -960,6 +988,11 @@ void App::pauseUpdate(float dt) {
       if (id == 5) {
         for (Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human && !(input.find(p.dev) && input.find(p.dev)->connected)) { game.handBackToBuddy(p.idx); slot[p.idx].buddy = true; }
         disconnectedPause = false; buddyMode = true; paused = false; audio.play(Sfx::Fanfare, 0.8f); return;
+      }
+      if (id == 7) { if (const int who = lostPlayer(); who >= 0) giveDevice(who, slot[1 - who].joined && !slot[1 - who].buddy && slot[1 - who].dev == DEV_KB0 ? DEV_KB1 : DEV_KB0); paused = disconnectedPause = false; shareKeys(); return; }
+      if (id == 6) {
+        for (int i = 0; i < 2; i++) if (game.pl[i].joined && game.pl[i].ctl == Ctl::Buddy) { game.takeOverBuddy(i, DEV_KB1); slot[i].buddy = false; slot[i].joined = true; slot[i].dev = DEV_KB1; game.pl[i].kid = slot[i].kid; break; }
+        paused = false; audio.play(Sfx::Fanfare, 0.8f); return;
       }
       if (id == 3) {
         // the second human becomes a robot buddy
@@ -979,20 +1012,13 @@ void App::drawPause() {
   ui::logoText(disconnectedPause ? "WHERE DID IT GO?!" : "PAUSED", W / 2.f, py + 8 * u, 96 * u, C(255, 200, 50), INK, timeS, 3.f);
   if (disconnectedPause) ui::text(disconnectMsg, W / 2.f, py + 110 * u, 28 * u, C(150, 50, 80), ui::Center, C(0, 0, 0, 0));
   else ui::text("The truck is pretending to be calm.", W / 2.f, py + 110 * u, 28 * u, C(110, 80, 150), ui::Center, C(0, 0, 0, 0));
-  struct E { std::string name; std::string val; int id; };
-  std::vector<E> es;
-  int nHumans = 0; for (const Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human) nHumans++;
-  es.push_back({"RESUME", "", 0});
-  if (disconnectedPause) es.push_back({"ROBOT BUDDY TAKES OVER", "", 5});
-  else if (nHumans == 2) es.push_back({"HAND P2 TO A ROBOT BUDDY", "", 3});
-  es.push_back({"MUSIC VOLUME", pct(cfg.music), 10}); es.push_back({"SFX VOLUME", pct(cfg.sfx), 11});
-  es.push_back({"DIFFICULTY", diffName(cfg.difficulty), 12});
-  es.push_back({"KID MODE: PLAYER 1", slot[0].kid ? "On" : "Off", 13});
-  if (nHumans == 2) es.push_back({"KID MODE: PLAYER 2", slot[1].kid ? "On" : "Off", 14});
-  es.push_back({"QUIT TO TITLE", "", 20});
+  const std::vector<PauseE> es = pauseEntries(); int nHumans = 0, at[2] = {0, 0};
+  for (const Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human) at[nHumans++] = p.dev;
   float rh = 62 * u, ry = py + 170 * u;
-  for (size_t i = 0; i < es.size(); i++) drawMenuRow(px + 60 * u, ry + i * (rh + 10 * u), pw - 120 * u, rh, es[i].name, es[i].val, (int)i == pauseSel, !es[i].val.empty(), timeS);
-  if (buddyMode && nHumans == 1) ui::text("A free pad can press START to take over the robot buddy!", W / 2.f, py + H - 140 * u - 70 * u, 26 * u, C(60, 130, 100), ui::Center, C(0, 0, 0, 0));
+  for (size_t i = 0; i < es.size(); i++) menuRow((int)i, Rectangle{px + 60 * u, ry + i * (rh + 10 * u), pw - 120 * u, rh}, es[i].name, es[i].val, (int)i == pauseSel, !es[i].val.empty());
+  if (buddyMode && nHumans == 1) ui::text("A SECOND GAMEPAD? JOIN WITH", W / 2.f - 70 * u, py + H - 140 * u - 70 * u, 32 * u, C(60, 130, 100), ui::Center, C(0, 0, 0, 0)), drawGlyph(nullptr, Btn::START, W / 2.f + 250 * u, py + H - 140 * u - 54 * u, 24 * u);
+  for (int i = 0; i < nHumans; i++) if (const Device* d = input.find(at[i])) drawControls(d, i == 0 ? 62 * u : px + pw + 62 * u, 250 * u, u);   // what the keys do, next to the menu
+  hintBar({{Tip::Move, "CHOOSE"}, {Tip::Side, "CHANGE"}, {Tip::OK, "OK"}, {Tip::Back, "RESUME"}});
 }
 
 // ---------------------------------------------------------------- scripted scenes (screenshots)
@@ -1026,7 +1052,7 @@ void App::sceneSetup() {
     return;
   }
   slot[1].joined = true; slot[1].dev = DEV_KB1; slot[1].ch = 3; slot[1].col = 4;
-  if (sc == "solo") { buddyMode = true; slot[1].buddy = true; slot[1].dev = -1; slot[1].ch = 4; args.bots = true; startShift(args.shift); return; }
+  if (sc == "solo") { buddyMode = true; slot[1].buddy = true; slot[1].dev = -99; slot[1].ch = 4; args.bots = true; startShift(args.shift); return; }
   args.bots = true;
   if (phoneScene(sc)) return;
   if (sc == "shift") { startShift(args.shift); return; }
@@ -1041,7 +1067,7 @@ void App::sceneSetup() {
     return;
   }
   if (sc == "zoo") {   // dev: the animal events one after another next to the crew, plus the robot buddy as P2 and a lightning strike (CC_EV=n shows one event type only)
-    buddyMode = true; slot[1].buddy = true; slot[1].dev = -1; slot[1].ch = 4;
+    buddyMode = true; slot[1].buddy = true; slot[1].dev = -99; slot[1].ch = 4;
     startShift(args.shift);
     game.cfg.chaos = 0.f;
     const int evs[] = {0, 3, 4, 9, 10, 13, 17};
@@ -1052,7 +1078,7 @@ void App::sceneSetup() {
   if (sc == "boom") { startShift(args.shift); game.tr.stab = 0.5f; return; }
   // ---- composed gameplay moments for screenshots: fast-forward the bots, then freeze a situation ----
   if (sc == "hopper" || sc == "fire" || sc == "explosion" || sc == "drive" || sc == "dsolo") {
-    if (sc == "dsolo") { buddyMode = true; slot[1].buddy = true; slot[1].dev = -1; slot[1].ch = 4; }
+    if (sc == "dsolo") { buddyMode = true; slot[1].buddy = true; slot[1].dev = -99; slot[1].ch = 4; }
     startShift(args.shift);
     auto ff = [&](auto cond, float maxS) {
       for (float t = 0; t < maxS && !cond(); t += tune::SIM_DT) { game.step(tune::SIM_DT); game.events.clear(); }

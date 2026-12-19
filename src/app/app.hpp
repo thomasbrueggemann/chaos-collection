@@ -162,6 +162,40 @@ class App {
   void drawPhoneOverlay(float dt);            // ringing bubble, "pull" meter, missed banner, splash
   bool phoneScene(const std::string& sc);
 
+  // what can be pressed: hint bar, mouse, focus, first-shift hints (guide.cpp)
+  struct Tip { enum K { Move, Side, OK, Back, Btn_ } k; const char* text; Btn b = Btn::A; };
+  const Device* hintDevice();
+  void hintBar(std::initializer_list<Tip> tips);
+  struct Hot { Rectangle r; int id; std::string name; float lo, mid; };
+  std::vector<Hot> hots, hotsNext;            // clickable places: drawn last frame / being drawn
+  void hot(Rectangle r, int id, const std::string& name, float lo = 0, float mid = 0);
+  const Hot* hotUnder(Vector2 m) const;
+  bool mouseRows(Nav& n, int& sel);           // true: clicked
+  void menuRow(int id, Rectangle r, const std::string& label, const std::string& value, bool sel, bool arrows, ui::Icon ic = ui::Icon::None);
+  void shareKeys();
+  bool focused = true, everFocused = false; float focusTry = 0.3f;
+  void focusFrame(float dt);
+  void endDrawing();                          // EndDrawing plus "click here to play"
+  void shareGlyphs();                         // displays for the whole crew show everybody's button
+  void giveDevice(int player, int dev);       // mid-shift: this player goes on with another device
+  void drawControls(const Device* d, float x, float y, float u);
+  bool newHere = false; int firstDone = 0; float firstT = 0, firstGone[3] = {0, 0, 0};
+  void firstHints(float dt);
+  bool firstGoal(V3& at, Btn& b) const;       // where a beginner goes next and what to press there
+  void drawFirstHints();
+  V3 markA{}, markB{};
+  void scriptPad(const std::vector<std::string>& c, int& phase, float& wait);
+  bool quitAsk = false; int quitSel = 0;
+  long frameNo = 0; std::map<int, long> navAt;
+  // scripted keyboard and mouse (keyscript.cpp)
+  struct KeyScript { std::vector<std::vector<std::string>> lines; size_t at = 0; float wait = 0, waited = 0; int phase = 0; bool failed = false; } script;
+  void scriptLoad();
+  void scriptFrame(float dt);
+  std::string screenName() const;
+  int lostPlayer() const;                     // whose pad is gone, or -1
+  struct PauseE { std::string name, val; int id; };
+  std::vector<PauseE> pauseEntries() const;
+
   // menus
   void titleFrame(float dt);
   void joinFrame(float dt);

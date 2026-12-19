@@ -350,7 +350,7 @@ void Game::updateRage(float dt) {
           r.pos = tp->pos + dd * 1.35f;
           st.tugs++;
           sfx(Sfx::TugCreak, tp->pos, 1.f, 0.9f);
-          pop("TUG OF WAR! MASH A!", tp->pos + v3(0, 3.2f, 0), Color{255, 230, 60, 255}, 1.3f);
+          pop("TUG OF WAR! MASH!", tp->pos + v3(0, 3.2f, 0), Color{255, 230, 60, 255}, 1.3f);
           beat(47);
           break;
         }

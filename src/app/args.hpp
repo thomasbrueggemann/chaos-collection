@@ -24,6 +24,7 @@ struct Args {
   int renderScale = -1;        // percent, -1 use the saved setting
   float botSeconds = 0;        // windowed bot run length (exit by itself)
   bool phoneFake = false;      // pretend phone: P picks up, 1-3 choose (bots and headless runs answer by themselves)
+  std::string keys;            // hidden runs: a file with scripted keyboard and mouse input (see tests/menus/)
   bool practice = false;       // straight into the practice yard
   bool help = false;
   int kid = 0;

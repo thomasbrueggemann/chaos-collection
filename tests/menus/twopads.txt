@@ -1,0 +1,30 @@
+# two pads, one comes unplugged and returns
+pad 1 on
+pad 2 on
+wait 1
+pad 1 tap A
+until join
+pad 2 tap A
+shot join_two_pads
+pad 1 tap A
+until select
+pad 1 tap A
+pad 2 tap A
+wait 2
+tap ESC
+until garage 20
+pad 1 tap A
+until phone
+wait 1
+pad 1 tap A
+until shift
+expect duo
+wait 4
+shot two_pads
+pad 2 off
+expect pause
+pad 2 on
+wait 0.5
+expect shift
+expect duo
+shot pad_back

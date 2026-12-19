@@ -25,7 +25,7 @@ std::string Config::serialize() const {
   o << "style " << style.body << " " << style.paint << " " << style.paint2 << " " << style.stripe << " " << style.horn << " " << style.ornament << " " << style.wheels << " " << style.perk << "\n";
   o << "medals " << medals << "\nbest_shift " << bestShift << "\nscore " << bestScore[0] << " " << bestScore[1] << " " << bestScore[2] << "\nbmedal " << bestMedal[0] << " " << bestMedal[1] << " " << bestMedal[2] << "\n";
   o << "shake " << screenShake << "\nmusic_on " << musicOn << "\nquality " << quality << "\nquality_auto " << qualityAuto << "\nrender_scale " << renderScale << "\n";
-  o << "phone_on " << phoneOn << "\n";
+  o << "phone_on " << phoneOn << "\nhinted " << hinted << "\n";
   for (const std::string& k : practiced) o << "practiced " << k << "\n";
   for (auto& [k, p] : pads) {
     if (!p.known) continue;   // unconfirmed guesses must never be saved as if the wizard had run
@@ -65,7 +65,7 @@ void Config::parse(const std::string& text) {
     else if (k == "score") ls >> bestScore[0] >> bestScore[1] >> bestScore[2];
     else if (k == "bmedal") { ls >> bestMedal[0] >> bestMedal[1] >> bestMedal[2]; for (int& m : bestMedal) m = std::clamp(m, 0, 3); recount(); }
     else if (k == "shake") ls >> screenShake; else if (k == "music_on") ls >> musicOn;
-    else if (k == "phone_on") ls >> phoneOn;
+    else if (k == "phone_on") ls >> phoneOn; else if (k == "hinted") ls >> hinted;
     else if (k == "practiced") { std::string d; if (ls >> d) practiced.insert(d); }
     else if (k == "quality_auto") ls >> qualityAuto;
     else if (k == "quality") { ls >> quality; quality = std::clamp(quality, 0, 3); }

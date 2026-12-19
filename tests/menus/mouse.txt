@@ -1,0 +1,32 @@
+# mouse only
+wait 1
+point QUIT
+click QUIT
+shot quit_question
+click NO, KEEP PLAYING
+expect title
+click PHONE
+until phone
+wait 1
+shot phone_keys
+tap ESC
+until title
+click SETTINGS
+until settings
+shot settings_keys
+tap ESC
+until title
+click PLAY
+until join
+click PLAY ALONE WITH THE ROBOT
+until select
+click NEXT FIGHTER
+click READY
+click READY
+wait 2
+repeat ENTER garage 90
+click PAINT
+shot garage_keys
+click GO!
+until shift
+expect solo

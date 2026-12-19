@@ -121,7 +121,7 @@ void App::phoneFrame(float dt) {
   if (!bad) menuSel = 0;
   for (Device& d : input.devices()) {
     if (!d.connected) continue;
-    Nav n = nav(d, dt); sillyPress(n, V3{});
+    Nav n = nav(d, dt); sillyPress(n, V3{}); if (d.id == DEV_KB0) mouseRows(n, menuSel);
     if (bad && (n.left || n.right || n.up || n.down)) { menuSel ^= 1; audio.play(Sfx::UiMove); }
     if ((n.a || n.start) && screenT > 0.25f) { if (bad && menuSel == 1) retry = true; else leave = true; }
     if (n.b && screenT > 0.25f) back = true;
@@ -207,11 +207,12 @@ void App::phoneFrame(float dt) {
     fitText(T.loading, sx, b.y + 52 * u, 32 * u, sw, WHITE, ui::Left, INK, 3 * u);
   } else if (!bad && !desk.connected && !pretend) fitText(T.lost, sx, sy + 3 * (sh + 16 * u) + 22 * u, 34 * u, sw, WHITE, ui::Left, INK, 3 * u);
   // the way out is always there
-  float bw = 620 * u, bh = 92 * u, by = H - 150 * u; std::string main = desk.ready ? T.play : (desk.connected ? T.play : (phoneNext == 1 ? T.skip : T.back));
-  if (bad) { ui::comicButton(Rectangle{W / 2.f - bw - 14 * u, by, bw, bh}, phoneNext == 1 ? T.skip : T.back, "", phoneNext == 1 ? ui::Icon::Flag : ui::Icon::Back, menuSel == 0, false, t); ui::comicButton(Rectangle{W / 2.f + 14 * u, by, bw, bh}, T.again, "", ui::Icon::Again, menuSel == 1, false, t); }
-  else ui::comicButton(Rectangle{W / 2.f - bw / 2, by, bw, bh}, main, "", desk.ready || desk.connected || phoneNext == 1 ? ui::Icon::Flag : ui::Icon::Back, true, false, t);
-  if (!bad && desk.connected && !desk.ready) fitText(T.wait, W / 2.f, H - 46 * u, 28 * u, W * 0.9f, WHITE, ui::Center, INK, 3 * u);
-  EndDrawing();
+  float bw = 620 * u, bh = 92 * u, by = H - 172 * u; std::string main = desk.ready ? T.play : (desk.connected ? T.play : (phoneNext == 1 ? T.skip : T.back));
+  if (bad) { menuRow(0, Rectangle{W / 2.f - bw - 14 * u, by, bw, bh}, phoneNext == 1 ? T.skip : T.back, "", menuSel == 0, false, phoneNext == 1 ? ui::Icon::Flag : ui::Icon::Back); menuRow(1, Rectangle{W / 2.f + 14 * u, by, bw, bh}, T.again, "", menuSel == 1, false, ui::Icon::Again); }
+  else menuRow(0, Rectangle{W / 2.f - bw / 2, by, bw, bh}, main, "", true, false, desk.ready || desk.connected || phoneNext == 1 ? ui::Icon::Flag : ui::Icon::Back);
+  if (!bad && desk.connected && !desk.ready) fitText(T.wait, W / 2.f, by - 44 * u, 28 * u, W * 0.9f, WHITE, ui::Center, INK, 3 * u);
+  if (bad) hintBar({{Tip::Side, "CHOOSE"}, {Tip::OK, "OK"}, {Tip::Back, "BACK"}}); else hintBar({{Tip::OK, "OK"}, {Tip::Back, "BACK"}});
+  endDrawing();
 }
 
 // ---------------------------------------------------------------- the call
@@ -298,7 +299,7 @@ void App::drawPhoneOverlay(float dt) {
   if (game.phone.mashT > 0) {
     float bw = 560 * u, bh = 44 * u, bx = (W - bw) / 2, by = H * 0.24f, pu = 1.f + std::sin(t * 18.f) * 0.06f;
     DrawRectangleRounded(Rectangle{bx - 7 * u, by - 7 * u, bw + 14 * u, bh + 14 * u}, 0.5f, 8, INK); DrawRectangleRounded(Rectangle{bx, by, bw, bh}, 0.5f, 8, C(90, 70, 140)); DrawRectangleRounded(Rectangle{bx, by, bw * clampf(game.phone.mash, 0.06f, 1.f), bh}, 0.5f, 8, C(255, 200, 50));
-    ui::text("PULL!", W / 2.f - 40 * u, by + bh + 14 * u, 60 * u * pu, WHITE, ui::Center, INK, 5 * u); ui::buttonIcon(Btn::A, W / 2.f + 90 * u, by + bh + 48 * u, 34 * u * pu);
+    ui::text("PULL!", W / 2.f - 40 * u, by + bh + 14 * u, 60 * u * pu, WHITE, ui::Center, INK, 5 * u); shareGlyphs(); ui::buttonIcon(Btn::A, W / 2.f + 110 * u, by + bh + 48 * u, 34 * u * pu);
   }
   // ---- nobody picked up: no harm done
   if (desk.noteT > 0 && desk.noteSit >= 0) {

@@ -1,0 +1,11 @@
+# solo on the keyboard, a friend picks up a pad in the middle of the shift
+wait 1
+repeat F shift 120
+expect solo
+pad 1 on
+wait 0.5
+expect solo
+pad 1 tap START
+expect duo
+wait 1
+shot friend_with_pad

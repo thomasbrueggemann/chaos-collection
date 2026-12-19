@@ -1,0 +1,56 @@
+# pad and keyboard side by side, pad unplugged and back in mid-shift
+pad 1 on
+wait 1
+shot title_pad
+pad 1 tap A
+until join
+wait 0.5
+shot join_pad
+tap F
+shot join_pad_keyboard
+pad 1 tap A
+until select
+shot select_pad
+pad 1 tap A
+tap F
+wait 2
+shot practice_pad_keyboard
+tap ESC
+until garage 20
+pad 1 tap DOWN
+shot garage_pad
+tap DOWN
+shot garage_switched_to_keys
+pad 1 tap UP
+pad 1 tap A
+pad 1 tap A
+until phone
+wait 1
+shot phone_pad
+pad 1 tap A
+until shift
+expect duo
+wait 4
+shot split_pad_keyboard
+wait 6
+pad 1 hold UP 3.5
+hold W 3.5
+shot split_at_truck
+pad 1 hold UP 1.5
+hold W 1.5
+shot split_at_truck2
+pad 1 hold UP 1.5
+hold W 1.5
+shot split_at_truck3
+pad 1 tap START
+shot pause_pad
+pad 1 tap START
+expect shift
+pad 1 off
+expect pause
+shot pad_gone
+tap DOWN
+tap ENTER
+expect shift
+wait 1
+shot switched_to_two_keyboards

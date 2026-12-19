@@ -1,6 +1,7 @@
 #include "input/input.hpp"
 #include <SDL.h>
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 
 namespace cc {
@@ -29,6 +30,7 @@ bool Input::init(Config* c) {
     SDL_JoystickUpdate();
     for (int i = 0; i < SDL_NumJoysticks(); i++) addJoystick(i);
   }
+  lastDev = devs_.size() > 2 ? devs_[2].id : DEV_KB0;
   return sdlOk_;
 }
 
@@ -59,6 +61,7 @@ void Input::addJoystick(int deviceIndex) {
   d.key = uniqueKey(d.guid, id);
   devs_.push_back(d);
   Device& ref = devs_.back();
+  if (!touched_) lastDev = id;                            // a pad is there and nobody has pressed anything: show the pad
   readRaw(ref);
   ref.rest = ref.raw;
   applyProfile(ref);
@@ -145,7 +148,14 @@ static const KeyDef kKeys[2][14] = {
   {{KEY_UP, 0, ""}, {KEY_DOWN, 0, ""}, {KEY_LEFT, 0, ""}, {KEY_RIGHT, 0, ""}, {KEY_PERIOD, KEY_KP_0, "."}, {KEY_SLASH, KEY_KP_DECIMAL, "/"}, {KEY_RIGHT_SHIFT, 0, "SHIFT"}, {KEY_U, 0, "U"}, {KEY_O, 0, "O"},
    {KEY_I, 0, "I"}, {KEY_K, 0, "K"}, {KEY_J, 0, "J"}, {KEY_L, 0, "L"}, {KEY_ENTER, KEY_KP_ENTER, "ENTER"}}};
 
-const char* keyLabel(int dev, int i) { return kKeys[dev == DEV_KB0 ? 0 : 1][std::clamp(i, 0, 13)].label; }
+std::function<std::string(int)> keyNameOf = [](int key) -> std::string { const char* n = IsWindowReady() ? GetKeyName(key) : nullptr; return n ? n : ""; };
+
+std::string keyLabel(int dev, int i) {
+  const KeyDef& k = kKeys[dev == DEV_KB0 ? 0 : 1][std::clamp(i, 0, 13)]; const std::string us = k.label;
+  if (us.size() != 1) return us;                          // SHIFT, TAB, arrows: the same everywhere
+  const std::string n = keyNameOf(k.key);                 // key codes are places on a US keyboard: ask what is printed there (Y and Z swap in German)
+  return n.size() == 1 && n[0] > ' ' && n[0] < 127 ? std::string(1, (char)std::toupper((unsigned char)n[0])) : us;
+}
 
 PadFrame keyboardFrame(int dev, const std::function<bool(int)>& down) {
   const KeyDef* K = kKeys[dev == DEV_KB0 ? 0 : 1];
@@ -158,10 +168,22 @@ PadFrame keyboardFrame(int dev, const std::function<bool(int)>& down) {
   return f;
 }
 
-void Input::readKeyboard(Device& d) { d.frame = keyboardFrame(d.id, [](int key) { return IsKeyDown(key); }); }
+bool Input::down(int key) const { return scripted ? keys.count(key) > 0 : IsKeyDown(key); }
+bool Input::pressed(int key) const { return scripted ? keys.count(key) && !keysPrev.count(key) : IsKeyPressed(key); }
+
+void Input::readKeyboard(Device& d) {
+  auto dn = [this](int key) { return down(key); };
+  if (splitKeys) { d.frame = keyboardFrame(d.id, dn); return; }
+  if (d.id == DEV_KB1) { d.frame = PadFrame{}; return; }
+  PadFrame f = keyboardFrame(DEV_KB0, dn), g = keyboardFrame(DEV_KB1, dn);
+  f.sx = clampf(f.sx + g.sx, -1.f, 1.f); f.sy = clampf(f.sy + g.sy, -1.f, 1.f);
+  if (float m = std::sqrt(f.sx * f.sx + f.sy * f.sy); m > 1.f) { f.sx /= m; f.sy /= m; }
+  f.a |= g.a || down(KEY_SPACE); f.b |= g.b; f.z |= g.z; f.l |= g.l; f.r |= g.r; f.cu |= g.cu; f.cd |= g.cd; f.cl |= g.cl; f.cr |= g.cr; f.start |= g.start;
+  d.frame = f;
+}
 
 void Input::poll() {
-  events_.clear();
+  events_.swap(pending_); pending_.clear();               // what scripted pads did since the last poll
   if (sdlOk_) {
     SDL_Event e;
     SDL_PumpEvents();
@@ -177,6 +199,17 @@ void Input::poll() {
     readRaw(d);
     PadProfile* p = profileFor(d);
     if (p) d.frame = evalProfile(*p, d.raw);
+  }
+  // what was touched last?
+  for (const Device& d : devs_) {
+    const PadFrame& f = d.frame;
+    if (d.connected && (f.a || f.b || f.z || f.l || f.r || f.cu || f.cd || f.cl || f.cr || f.start || std::hypot(f.sx, f.sy) > 0.5f)) { lastDev = d.id; touched_ = true; }
+  }
+  if (useKeyboard) {
+    const Vector2 at = scripted ? scriptMouse : GetMousePosition();
+    mouse.moved = mouseOn && (std::fabs(at.x - mouse.pos.x) > 0.5f || std::fabs(at.y - mouse.pos.y) > 0.5f); mouse.pos = at;
+    mouse.click = mouseOn && (scripted ? scriptClick : IsMouseButtonPressed(MOUSE_BUTTON_LEFT)); scriptClick = false;
+    if (mouse.click || pressed(KEY_ESCAPE)) { touched_ = true; if (!splitKeys || lastDev >= 0) lastDev = DEV_KB0; }
   }
 }
 
@@ -200,6 +233,7 @@ int Input::attachVirtual(int axes, int buttons, int hats) {
   while (SDL_PollEvent(&e)) {
     if (e.type == SDL_JOYDEVICEADDED) addJoystick(e.jdevice.which);
   }
+  pending_ = events_;
   // newest device
   return devs_.empty() ? -1 : devs_.back().id;
 }
@@ -209,6 +243,7 @@ void Input::detachVirtual(int id) {
   SDL_JoystickUpdate();
   SDL_Event e;
   while (SDL_PollEvent(&e)) if (e.type == SDL_JOYDEVICEREMOVED) removeJoystick(e.jdevice.which);
+  pending_ = events_;
 }
 void Input::setVirtualAxis(int id, int axis, float v) { Device* d = find(id); if (d && d->js) SDL_JoystickSetVirtualAxis(d->js, axis, (Sint16)(clampf(v, -1.f, 1.f) * 32767.f)); }
 void Input::setVirtualButton(int id, int b, bool down) { Device* d = find(id); if (d && d->js) SDL_JoystickSetVirtualButton(d->js, b, down ? 1 : 0); }

@@ -161,7 +161,7 @@ void drawShared(const Game& g, Rectangle full, const HudLayout& L, float time) {
     DrawLineEx(Vector2{x, y}, Vector2{x + std::sin(na * 2.f) * r * 0.9f, y - std::cos(na * 2.f) * r * 0.9f}, 6 * S, C(255, 235, 90));
     DrawCircle((int)x, (int)y, 9 * S, C(255, 235, 90));
     text("CRUNCH!", x, y + r + 4 * S, 24 * S, WHITE, Center);
-    buttonIcon(Btn::R, x + r + 4 * S, y - r * 0.8f, 18 * S);
+    buttonIcon(Btn::R, x + r - 4 * S, y - r * 0.85f, 20 * S);
   }
   // ---- panic: the big shout across the whole screen
   if (g.tr.panic && !g.tr.exploded) {
@@ -340,7 +340,8 @@ void drawView(Scene& sc, const Game& g, Rectangle vp, int player, const Camera3D
   // ---- prompts (bottom centre of this view) ----
   if (g.outcome == Outcome::Running && me.nPrompts > 0 && me.ctl == Ctl::Human) {
     float ph = 64 * S, gap = 12 * S, total = -gap;
-    auto width = [&](int i) { return 128 * S + textWidth(icoLabel(me.prompts[i].ico), 27 * S); };   // as wide as its word
+    auto word = [&](int i) { return me.st == PState::Cab && me.prompts[i].btn == Btn::A ? "GO" : icoLabel(me.prompts[i].ico); };
+    auto width = [&](int i) { return 82 * S + buttonWidth(me.prompts[i].btn, 23 * S) + textWidth(word(i), 27 * S); };   // as wide as its button and its word
     for (int i = 0; i < me.nPrompts; i++) total += width(i) + gap;
     float x = vp.x + vp.width * 0.5f - total / 2, y = vp.y + vp.height - ph - 24 * S;
     for (int i = 0; i < me.nPrompts; i++) {
@@ -349,9 +350,10 @@ void drawView(Scene& sc, const Game& g, Rectangle vp, int player, const Camera3D
       x += r.width + gap;
       DrawRectangleRounded(Rectangle{r.x + 3 * S, r.y + 5 * S, r.width, r.height}, 0.5f, 10, C(20, 15, 40, 120));
       panel(r, C(255, 250, 235, 245), 0.5f, C(20, 15, 40), 3.f);
-      buttonIcon(ps.btn, r.x + 34 * S, r.y + ph / 2, 23 * S);
-      pictogram(ps.ico, r.x + 82 * S, r.y + ph / 2, 19 * S, C(60, 40, 100));
-      text(icoLabel(ps.ico), r.x + 108 * S, r.y + ph / 2 - 14 * S, 27 * S, C(60, 40, 100), Left, C(0, 0, 0, 0));
+      const float bw = buttonWidth(ps.btn, 23 * S), bx = r.x + 14 * S + bw;
+      buttonIcon(ps.btn, bx - bw / 2, r.y + ph / 2, 23 * S);
+      pictogram(ps.ico, bx + 25 * S, r.y + ph / 2, 19 * S, C(60, 40, 100));
+      text(word(i), bx + 51 * S, r.y + ph / 2 - 14 * S, 27 * S, C(60, 40, 100), Left, C(0, 0, 0, 0));
     }
     if (me.held >= 0 && me.held < (int)g.items.size()) {
       std::string nm = itemDef(g.items[me.held].id).name;

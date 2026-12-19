@@ -17,8 +17,15 @@ void text(const std::string& s, float x, float y, float size, Color c, Align a =
 float textWidth(const std::string& s, float size);
 void panel(Rectangle r, Color fill, float radius = 0.25f, Color border = Color{20, 15, 40, 255}, float bw = 3.f);
 void bar(Rectangle r, float v, Color fill, Color back = Color{30, 25, 50, 255});
-// N64 button glyph: A blue, B green, C yellow (with arrow), Z/L/R grey, Start red
+// The buttons of one device: an N64 pad (A blue, B green, C yellow with arrows, Z/L/R grey, Start red) or a keyboard with the
+// real keys, always drawn as key caps so nobody takes the A button for the A key.
+struct GlyphSet { bool keys = false; std::string label[14]; };   // up down left right, then as Btn; an empty direction is an arrow key
+void keyCap(float cx, float cy, float w, float h, const std::string& s, Color c, bool on = false, float glow = 0, int arrow = -1);   // arrow: 0 up 1 down 2 left 3 right
+void glyph(const GlyphSet& g, Btn b, float x, float y, float r, bool on = false, float glow = 0);                                    // Btn::COUNT = the stick or the four keys
+float glyphWidth(const GlyphSet& g, Btn b, float r);
+void setGlyphs(const GlyphSet& a, const GlyphSet* b = nullptr);   // whose buttons the following buttonIcon calls show; two sets: both, side by side
 void buttonIcon(Btn b, float cx, float cy, float r);
+float buttonWidth(Btn b, float r);
 void pictogram(Ico i, float cx, float cy, float r, Color c);
 const char* icoLabel(Ico i);
 void drawStar(float cx, float cy, float r, Color c, float rot = 0);

@@ -60,7 +60,7 @@ static void tri(float cx, float cy, float r, float ang, Color c) {
   DrawTriangle(a, d, b, c);
 }
 
-void buttonIcon(Btn b, float cx, float cy, float r) {
+static void padIcon(Btn b, float cx, float cy, float r) {
   Color base, fg = WHITE; std::string label;
   switch (b) {
     case Btn::A: base = Color{50, 110, 235, 255}; label = "A"; break;
@@ -71,12 +71,18 @@ void buttonIcon(Btn b, float cx, float cy, float r) {
     case Btn::START: base = Color{225, 55, 55, 255}; label = "START"; break;
     default: base = Color{250, 205, 40, 255}; fg = Color{60, 40, 0, 255}; break;
   }
-  DrawCircle((int)cx, (int)cy + 2, r + 3, Color{20, 15, 40, 255});
   if (b == Btn::START) {
+    DrawRectangleRounded(Rectangle{cx - r * 1.5f - 3, cy - r * 0.7f - 3, r * 3.f + 6, r * 1.4f + 8}, 0.6f, 8, Color{20, 15, 40, 255});
     DrawRectangleRounded(Rectangle{cx - r * 1.5f, cy - r * 0.7f, r * 3.f, r * 1.4f}, 0.6f, 8, base);
-    text("START", cx, cy - r * 0.6f, r * 1.1f, WHITE, Center, Color{0, 0, 0, 0});
+    text("START", cx, cy - r * 0.5f, r * 0.95f, WHITE, Center, Color{0, 0, 0, 0});
     return;
   }
+  if (b == Btn::L || b == Btn::R || b == Btn::Z) {   // shoulder buttons and the trigger are long, not round
+    DrawRectangleRounded(Rectangle{cx - r * 1.15f - 3, cy - r * 0.8f - 3, r * 2.3f + 6, r * 1.6f + 8}, b == Btn::Z ? 0.35f : 0.75f, 8, Color{20, 15, 40, 255});
+    DrawRectangleRounded(Rectangle{cx - r * 1.15f, cy - r * 0.8f, r * 2.3f, r * 1.6f}, b == Btn::Z ? 0.35f : 0.75f, 8, base);
+    text(label, cx, cy - r * 0.62f, r * 1.25f, fg, Center, Color{0, 0, 0, 0}); return;
+  }
+  DrawCircle((int)cx, (int)cy + 2, r + 3, Color{20, 15, 40, 255});
   DrawCircle((int)cx, (int)cy, r, base);
   DrawCircle((int)(cx - r * 0.25f), (int)(cy - r * 0.3f), r * 0.45f, withAlpha(WHITE, 0.25f));
   if (!label.empty()) text(label, cx, cy - r * 0.62f, r * 1.25f, fg, Center, Color{0, 0, 0, 0});
@@ -84,6 +90,49 @@ void buttonIcon(Btn b, float cx, float cy, float r) {
     float ang = b == Btn::CU ? -PI / 2 : (b == Btn::CD ? PI / 2 : (b == Btn::CL ? PI : 0.f));
     tri(cx, cy, r * 0.6f, ang, fg);
   }
+}
+
+static const Color kGlow{255, 225, 70, 255}, kNone{0, 0, 0, 0}, kInk{20, 15, 40, 255}, kCap{70, 64, 110, 255};
+
+void keyCap(float cx, float cy, float w, float h, const std::string& s, Color c, bool on, float glow, int arrow) {
+  if (glow > 0) DrawRectangleRounded(Rectangle{cx - w / 2 - 7 * glow, cy - h / 2 - 7 * glow, w + 14 * glow, h + 14 * glow}, 0.35f, 6, kGlow);
+  const float d = std::max(3.f, h * 0.14f), y = cy + (on ? d * 0.7f : 0.f);
+  DrawRectangleRounded(Rectangle{cx - w / 2 - 3, cy - h / 2 - 3, w + 6, h + 6 + d}, 0.3f, 6, kInk);
+  DrawRectangleRounded(Rectangle{cx - w / 2, cy - h / 2 + d, w, h}, 0.3f, 6, shade(c, 0.62f));                        // the side of the key
+  const Color f = on ? WHITE : c, ink = on ? kInk : (c.r + c.g > 400 ? Color{60, 40, 0, 255} : WHITE);
+  DrawRectangleRounded(Rectangle{cx - w / 2, y - h / 2, w, h}, 0.3f, 6, f);
+  if (arrow >= 0) { const float a = arrow == 0 ? -90.f : arrow == 1 ? 90.f : arrow == 2 ? 180.f : 0.f; DrawPoly(Vector2{cx, y}, 3, h * 0.3f, a, ink); }
+  else { const float fs = std::min(h * 0.72f, (w - 6) / std::max(1.f, textWidth(s, 1.f))); text(s, cx, y - fs * 0.5f, fs, ink, Center, kNone); }
+}
+
+float glyphWidth(const GlyphSet& g, Btn b, float r) {
+  if (b == Btn::COUNT) return r * 2.3f;
+  if (g.keys) return g.label[4 + (int)b].size() > 1 ? r * 2.4f : r * 1.7f;
+  return b == Btn::START ? r * 3.f : b == Btn::L || b == Btn::R || b == Btn::Z ? r * 2.3f : r * 2.f;
+}
+
+void glyph(const GlyphSet& g, Btn b, float x, float y, float r, bool on, float glow) {
+  if (g.keys) {
+    if (b == Btn::COUNT) { for (int k = 0; k < 4; k++) keyCap(x + (k == 2 ? -1 : k == 3 ? 1 : 0) * r * 0.78f, y + (k == 0 ? -0.42f : 0.42f) * r, r * 0.66f, r * 0.64f, g.label[k], kCap, on, k ? 0 : glow * 0.4f, g.label[k].empty() ? k : -1); return; }
+    const Color c = b == Btn::A ? Color{50, 110, 235, 255} : b == Btn::B ? Color{40, 170, 80, 255} : b == Btn::START ? Color{225, 55, 55, 255} : b == Btn::Z || b == Btn::L || b == Btn::R ? Color{110, 110, 128, 255} : Color{250, 205, 40, 255};
+    keyCap(x, y - r * 0.08f, glyphWidth(g, b, r), r * 1.6f, g.label[4 + (int)b], c, on, glow); return;
+  }
+  if (glow > 0) DrawCircleV(Vector2{x, y}, r + 10 * glow, kGlow);
+  if (b == Btn::COUNT) {
+    DrawCircleV(Vector2{x, y}, r, kInk); DrawCircleV(Vector2{x, y}, r * 0.9f, Color{70, 70, 85, 255}); DrawCircleV(Vector2{x, y}, r * 0.5f, on ? WHITE : Color{205, 205, 220, 255});
+    for (int k = 0; k < 4; k++) { const float a = k * 1.5708f; DrawPoly(Vector2{x + std::cos(a) * r * 0.72f, y + std::sin(a) * r * 0.72f}, 3, r * 0.18f, a * 57.2958f, kGlow); }
+    return;
+  }
+  padIcon(b, x, y, r);
+  if (on) DrawCircleV(Vector2{x, y}, r * 0.9f, Color{255, 255, 255, 190});
+}
+
+static GlyphSet gNow, gAlso; static bool gBoth = false;
+void setGlyphs(const GlyphSet& a, const GlyphSet* b) { gNow = a; gBoth = b != nullptr; if (b) gAlso = *b; }
+float buttonWidth(Btn b, float r) { return glyphWidth(gNow, b, r); }
+void buttonIcon(Btn b, float cx, float cy, float r) {
+  if (gBoth && (gNow.keys != gAlso.keys || (gNow.keys && gNow.label[4 + (int)b] != gAlso.label[4 + (int)b]))) { glyph(gNow, b, cx - 1.3f * r, cy, r); glyph(gAlso, b, cx + 1.3f * r, cy, r); }
+  else glyph(gNow, b, cx, cy, r);
 }
 
 const char* icoLabel(Ico i) {

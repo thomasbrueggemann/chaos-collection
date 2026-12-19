@@ -1,5 +1,9 @@
 #include "app/window.hpp"
 #include "raylib.h"
+#ifdef __APPLE__
+#include <objc/message.h>
+#include <objc/runtime.h>
+#endif
 #include <algorithm>
 #include <cstdio>
 
@@ -18,6 +22,16 @@ void fitWindowToMonitor(int wantW, int wantH) {
   SetWindowMinSize(640, 360);
   if (w < wantW || h < wantH)
     std::fprintf(stderr, "window %dx%d does not fit this display (%dx%d usable): using %dx%d. F11 toggles full screen.\n", wantW, wantH, availW, availH, w, h);
+}
+
+void bringToFront() {
+  SetWindowFocused();
+#ifdef __APPLE__
+  // newer macOS versions ignore the old request while another program is active, the running application may still ask for itself
+  using Get = id (*)(Class, SEL); using Act = BOOL (*)(id, SEL, unsigned long);
+  if (Class k = objc_getClass("NSRunningApplication"))
+    if (id me = ((Get)objc_msgSend)(k, sel_registerName("currentApplication"))) ((Act)objc_msgSend)(me, sel_registerName("activateWithOptions:"), 3ul);
+#endif
 }
 
 void openWindow(int w, int h, const char* title, bool fit, unsigned flags) {

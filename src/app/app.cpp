@@ -1,4 +1,5 @@
 #include "app/app.hpp"
+#include "app/guide.hpp"
 #include "app/window.hpp"
 #include "render/gfx.hpp"
 #include "rlgl.h"
@@ -62,9 +63,11 @@ void App::toggleFullscreen() {
 bool App::init() {
   bool shots = !args.outDir.empty();
   std::string dir = args.configDir.empty() ? defaultConfigDir() : args.configDir;
-  mkdir(dir.c_str(), 0755);
-  cfg.path = dir + "/config.txt";
-  cfg.load(cfg.path);
+  if (!shots || !args.configDir.empty()) mkdir(dir.c_str(), 0755);
+  // hidden runs and bots never touch the player's own settings: without a folder of their own they start fresh and save nothing
+  const bool own = !args.configDir.empty();
+  if (!shots || own) { cfg.path = dir + "/config.txt"; cfg.load(cfg.path); }
+  if (args.bots && !own) cfg.path.clear();
   if (args.difficulty != 1) cfg.difficulty = args.difficulty;
   SetTraceLogLevel(LOG_WARNING);
   if (args.quality >= 0) cfg.quality = std::clamp(args.quality, 0, 3);
@@ -126,7 +129,7 @@ void App::saveCfg() {
   cfg.save();
 }
 
-void App::changeScreen(Screen s) { screen = s; screenT = 0; menuSel = 0; menuSel2 = 0; }
+void App::changeScreen(Screen s) { screen = s; screenT = 0; menuSel = s == Screen::Garage ? 10 : 0; menuSel2 = 0; quitAsk = false; hots.clear(); hotsNext.clear(); }   // the garage starts on GO!
 
 void App::takeScreenshot(const std::string& name) {
   Image img = LoadImageFromScreen();
@@ -153,6 +156,16 @@ Nav App::nav(Device& d, float dt) {
   else if (sx || sy) { rep -= dt; if (rep <= 0) { fire = true; rep = 0.12f; } }
   if (fire) { if (sx > 0) n.right = true; if (sx < 0) n.left = true; if (sy > 0) n.up = true; if (sy < 0) n.down = true; }
   pv = f;
+  // keys everybody knows: Enter and Space confirm, Esc goes back (in the game Esc pauses)
+  if (d.keyboard && navAt[d.id] != frameNo) {
+    const bool second = d.id == DEV_KB1, menu = screen != Screen::Play || paused, alt = input.down(KEY_LEFT_ALT) || input.down(KEY_RIGHT_ALT);
+    if (menu) {
+      n.start = !second && input.pressed(KEY_TAB);
+      if (second == input.splitKeys && !alt && (input.pressed(KEY_ENTER) || input.pressed(KEY_KP_ENTER))) n.a = true;
+      if (!second) { n.a |= input.pressed(KEY_SPACE); n.b |= input.pressed(KEY_ESCAPE) || input.pressed(KEY_BACKSPACE); }
+    } else if (!second) n.start |= input.pressed(KEY_ESCAPE);
+  } else if (d.keyboard && (screen != Screen::Play || paused)) n.start = false;
+  navAt[d.id] = frameNo;
   return n;
 }
 
@@ -160,6 +173,7 @@ Nav App::nav(Device& d, float dt) {
 int App::run() {
   if (!init()) return 1;
   sceneSetup();
+  if (!args.keys.empty()) scriptLoad();
   auto t0 = std::chrono::steady_clock::now();
   double sumMs = 0, maxMs = 0; long frames = 0; std::vector<float> frameMs;
   std::vector<float> shots = args.shots;
@@ -173,6 +187,8 @@ int App::run() {
     W = GetScreenWidth(); H = GetScreenHeight();
     if (!scripted && (IsKeyPressed(KEY_F11) || ((IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT)) && IsKeyPressed(KEY_ENTER)))) { toggleFullscreen(); W = GetScreenWidth(); H = GetScreenHeight(); }
     timeS += dt;
+    if (!args.keys.empty()) scriptFrame(dt);
+    focusFrame(dt);
     input.poll();
     frame(dt);
     // screenshots at scene times
@@ -185,7 +201,7 @@ int App::run() {
         nextShot++;
         if (nextShot >= shots.size()) quit = true;
       }
-      if (scriptClock > 3000.f) quit = true;
+      if (scriptClock > 3000.f) { quit = true; script.failed = !args.keys.empty(); }
     }
     if (botExit > 0 && screen == Screen::Play) { botClock += dt; if (botClock >= botExit) quit = true; }
     auto f1 = std::chrono::steady_clock::now();
@@ -209,10 +225,12 @@ int App::run() {
   if (std::getenv("CC_PROF") && scene->stageN) std::fprintf(stderr, "render stages ms/view: BeginTex %.2f  clear+gradients %.2f  flush %.2f  EndTex %.2f\n", scene->stage[0] / scene->stageN, scene->stage[1] / scene->stageN, scene->stage[2] / scene->stageN, scene->stage[3] / scene->stageN);
   gpuProfReport();
   shutdown();
-  return 0;
+  return script.failed ? 1 : 0;
 }
 
 void App::frame(float dt) {
+  frameNo++; hots.swap(hotsNext); hotsNext.clear();
+  shareKeys();
   gfx.beginFrame();
   gfx.drawCalls = 0; gfx.instances = 0;
   screenT += dt;
@@ -246,7 +264,8 @@ void App::startShift(int shift) {
   gameLive = true;
   scene->start(game);
   accum = 0; paused = false; botClock = 0; snapPrev.valid = false;
-  for (int i = 0; i < 2; i++) { navPrev.clear(); }
+  for (Device& d : input.devices()) navPrev[d.id] = d.frame;   // the press that started the shift doesn't pause it
+  newHere = buddyMode && shift == 1 && cfg.bestShift == 0 && !cfg.hinted && !args.bots; firstDone = 0; firstT = 0; for (float& g : firstGone) g = 0;
   changeScreen(Screen::Play);
   audio.setMusic((int)MusicKind::Game, 1.f);
 }
@@ -338,8 +357,14 @@ void App::playFrame(float dt) {
       }
     }
   }
+  // a pad that comes back (or any other one) belongs to whoever has lost theirs, and the game goes on
+  for (const InputEvent& e : input.events()) if (e.k == InputEvent::Added) if (Device* d = input.find(e.id); d && !d->needsSetup)
+    for (Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human && !(input.find(p.dev) && input.find(p.dev)->connected)) { giveDevice(p.idx, e.id); break; }
+  const bool esc = input.pressed(KEY_ESCAPE); int anyHuman = -99; bool kbHuman = false;
+  for (const Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human) { anyHuman = p.dev; kbHuman |= p.dev == DEV_KB0; }
   if (!args.bots && !paused) {
-    for (Device& d : input.devices()) {
+    if (esc && !kbHuman && !desk.frozen()) pauseOpen(anyHuman);      // Esc always pauses, it never joins anybody
+    else for (Device& d : input.devices()) {
       Nav n = nav(d, dt);
       if (!d.connected) continue;
       bool isHuman = false;
@@ -368,6 +393,7 @@ void App::playFrame(float dt) {
     presentEvents(dt);
     scene->update(game, dt);
     game.events.clear();
+    firstHints(dt);
   } else {
     // keep the world looking alive but frozen
     scene->update(game, 0.f);
@@ -379,7 +405,7 @@ void App::playFrame(float dt) {
   if (desk.closeup()) drawCallScene(dt); else { drawPlay(desk.frozen() ? 0.f : dt); drawPhoneOverlay(dt); }
   if (paused) drawPause();
   double pt2 = nowMs();
-  EndDrawing();
+  endDrawing();
   gpuMark("frame");
   double pt3 = nowMs();
   g_prof.v[0] += pt1 - pt0; g_prof.v[1] += pt2 - pt1; g_prof.v[2] += pt3 - pt2; g_prof.n++;
@@ -493,14 +519,17 @@ void App::drawPlayInner(float dt) {
     double q1 = nowMs();
     float damage = game.tr.panic ? 0.6f : clampf(1.f - game.tr.stab / 40.f, 0.f, 0.5f);
     gfx.drawTargetToScreen(tgt[v], r, scene->flash, damage, 0.f, v);
+    ui::setGlyphs(glyphsFor(input.find(game.pl[viewPl[v]].dev)));   // every half shows the buttons of its own player
     ui::drawView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     rlDrawRenderBatchActive(); gpuMark("hud");
     g_prof.v[3] += q1 - q0; g_prof.v[5] += scene->buildMs;  g_prof.v[4] += nowMs() - q1;
   }
   if (n == 2) drawDivider(rv[0], rv[1]);
   if (practiceOn) { drawPractice(rv, n, viewPl); return; }
+  shareGlyphs();
   ui::drawShared(game, Rectangle{0, 0, (float)W, (float)H}, hudL, timeS);
   ui::drawBanner(game, Rectangle{0, 0, (float)W, (float)H}, timeS, n == 1 && buddyMode);
+  if (!paused) drawFirstHints();
   if (toastT > 0) ui::text(toast, W / 2.f, H - 90.f, 30.f, WHITE, ui::Center);
   // silly handover banner
   if (game.handoverT > 0 && game.handoverT < 2.f) {}

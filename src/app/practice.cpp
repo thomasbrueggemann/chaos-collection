@@ -1,5 +1,6 @@
 // The practice yard on screen: a drawing of the player's own pad (or keys) that lights up, and a row of commands to tick off.
 #include "app/app.hpp"
+#include "app/guide.hpp"
 #include "render/phone_fx.hpp"
 #include "rlgl.h"
 
@@ -22,7 +23,7 @@ void App::practiceStart() {
   if (args.outDir.empty()) saveCfg();
   GameCfg gc; gc.seed = 5; gc.style = cfg.style;
   practice.start(game, gc, crewFromSlots());
-  scene->start(game); accum = 0; paused = false; snapPrev.valid = false; navPrev.clear();
+  scene->start(game); accum = 0; paused = false; snapPrev.valid = false; for (Device& d : input.devices()) navPrev[d.id] = d.frame;
   audio.setMusic((int)MusicKind::Game, 1.f);
   changeScreen(Screen::Play);
   scene->extra = [this](DrawCtx& c) {                                     // the boss in his deckchair, and an arrow over the thing to use next
@@ -50,12 +51,12 @@ void App::practiceFrame(float dt) {
     const Player& p = game.pl[i]; if (!p.joined || practice.p[i].away) continue;
     Device* d = input.find(p.dev); const bool gone = !d || !d->connected;
     const bool skip = !gone && !scriptIn && nav(*d, dt).start && screenT > 0.4f;        // not the START that led here
-    if (gone || skip || IsKeyPressed(KEY_ESCAPE)) { practice.leave(i); audio.play(Sfx::UiSelect); }   // START skips; a pad that is gone doesn't hold anybody up
+    if (gone || skip || input.pressed(KEY_ESCAPE)) { practice.leave(i); audio.play(Sfx::UiSelect); }   // START skips; a pad that is gone doesn't hold anybody up
   }
   stepSim(dt);
   scene->consume(game, game.events); presentEvents(dt); scene->update(game, dt); game.events.clear();
   audioFrame(dt);
-  BeginDrawing(); ClearBackground(INK); drawPlay(dt); EndDrawing();
+  BeginDrawing(); ClearBackground(INK); drawPlay(dt); endDrawing();
   if (!practice.over) return;
   practiceOn = false; scene->extra = nullptr; audio.setEngine(false, 0, 0); gameLive = false;
   bool gone = false; for (const Slot& s : slot) if (s.joined && !s.buddy) { Device* d = input.find(s.dev); gone |= !d || !d->connected; }
@@ -64,51 +65,16 @@ void App::practiceFrame(float dt) {
 }
 
 // ---------------------------------------------------------------- drawing
-static void keyCap(float cx, float cy, float w, float h, const std::string& s, Color c, bool on, float glow, int arrow = -1) {
-  if (glow > 0) DrawRectangleRounded(Rectangle{cx - w / 2 - 7 * glow, cy - h / 2 - 7 * glow, w + 14 * glow, h + 14 * glow}, 0.35f, 6, GLOW);
-  DrawRectangleRounded(Rectangle{cx - w / 2 - 3, cy - h / 2 - 3, w + 6, h + 9}, 0.3f, 6, INK);
-  const float y = cy + (on ? 4.f : 0.f); const Color f = on ? WHITE : c, ink = on ? INK : (c.r + c.g > 400 ? C(60, 40, 0) : WHITE);
-  DrawRectangleRounded(Rectangle{cx - w / 2, y - h / 2, w, h}, 0.3f, 6, f);
-  if (arrow >= 0) { const float a = arrow == 0 ? -1.5708f : arrow == 1 ? 1.5708f : arrow == 2 ? 3.1416f : 0.f, r = h * 0.3f; DrawPoly(Vector2{cx, y}, 3, r, a * 57.2958f, ink); }
-  else { float fs = std::min(h * 0.72f, (w - 6) / std::max(1.f, ui::textWidth(s, 1.f))); ui::text(s, cx, y - fs * 0.5f, fs, ink, ui::Center, NONE); }
-}
-
-static Color btnColor(Btn b) { return b == Btn::A ? C(50, 110, 235) : b == Btn::B ? C(40, 170, 80) : b == Btn::START ? C(225, 55, 55) : b == Btn::Z || b == Btn::L || b == Btn::R ? C(110, 110, 128) : C(250, 205, 40); }
-
-// the button as this player knows it: an N64 button, or the key
-static void glyph(const Device* d, Btn b, float x, float y, float r, bool on, float glow) {
-  if (d && d->keyboard) {
-    if (b == Btn::COUNT) { for (int k = 0; k < 4; k++) keyCap(x + (k == 2 ? -1 : k == 3 ? 1 : 0) * r * 0.78f, y + (k == 0 ? -0.4f : 0.4f) * r, r * 0.68f, r * 0.66f, keyLabel(d->id, k), C(70, 64, 110), on, k ? 0 : glow * 0.4f, d->id == DEV_KB1 ? k : -1); return; }
-    const std::string s = keyLabel(d->id, 4 + (int)b); keyCap(x, y, s.size() > 1 ? r * 2.3f : r * 1.6f, r * 1.4f, s, btnColor(b), on, glow); return;
-  }
-  if (glow > 0) DrawCircleV(Vector2{x, y}, r + 10 * glow, GLOW);
-  if (b == Btn::COUNT) {
-    DrawCircleV(Vector2{x, y}, r, INK); DrawCircleV(Vector2{x, y}, r * 0.9f, C(70, 70, 85)); DrawCircleV(Vector2{x, y}, r * 0.5f, on ? WHITE : C(205, 205, 220));
-    for (int k = 0; k < 4; k++) { float a = k * 1.5708f; DrawPoly(Vector2{x + std::cos(a) * r * 0.72f, y + std::sin(a) * r * 0.72f}, 3, r * 0.18f, a * 57.2958f, GLOW); }
-    return;
-  }
-  ui::buttonIcon(b, x, y, r);
-  if (on) DrawCircleV(Vector2{x, y}, r, C(255, 255, 255, 190));
-}
-
-static void cmdIcon(PCmd c, float x, float y, float r, Color k) {
-  static const Ico ic[PCMDS] = {Ico::None, Ico::Hand, Ico::Feed, Ico::Throw, Ico::Dive, Ico::Spray, Ico::Horn, Ico::Door, Ico::None, Ico::None, Ico::Crush, Ico::Arm, Ico::Horn};
-  if (c == PCmd::Move) { for (int i = 0; i < 2; i++) { DrawEllipse((int)(x + (i ? r * 0.4f : -r * 0.4f)), (int)(y + (i ? -r * 0.3f : r * 0.25f)), r * 0.28f, r * 0.48f, k); DrawCircleV(Vector2{x + (i ? r * 0.4f : -r * 0.4f), y + (i ? r * 0.35f : r * 0.9f)}, r * 0.22f, k); } }   // footprints
-  else if (c == PCmd::Gas) { for (int i = 0; i < 2; i++) DrawPoly(Vector2{x - r * 0.35f + i * r * 0.75f, y}, 3, r * 0.75f, 0, C(40, 170, 80)); }
-  else if (c == PCmd::Brake) { DrawPoly(Vector2{x, y}, 8, r, 22.5f, C(225, 55, 55)); DrawRectangleRounded(Rectangle{x - r * 0.6f, y - r * 0.18f, r * 1.2f, r * 0.36f}, 0.4f, 4, WHITE); }
-  else ui::pictogram(ic[(int)c], x, y, r, k);
-}
-
 // the whole pad: whatever is pressed lights up, read through the player's saved mapping
 static void padDrawing(const Device* d, const PadFrame& f, const Practice::Hint& h, float pulse, float x, float y, float u) {
   auto on = [&](Btn b) { return b == Btn::COUNT ? std::hypot(f.sx, f.sy) > 0.3f : btnOf(f, b); };
   auto gl = [&](Btn b) { return (b == Btn::COUNT ? h.stick : h.press && h.btn == b) ? pulse : 0.f; };
-  auto put = [&](Btn b, float bx, float by, float r) { glyph(d, b, x + bx * u, y + by * u, r * u, on(b), gl(b)); };
+  auto put = [&](Btn b, float bx, float by, float r) { drawGlyph(d, b, x + bx * u, y + by * u, r * u, on(b), gl(b)); };
   if (d && d->keyboard) {
     DrawRectangleRounded(Rectangle{x - 250 * u, y - 112 * u, 500 * u, 236 * u}, 0.15f, 8, C(20, 15, 40, 190));
     const bool wasd = d->id == DEV_KB0; const float sx = wasd ? -150.f : 150.f;
     const bool dir[4] = {f.sy > 0.3f, f.sy < -0.3f, f.sx < -0.3f, f.sx > 0.3f};
-    for (int k = 0; k < 4; k++) keyCap(x + (sx + (k == 2 ? -56 : k == 3 ? 56 : 0)) * u, y + (k == 0 ? -22 : 32) * u, 48 * u, 46 * u, keyLabel(d->id, k), C(70, 64, 110), dir[k], h.stick ? pulse * 0.7f : 0, wasd ? -1 : k);
+    for (int k = 0; k < 4; k++) ui::keyCap(x + (sx + (k == 2 ? -56 : k == 3 ? 56 : 0)) * u, y + (k == 0 ? -22 : 32) * u, 48 * u, 46 * u, keyLabel(d->id, k), C(70, 64, 110), dir[k], h.stick ? pulse * 0.7f : 0, wasd ? -1 : k);
     const float o = wasd ? 70.f : -140.f;
     put(Btn::L, o - 72, -74, 28); put(Btn::CU, o, -74, 28); put(Btn::R, o + 72, -74, 28);
     put(Btn::CL, o - 72, -14, 28); put(Btn::A, o, -14, 32); put(Btn::CR, o + 72, -14, 28);
@@ -144,8 +110,8 @@ void App::drawPractice(const Rectangle* rv, int n, const int* who) {
       const bool on = b == Btn::COUNT ? std::hypot(pl.in.sx, pl.in.sy) > 0.3f : btnOf(pl.in, b); const float grow = next ? pulse * 6 * u : 0, x = x0 + (k - a) * (cw + gap), y = r.y + 18 * u;
       DrawRectangleRounded(Rectangle{x - 4 - grow, y - 4 - grow, cw + 8 + 2 * grow, ch + 8 + 2 * grow}, 0.22f, 8, next ? GLOW : INK);
       DrawRectangleRounded(Rectangle{x, y, cw, ch}, 0.2f, 8, done ? C(150, 235, 165) : on ? C(255, 240, 170) : C(255, 248, 225));
-      cmdIcon(c, x + cw / 2, y + 56 * u, 40 * u, C(70, 45, 115));
-      glyph(d, b, x + cw / 2, y + 142 * u, 30 * u, on && !done, 0);
+      drawCmdIcon(c, x + cw / 2, y + 56 * u, 40 * u, C(70, 45, 115));
+      drawGlyph(d, b, x + cw / 2, y + 142 * u, 30 * u, on && !done, 0);
       static const char* word[PCMDS] = {"WALK", "GRAB", "FEED", "THROW", "DIVE", "SPRAY", "HONK", "GET IN", "GO", "STOP", "CRUNCH", "LIFT", "HONK"};
       ui::text(word[k], x + cw / 2, y + 180 * u, 30 * u, C(70, 45, 115), ui::Center, NONE);
       if (done) { const float cx = x + cw - 26 * u, cy = y + 26 * u; DrawCircleV(Vector2{cx, cy}, 27 * u, INK); DrawCircleV(Vector2{cx, cy}, 23 * u, C(40, 170, 80)); DrawLineEx(Vector2{cx - 12 * u, cy}, Vector2{cx - 3 * u, cy + 10 * u}, 7 * u, WHITE); DrawLineEx(Vector2{cx - 4 * u, cy + 10 * u}, Vector2{cx + 12 * u, cy - 10 * u}, 7 * u, WHITE); }
@@ -153,7 +119,7 @@ void App::drawPractice(const Rectangle* rv, int n, const int* who) {
     padDrawing(d, pl.in, h, pulse, r.x + (v == 0 ? 270 * u : r.width - 270 * u), r.y + r.height - 205 * u, u);
     // START = on to the game
     const float sx = v == 0 ? r.x + r.width - 110 * u : r.x + 110 * u, sy = r.y + r.height - 60 * u;
-    if (!P.away) { glyph(d, Btn::START, sx - 20 * u, sy, 26 * u, pl.in.start, 0); for (int k = 0; k < 2; k++) DrawPoly(Vector2{sx + (48 + k * 22) * u, sy}, 3, 18 * u, 0, WHITE); }
+    if (!P.away) { drawGlyph(d, Btn::START, sx - 20 * u, sy, 26 * u, pl.in.start, 0); for (int k = 0; k < 2; k++) DrawPoly(Vector2{sx + (48 + k * 22) * u, sy}, 3, 18 * u, 0, WHITE); }
     EndScissorMode();
   }
 }

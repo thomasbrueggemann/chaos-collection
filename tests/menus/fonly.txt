@@ -1,0 +1,17 @@
+# someone who only presses F, then walks with both key sets
+wait 1
+repeat F shift 120
+expect solo
+wait 4
+shot f_shift
+expect mark
+hold RIGHT 1.2
+expect moved 1
+expect mark
+hold W 1.2
+expect moved 1
+expect solo
+tap ESC
+expect pause
+tap ESC
+expect shift

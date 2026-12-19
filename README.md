@@ -36,6 +36,11 @@ once, and pads and keyboard can be mixed.
 | C-left / C-right: turn camera (tap C-right in solo: change buddy order) | C-left / C-right | Z / X | J / L |
 | Start: join, pause, take over the robot buddy | Start | Tab | Enter |
 
+One person at the keyboard can use both columns at once (plus Space to grab); the keys are only split when a second person
+joins with the arrow keys. In menus: arrows or WASD, Enter/Space/F to confirm, Esc to go back, or the mouse. In a shift Esc
+pauses. Every screen shows the buttons of the device in use: each half of a split screen its own player's, menus the one
+touched last. Key caps show the letters of your keyboard layout.
+
 Menus: stick or D-pad to move, A to pick, B to go back. In every menu the toy buttons (Z, L, R, C) do something silly.
 
 Stability is the big green bar with the truck's face on it. Collisions, fire, volatile stuff (propane, fireworks,
@@ -65,7 +70,8 @@ been used, and a button that isn't found for a few seconds pulses. Start skips. 
 
 ## Playing solo with a robot buddy
 
-On the join screen press Z for a robot buddy, or press Start with only one player joined. Solo is one full-screen
+On the crew screen choose PLAY ALONE WITH THE ROBOT (it is preselected). In your very first shift an arrow and one short line show where
+to go and what to press. Solo is one full-screen
 view. The buddy follows you, collects, or drives, and does roughly 40-50 percent of the work. Tap C-right to cycle its
 order (follow / collect / drive). A second player can take over the buddy at any time by pressing Start on a free
 device; the view then splits. If a player leaves or a pad disconnects, the buddy takes over that seat.
@@ -170,6 +176,10 @@ The JSON contains win/lose, houses served, items fed and the robot buddy's share
 stability and the comedy metrics (funny beats per minute and the longest quiet gap).
 
 ## Tests
+
+Hidden runs (`--out`) and bots never read or write the player's own settings unless `--config-dir` is given. Menus are tested
+by playing them with scripted keys, mouse and pads (needs a graphics card, so not part of ctest):
+`tests/menu_walk.sh $PWD/build/chaos /some/empty/folder` runs the scripts in tests/menus.
 
 ```
 cd build && ctest        # unit tests, audio dump, and seeded headless soak runs for all three shifts

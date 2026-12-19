@@ -1,0 +1,24 @@
+# two people at one keyboard, then one leaves
+wait 1
+tap F
+until join
+tap .
+shot join_two
+tap F
+until select
+tap F
+tap .
+wait 2
+repeat F shift 120
+expect duo
+wait 4
+shot two_keyboards
+expect mark
+hold W 1.2
+expect moved 1
+expect mark
+hold UP 1.2
+expect moved 2
+tap ESC
+expect pause
+shot pause_two_keyboards
