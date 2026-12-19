@@ -97,8 +97,15 @@ class EchoCanceller:
         f = np.fft.rfft(x, size)
         own = np.fft.irfft(np.abs(f) ** 2, size)[:self.TAPS]
         cross = np.fft.irfft(np.conj(f) * np.fft.rfft(np.concatenate([np.zeros(self.TAPS - 1, dtype=np.float32), sound]), size), size)[:self.TAPS]
+        if own[0] < 1e-5 * samples:     # at this delay there was (almost) nothing to hear
+            return
         own[0] *= 1.003
-        fitted = solve_toeplitz(own, cross).astype(np.float32)
+        try:
+            fitted = solve_toeplitz(own, cross).astype(np.float32)
+        except np.linalg.LinAlgError:
+            return
+        if not np.isfinite(fitted).all():
+            return
         energy, old = float(np.dot(sound, sound)), (self.filter, self.delay)
         before = energy if self.filter is None else float(np.sum((sound - self._predict(samples)) ** 2))
         self.filter, self.delay = fitted, delay

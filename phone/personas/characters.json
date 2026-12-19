@@ -250,7 +250,8 @@
     "reaction": "{choice}! Chitter chitter! {choice}!",
     "give_up": "Chitter. Bye!"
    },
-   "only_script": true
+   "only_script": true,
+   "animal": true
   }
  }
 }

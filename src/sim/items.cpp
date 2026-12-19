@@ -56,12 +56,16 @@ void Game::init(const GameCfg& c, const std::array<Player, 2>& players) {
   }
   rackItem[0] = rackItem[1] = -1; rackT[0] = rackT[1] = 99;
   windX = windZ = 0; windT = 0;
+  spHold = false; spHoldT = 0; zones.clear(); zones.reserve(96); bigs.clear(); bigs.reserve(64); sp = SetPiece{}; spRng.reseed(c.seed * 977u + (uint64_t)c.shift * 13u + 3u); spNext = 0; spCount = 0; spDone = 0; spQuiet = 0;
+  up = Uproot{}; up.rng.reseed(c.seed * 1409u + (uint64_t)c.shift * 29u + 11u);
+  gravScale = 1.f; heliumT = 0; lookT = 0; recentFed.clear(); burpWarn = 0; for (int& n : spStats) n = 0; spLog.clear();
   dirT = 6.f; dirPhase = 0; dirPhaseT = 0; lastEventT = -100; lastEvent = -1; quietT = 0; lastBeatT = 0;
   garyCd = 0; started = false; combo = 0; comboT = 0;
   nanFound = false; maxStuck = 0; outOfWorld = false; stabHistN = 0; stabHistT = 0;
   for (int& e : eventCount) e = 0;
   for (int& e : beatKinds) e = 0;
   populate();
+  if (!cfg.practice) uprootPlace();
   nHouses = 0;
   for (const Lot& l : world.lots) if (l.stop >= 0) nHouses++;
   quota = (int)(potential * (cfg.difficulty == 0 ? 0.5f : (cfg.difficulty == 1 ? 0.62f : 0.72f)));
@@ -180,7 +184,7 @@ void Game::updateItems(float dt) {
   else { windX = wxx; windZ = wzz; }
   float wmag = std::sqrt(windX * windX + windZ * windZ);
 
-  const float G = 22.f;
+  const float G = gravity();
   for (int i = 0; i < (int)items.size(); i++) {
     Item& it = items[i];
     if (!it.alive) continue;
@@ -279,6 +283,7 @@ void Game::updateItems(float dt) {
       float damp = (d.flags & F_ROLLS) ? 0.7f : 4.5f;
       if (it.id == ItemId::Banana) damp = 0.4f;
       for (const Actor& a : actors) if (a.alive && a.k == ActorKind::Slick && distXZ(a.pos, it.pos) < a.r) damp = 0.2f;
+      { float sl = slipAt(it.pos); if (sl > 0) damp = std::min(damp, lerpf(damp, 0.15f, sl)); }
       float f = std::exp(-damp * dt);
       it.vel.x *= f; it.vel.z *= f;
       // settle spin
@@ -329,8 +334,8 @@ void Game::updateItems(float dt) {
         if (!q.joined || q.seat != Seat::None || q.st == PState::Tumble || q.st == PState::Fly || q.st == PState::Slurp) continue;
         if (q.idx == it.thrownBy && it.airT < 0.35f) continue;
         if (distXZ(q.pos, it.pos) < 0.75f + d.r * 0.5f && it.pos.y < 2.0f) {
-          tumble(q, tune::TUMBLE_TIME * 0.8f, normXZ(it.vel) * 5.f + v3(0, 3, 0));
-          pop("BOINK!", q.pos + v3(0, 2.6f, 0), Color{255, 230, 60, 255}, 1.3f);
+          if (steadyFeet(q)) wobble(q, normXZ(it.vel) * 5.f); else tumble(q, tune::TUMBLE_TIME * 0.8f, normXZ(it.vel) * 5.f + v3(0, 3, 0));
+          if (!steadyFeet(q)) pop("BOINK!", q.pos + v3(0, 2.6f, 0), Color{255, 230, 60, 255}, 1.3f);
           it.vel = it.vel * -0.3f + v3(0, 3, 0); beat(19);
           break;
         }

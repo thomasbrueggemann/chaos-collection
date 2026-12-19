@@ -1,6 +1,7 @@
 // The garbage truck: bevelled chunky shapes, a proper cab (windscreen, doors, interior), huge googly eyes,
 // a grille mouth, treaded tyres on rimmed hubs, a toothy hopper with hydraulics, lights, mud flaps, rust,
 // stickers and an exhaust. All four body styles share this builder and differ in a few proportions.
+#include "render/uproot_props.hpp"
 #include "render/models.hpp"
 #include "render/phone_fx.hpp"
 
@@ -87,7 +88,8 @@ void drawTruck(DrawCtx& c, const Game& game, const Truck& t) {
     m.rbox(-0.6f, 1.55f, -3.86f * tum, 1.0f, 0.3f, 0.04f, 0.03f, C(255, 245, 190));
   }
   // ---- rear hopper (the mouth) -------------------------------------------------------------------------------
-  float open = sat(t.mouth);
+  float open = std::max(sat(t.mouth), game.up.gape * 1.8f);
+  stretchHopper(g, root, game.up.gape);   // something huge is coming
   float lid = sat(t.chew) * 0.4f;
   m.rboxm(MAT_METAL, 0, 0.93f, -4.1f, 2.35f, 0.28f, 1.05f, 0.1f, yellow);                                  // loading lip
   m.rbox(0, 1.35f, -3.78f, 2.0f, 0.85f, 0.18f, 0.06f, C(28, 24, 30));                                       // dark throat
@@ -108,6 +110,7 @@ void drawTruck(DrawCtx& c, const Game& game, const Truck& t) {
     g.add(P_SPHERE, Xf::T(tip) * Xf::S(0.16f), C(60, 60, 70), Mode::Toon);
   }
   if (t.armT > 0) m.rbox(0, 1.1f + t.armT * 0.5f, -4.55f, 2.2f, 0.12f, 0.3f, 0.05f, C(240, 120, 40));
+  g.pre.on = false;
   // tail lights and plate
   for (int s = -1; s <= 1; s += 2) {
     m.rbox(s * 0.95f, 1.0f, -4.5f, 0.42f, 0.34f, 0.12f, 0.06f, C(40, 36, 40));

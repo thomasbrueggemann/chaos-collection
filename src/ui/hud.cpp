@@ -360,6 +360,11 @@ void drawView(Scene& sc, const Game& g, Rectangle vp, int player, const Camera3D
       text(nm, vp.x + vp.width * 0.5f, y - 38 * S, 28 * S, WHITE, Center);
     }
   }
+  if (g.outcome == Outcome::Running && me.ctl == Ctl::Human && g.pullingBig(me)) {   // how far out it is: a bar that fills, nothing to read
+    const float pr = sat(g.up.things[g.up.thing[me.idx]].prog), bw = 300 * S, bh = 30 * S, bx = vp.x + (vp.width - bw) / 2, by = vp.y + vp.height - 138 * S;
+    panel(Rectangle{bx, by, bw, bh}, C(20, 15, 40, 220), 0.5f, C(20, 15, 40), 3.f);
+    if (pr > 0.04f) DrawRectangleRounded(Rectangle{bx + 4 * S, by + 4 * S, (bw - 8 * S) * pr, bh - 8 * S}, 0.5f, 8, pr > 0.75f ? C(150, 240, 90) : C(255, 200, 60));
+  }
   // ---- who am I: name tag, bottom-left of the view ----
   {
     const CharDef& cd = charDef(me.ch);
@@ -377,9 +382,9 @@ void drawView(Scene& sc, const Game& g, Rectangle vp, int player, const Camera3D
   }
   // ---- splat overlay (pigeon!) ----
   if (sc.screenSplat[player] > 0) {
-    float left = sc.screenSplat[player], age = 3.5f - left;
+    float left = sc.screenSplat[player], total = sc.splatTotal[player], age = total - left, size = total < 2.5f ? 0.55f : 1.f;
     float in = sat(age / 0.12f), out = sat(left / 0.5f);
-    float k = S * in * out * (1.f + 0.18f * std::exp(-age * 7.f) * std::cos(age * 26.f));   // slaps on with a wobble, shrinks away
+    float k = S * size * in * out * (1.f + 0.18f * std::exp(-age * 7.f) * std::cos(age * 26.f));   // slaps on with a wobble, shrinks away
     // off-centre, towards the upper outer corner, so the player stays visible
     float px = vp.x + vp.width * (player == 0 ? 0.26f : 0.74f), py = vp.y + vp.height * 0.36f + age * 16.f * S;
     static const float arm[11] = {1.5f, 1.1f, 1.7f, 1.2f, 1.45f, 1.05f, 1.65f, 1.15f, 1.4f, 1.25f, 1.6f};

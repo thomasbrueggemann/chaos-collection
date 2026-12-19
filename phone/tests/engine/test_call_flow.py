@@ -26,13 +26,16 @@ class SilentSession:
 
 
 class Ear:
+    """One text per sound, however many tries the engine takes; the last one stays."""
     def __init__(self, texts):
-        self.texts = list(texts)
+        self.texts, self.text = list(texts), ""
+
+    def next_sound(self):
+        self.text = self.texts.pop(0) if len(self.texts) > 1 else self.texts[0]
 
     def steps(self, audio, prompt="", **_):
         yield
-        text = self.texts[0] if prompt or len(self.texts) == 1 else self.texts.pop(0)
-        return SimpleNamespace(text=text, logprob=-0.2, no_speech=0.0)
+        return SimpleNamespace(text=self.text, logprob=-0.2, no_speech=0.0)
 
 
 def chooser_steps(_):
@@ -58,11 +61,20 @@ class ActorCall(real.LiveCall):
             self.waiting.append(clip(self.reply))
         self.thinking_until = 0.0
 
+    def _make_farewells(self):
+        yield
+        for key in ("give_up", "goodbye"):
+            self.farewells[key] = np.full(5 * real.FRAME, 0.1, dtype=np.float32)
+
+    def _understand(self, audio, own=None):
+        self.engine.whisper.next_sound()
+        yield from super()._understand(audio, own)
+
     def release(self):
         pass
 
 
-async def run(situation, heard=("",), speak_at=(), button_at=None, reply=""):
+async def run(situation, heard=("",), speak_at=(), button_at=None, reply="", level=0.001):
     engine = real.HaruEngine("/nowhere/models", lambda *a: None)
     engine.whisper = Ear(heard)
     call = ActorCall(engine, load()[situation], asyncio.get_running_loop())
@@ -75,7 +87,7 @@ async def run(situation, heard=("",), speak_at=(), button_at=None, reply=""):
         events.append(event)
         if event["t"] == "audio":
             frames += 1
-            sound = noise.normal(0, 0.001, real.FRAME)
+            sound = noise.normal(0, level, real.FRAME)
             if any(at <= frames < at + 4 for at in speak_at):
                 sound += 0.15 * np.sin(np.arange(real.FRAME) * 0.07)
             call.push_audio((sound * 32767).astype("<i2").tobytes())
@@ -118,9 +130,64 @@ class Flow(unittest.TestCase):
 
     def test_small_talk_is_answered_then_back_to_the_question(self):
         for reply in ("I am a goose.", ""):
-            events, result, call = asyncio.run(run("goose_trouble", ["Who are you?", "Who are you?", "the queen"], speak_at=[45, 110], reply=reply))
+            events, result, call = asyncio.run(run("goose_trouble", ["Who are you?", "the queen"], speak_at=[45, 110], reply=reply))
             middle = [call.texts["filler"], reply, call.texts["back"]]
             self.assertIn(" ".join(t for t in middle if t), self.said(events))
+
+    def test_own_voice_is_no_answer(self):
+        events, result, call = asyncio.run(run("stuck_in_bin", ["do I get a straw"], speak_at=[22], level=0.005))    # heard while it says that
+        self.assertIsNone(result["option"])
+
+    def test_repeating_the_last_option_at_once(self):
+        """On a phone without echo it can only be the child."""
+        events, result, call = asyncio.run(run("stuck_in_bin", ["straw"], speak_at=[23]))
+        self.assertEqual(result["option"], "straw")
+
+    def test_nothing_counts_before_the_question(self):
+        events, result, call = asyncio.run(run("stuck_in_bin", ["a hospital"], speak_at=[2], level=0.005))
+        self.assertIsNone(result["option"])
+
+    def test_trouble_while_listening_does_not_end_the_call(self):
+        from unittest import mock
+        with mock.patch("engine.listen.EchoCanceller.push", side_effect=ValueError("no")):
+            events, result, call = asyncio.run(run("stuck_in_bin", button_at=40))
+        self.assertEqual((result["option"], events[-1]["t"]), ("pull", "end"))
+        self.assertIsNone(call.error)
+        self.assertTrue(call.troubles)
+
+    def test_a_breakdown_ends_with_a_goodbye(self):
+        from unittest import mock
+        step, beats = SilentSession.step, []
+
+        def breaks(session, *args):
+            beats.append(1)
+            if len(beats) > 12:
+                raise RuntimeError("the GPU is gone")
+            return step(session, *args)
+        for button in (None, 14):       # a button pressed during the goodbye still counts
+            beats.clear()
+            with mock.patch.object(SilentSession, "step", breaks):
+                events, result, call = asyncio.run(run("stuck_in_bin", button_at=button))
+            self.assertIsInstance(call.error, RuntimeError)
+            self.assertEqual([e["t"] for e in events if e["t"] in ("wrapup", "end")], ["wrapup", "end"])
+            self.assertTrue(self.said(events).endswith(" ".join(call.texts["give_up"].split()[:5])), self.said(events))
+            self.assertEqual(result["option"], "pull" if button else None)
+            loud = [e for e in events if e["t"] == "audio" and np.abs(np.frombuffer(e["pcm"], "<i2")).max() > 3000]
+            self.assertGreaterEqual(len(loud), 5)
+
+    def test_a_hanging_voice_ends_the_call(self):
+        from unittest import mock
+        import time
+        step, beats = SilentSession.step, []
+
+        def hangs(session, *args):
+            beats.append(1)
+            if len(beats) == 8:
+                time.sleep(1.5)
+            return step(session, *args)
+        with mock.patch.object(real, "STUCK", 0.4), mock.patch.object(SilentSession, "step", hangs):
+            events, result, _ = asyncio.run(run("stuck_in_bin"))
+        self.assertEqual((events[-1]["t"], result["option"]), ("end", None))
 
     def test_raccoon_and_hang_up(self):
         async def hang_up():

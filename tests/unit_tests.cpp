@@ -272,16 +272,17 @@ static void testRage() {
     Resident& r = g.res[li];
     r.rage = 3.2f; r.thief = 0; r.st = ResState::Chase; r.chaseT = 15.f; r.pos = g.pl[0].pos + v3(1.2f, 0, 0); r.chkPos = r.pos;
     g.items[k].pTaken = true;
-    bool sawTug = false;
+    bool sawTug = false; float run = 0, longest = 0;
     for (int i = 0; i < 60 * 12; i++) {
       PadFrame f; if (mash && g.pl[0].st == PState::Tug) f.a = ((i / 4) % 2) == 0;
       g.setInput(0, f); g.pl[0].ctl = Ctl::Human;
       g.step(tune::SIM_DT); g.events.clear();
       if (g.res[li].st == ResState::Tug) sawTug = true;
+      run = g.pl[0].st == PState::Tug ? run + tune::SIM_DT : 0.f; longest = std::max(longest, run);
     }
     CHECK(sawTug); CHECK(g.st.tugs >= 1);
     if (mash) CHECK(g.st.tugsWon >= 1 && g.items[k].alive); else CHECK(g.st.tugsWon == 0 && g.st.returns >= 1);
-    CHECK(g.pl[0].st != PState::Tug);
+    CHECK(longest < 9.5f);      // a tug always ends (the neighbour may come back for another one)
   }
   // 7. the neighbour tore the item back out of the hopper: points are taken away again
   { Game g = rageGame(); int li = stagedLot(g); int k = stealGnome(g, li);
@@ -330,6 +331,9 @@ static void testRage() {
 #include "phone_tests.inc"
 #include "practice_tests.inc"
 #include "keys_tests.inc"
+#include "setpiece_tests.inc"
+#include "uproot_tests.inc"
+#include "feet_tests.inc"
 
 int main(int argc, char** argv) {
   if (argc > 3 && std::string(argv[1]) == "--phone-server") return phoneServerRun(argv[2], argv[3]);   // by hand, see README
@@ -343,6 +347,9 @@ int main(int argc, char** argv) {
   testPhone();
   testPractice();
   testKeys();
+  testSetPieces();
+  testUproot();
+  testSteadyFeet();
   std::printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

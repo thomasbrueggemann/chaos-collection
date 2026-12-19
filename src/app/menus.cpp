@@ -1107,6 +1107,28 @@ void App::sceneSetup() {
     sceneT0 = game.t;
     return;
   }
+  // ---- lift anything: player 1 pulls out something near the truck and feeds it (CC_LIFT = PropKind number, 0 tree, 2 lamp) ----
+  if (sc == "lift") {
+    startShift(args.shift); game.cfg.chaos = 0.f; game.cfg.steal = 0.f;
+    const int kind = std::getenv("CC_LIFT") ? std::atoi(std::getenv("CC_LIFT")) : 0;
+    int want = -1;
+    for (float t = 0; t < 400.f && want < 0; t += tune::SIM_DT) {
+      game.step(tune::SIM_DT); game.events.clear();
+      if (game.t < 10.f || (game.tr.ap == Ap::Park && game.tr.countdown < 12.f)) continue;
+      for (int i = 0; i < (int)game.world.props.size(); i++) { const Prop& q = game.world.props[i]; const V3 l = toLocal(q.pos, game.tr.pos, game.tr.yaw); if ((int)q.kind == kind && std::fabs(l.x) > 4.f && std::fabs(l.x) < (kind > 6 ? 14.f : 9.f) && l.z < -5.f && l.z > -13.f) want = i; }
+      if (kind == 99) for (int i = 0; i < (int)game.world.lots.size(); i++) { const V3 l = toLocal(game.world.lots[i].center, game.tr.pos, game.tr.yaw); if (game.tr.ap == Ap::Park && l.z < 4.f && l.z > -16.f) want = UP_LOT + i; }
+    }
+    if (want >= 0) {
+      Player& p = game.pl[0]; UpSpot sp; upSpot(game.world, want, sp); const V3 at = want >= UP_LOT ? toWorld(v3(1.5f, 0, sp.hz), sp.pos, sp.yaw) : sp.pos; game.uprootDrop(p); game.dropHeld(p, true); p.st = PState::Walk; p.ctl = Ctl::Human; p.burn = 0;
+      p.pos = at + normXZ(game.hopperPos() - at) * (want < UP_LOT && sp.box ? 3.4f : 2.3f); p.pos.y = 0; p.vel = v3(); p.yaw = p.visYaw = yawFromDir(at.x - p.pos.x, at.z - p.pos.z); p.camYaw = game.tr.yaw;
+      for (Item& it : game.items) if (it.alive && it.st != IState::Held && distXZ(it.pos, at) < 5.5f) it.alive = false;
+      game.pl[1].ctl = Ctl::Idle; game.dropHeld(game.pl[1], true); game.pl[1].pos = game.hopperPos() + rightOf(game.tr.yaw) * 4.5f; game.pl[1].pos.y = 0; game.pl[1].camYaw = game.tr.yaw + 0.5f;
+      game.cfg.lift = 1.f; game.up.want[0] = want; game.up.wantT[0] = 0;
+      scriptIn = [this](int i) { PadFrame f; if (i == 0 && game.t > sceneT0 + 1.f) { game.up.quiet[0] = 99.f; game.botLift(game.pl[0], f, tune::SIM_DT); } return f; };
+    }
+    sceneT0 = game.t;
+    return;
+  }
   // ---- neighbour rage moments: stage a theft next to the parked truck, then let the real sim run ----
   if (sc == "rampage" || sc == "tug" || sc == "mob" || sc == "raid" || sc == "ride" || sc == "steam" || sc == "hug") {
     startShift(args.shift);

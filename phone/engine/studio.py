@@ -100,6 +100,47 @@ def make(model, whisper, state, text, sound, tries=6, seed=0, log=None):
     return best
 
 
+def make_animal(model, whisper, state, text, sound, tries=6, seed=0):
+    """An animal's line: synthetic noises where the text says so, the few human words by Haru.
+    Returns (Clip with finished sound, what Whisper heard)."""
+    from .dsp import ANIMAL, VoiceEffect, raccoon_noise
+    from .steering import Clip
+    best = None
+    spoken = {}
+    for attempt in range(tries):
+        pieces, starts, length, errors, human = [], [], 0, 0.0, 0
+        words = text.split()
+        for index, word in enumerate(words):
+            if ANIMAL.match(word):
+                piece = raccoon_noise(word, seed + 100 * attempt + index)
+            else:
+                if word not in spoken or spoken[word][1] and attempt:
+                    found = finish(make(model, whisper, state, word, sound, 8, seed + attempt))
+                    if found is not None and (word not in spoken or found.errors < spoken[word][1]):
+                        audio = finish(render_steps(model, found, VoiceEffect(dict(sound))))
+                        loud = np.flatnonzero(np.abs(audio) > 0.02)
+                        spoken[word] = audio[max(0, loud[0] - 240):loud[-1] + 1200], found.errors
+                if word not in spoken:
+                    return None, ""
+                piece = spoken[word][0]
+                errors, human = errors + spoken[word][1], human + 1
+            starts.append((length / 3200, word))
+            pause = np.zeros(int(24000 * (0.24 if word[-1] in "?!." else 0.06)), dtype=np.float32)
+            pieces += [piece, pause]
+            length += len(piece) + len(pause)
+        audio = np.concatenate(pieces)
+        audio = np.concatenate([audio, np.zeros(-len(audio) % 3200, dtype=np.float32)])
+        heard = finish(transcribe_steps(whisper, audio)).text
+        frames = len(audio) // 3200
+        clip = Clip([0] * frames, np.zeros((frames, 1), dtype=np.float32), starts, text,
+                    errors / max(1, human) + 2 * bool(unwanted(heard)), (np.clip(audio, -1, 1) * 32767).astype(np.int16))
+        if best is None or clip.errors < best[0].errors:
+            best = clip, heard
+        if best[0].errors == 0:
+            break
+    return best
+
+
 def finish(generator):
     while True:
         try:
@@ -175,7 +216,11 @@ def main():
             for key, text in todo:
                 old = engine.shelf.get(live.role["voice"], text)
                 tries = []
-                clip = finish(make(engine.haru, engine.whisper, live.base, text, live.sound, options.tries,
+                if live.role.get("animal"):
+                    clip, heard = make_animal(engine.haru, engine.whisper, live.base, text, live.sound)
+                    tries = [(clip, heard)]
+                else:
+                    clip = finish(make(engine.haru, engine.whisper, live.base, text, live.sound, options.tries,
                                    seed=0 if old is None else int(time.time()) % 100000,
                                    log=lambda n, c, heard: tries.append((c, heard))))
                 if clip is None:

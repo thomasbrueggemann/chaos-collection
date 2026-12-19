@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 
@@ -131,6 +132,34 @@ class VoiceEffect:
             self.level += 0.12 * (rms - self.level)
         y = y * self.gain * min(4.0, 0.12 / max(self.level, 0.02))
         return np.tanh(1.1 * y).astype(np.float32)
+
+
+ANIMAL = re.compile(r"(chit|chitter|chr+)[?!.,]*$", re.I)
+
+
+def raccoon_noise(word, seed=0):
+    """Real raccoons chatter in quick bursts of little squeaks and purr. "chit" is one burst, "chitter"
+    a falling run of them, "chrrr" a purr; a question mark lets it rise. 24 kHz float32, no speech in it."""
+    rng = np.random.default_rng(seed)
+    asks, loud = word.endswith("?"), word.endswith("!")
+    kind = word.lower().strip("?!.,")
+    purr = kind.startswith("chr")
+    count = 2 if kind == "chit" else 14 if purr else int(rng.integers(6, 9))
+    out = []
+    for index in range(count):
+        place = index / max(1, count - 1)
+        long = (0.026 if purr else 0.040) * rng.uniform(0.85, 1.2)
+        t = np.arange(int(RATE * long)) / RATE
+        base = (430 if purr else 900) * rng.uniform(0.93, 1.08)
+        base *= 1 + (0.65 * place if asks else (0.25 - 0.45 * place))
+        glide = base * (1.25 - 0.5 * t / long)
+        phase = 2 * np.pi * np.cumsum(glide) / RATE
+        tone = sum(np.sin(n * phase) * a for n, a in ((1, 1.0), (2, 0.8), (3, 0.5), (4, 0.25), (5, 0.12)))
+        breath = np.diff(rng.normal(0, 1, len(t) + 1))
+        shape = np.minimum(1, t / 0.003) * np.exp(-2.6 * t / long) * np.minimum(1, (long - t) / 0.004)
+        out.append((tone + (0.3 if purr else 0.15) * breath) * shape * (0.75 + 0.25 * loud) * rng.uniform(0.8, 1.0))
+        out.append(np.zeros(int(RATE * (0.012 if purr else 0.028) * rng.uniform(0.8, 1.3))))
+    return np.tanh(0.45 * np.concatenate(out)).astype(np.float32)
 
 
 def mouth_level(audio):

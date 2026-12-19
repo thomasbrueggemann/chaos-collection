@@ -1,4 +1,6 @@
 #include "render/scene.hpp"
+#include "render/chaos_props.hpp"
+#include "render/uproot_props.hpp"
 #include "render/phone_fx.hpp"
 #include <chrono>
 #include <cstdio>
@@ -119,7 +121,7 @@ void Scene::consume(const Game& game, const std::vector<Event>& events) {
         break; }
       case EvKind::Shake: shakeAmt = std::max(shakeAmt, e.f); break;
       case EvKind::Flash: flash = std::max(flash, e.f); break;
-      case EvKind::Splat: if (e.a >= 0 && e.a < 2) screenSplat[e.a] = 3.5f; break;
+      case EvKind::Splat: if (e.a >= 0 && e.a < 2) screenSplat[e.a] = splatTotal[e.a] = e.f <= 0.f || e.f == 1.f ? 3.5f : e.f; break;   // f = duration; 0 or the untouched default: the long one
       default: break;
     }
   }
@@ -164,6 +166,7 @@ static bool camBlocked(const World& w, V3 q) {
   if (q.y < 0.9f) return true;
   if (w.pointInObstacle(q, 0.7f) && q.y < 7.5f) return true;
   for (const Prop& p : w.props) {
+    if (p.gone) continue;
     float dx = q.x - p.pos.x, dz = q.z - p.pos.z;
     if (std::fabs(dx) > 8.f || std::fabs(dz) > 8.f) continue;
     float sc = p.scale;
@@ -188,7 +191,7 @@ static float showMissed(const Game& g, const ShowSpot& s, int kind, bool helper,
   const V3 f = fwdFromYaw(g.tr.yaw), r = rightOf(g.tr.yaw), at = g.tr.pos; auto wd = [&](V3 l) { return at + r * l.x + f * l.z + V3{0, l.y, 0}; };
   const V3 eye{s.r, s.y, s.f}, look = showLook(kind, helper), q = wd(eye); float bad = (camBlocked(g.world, q) ? 5.f : 0.f) + (kind == 3 ? 0.f : 0.9f * std::fabs(std::atan2(std::fabs(s.r), s.f) - 0.62f));   // costumes look best from the front corner
   if (kind != 3 && helper && s.r > -5.f) bad += 0.8f;   // the ambulance and the giant duck are on the left
-  for (const Prop& p : g.world.props) if (p.kind == PropKind::Lamp && dist2XZ(p.pos, q) < 25.f) { bad += 0.7f; break; }
+  for (const Prop& p : g.world.props) if (!p.gone && p.kind == PropKind::Lamp && dist2XZ(p.pos, q) < 25.f) { bad += 0.7f; break; }
   V3 pts[8] = {{0, 4.f, 3.2f}, {0, 4.f, -3.f}}; int n = 2;
   if (kind == 3) { pts[n++] = V3{-5.f, 1.2f, 0.f}; pts[n++] = V3{-5.f, 1.2f, -5.f}; pts[n++] = V3{-5.f, 1.2f, -10.f}; pts[n++] = V3{-5.f, 3.4f, -1.5f}; }   // heads and tail of the parade, and a giant duck's face
   else { pts[n++] = V3{0, 2.3f, 5.1f}; pts[n++] = V3{0, 2.3f, 5.1f}; }   // the truck's face, counted twice: that is where most jokes are
@@ -201,7 +204,7 @@ static float showMissed(const Game& g, const ShowSpot& s, int kind, bool helper,
     if (hull) bad += 1.f;
     const V3 to = wd(pts[i]), ab = to - q; const float L2 = std::max(0.01f, ab.x * ab.x + ab.y * ab.y + ab.z * ab.z);
     for (const Prop& p : g.world.props) {
-      if (p.kind != PropKind::Tree && p.kind != PropKind::Pine) continue;
+      if (p.gone || (p.kind != PropKind::Tree && p.kind != PropKind::Pine)) continue;
       const V3 c{p.pos.x, 3.8f * p.scale, p.pos.z}, v = c - q; if (std::fabs(v.x) > 40.f || std::fabs(v.z) > 40.f) continue;
       const V3 e = v - ab * clampf((v.x * ab.x + v.y * ab.y + v.z * ab.z) / L2, 0.f, 1.f);
       if (std::sqrt(e.x * e.x + e.y * e.y + e.z * e.z) < 2.9f * p.scale + 0.3f) { bad += 1.f; break; }
@@ -219,12 +222,37 @@ static V3 binSpot(const Game& g, V3 at) {
     const V3 off{std::sin(a) * 4.9f, y, std::cos(a) * 4.9f}, q = at + off; float bad = step * 0.15f + (i % 3) * 0.05f + (camBlocked(g.world, q) ? 5.f : 0.f);
     for (int k = 0; k < 20; k++) {
       const V3 p = q + (V3{at.x, 1.5f, at.z} - q) * (k * 0.04f), l = p - g.tr.pos; if (std::fabs(Vector3DotProduct(l, rightOf(g.tr.yaw))) < 1.8f && std::fabs(Vector3DotProduct(l, f)) < 5.4f) { bad += 3.f; break; }
-      bool leaf = false; for (const Prop& t : g.world.props) if (t.kind == PropKind::Tree || t.kind == PropKind::Pine) { const V3 c{t.pos.x - p.x, 3.8f * t.scale - p.y, t.pos.z - p.z}; if (c.x * c.x + c.y * c.y + c.z * c.z < std::pow(2.75f * t.scale, 2)) leaf = true; }
+      bool leaf = false; for (const Prop& t : g.world.props) if (!t.gone && (t.kind == PropKind::Tree || t.kind == PropKind::Pine)) { const V3 c{t.pos.x - p.x, 3.8f * t.scale - p.y, t.pos.z - p.z}; if (c.x * c.x + c.y * c.y + c.z * c.z < std::pow(2.75f * t.scale, 2)) leaf = true; }
       if (leaf) { bad += 2.f; break; }
     }
     if (bad < least) { least = bad; best = off; }
   }
   return best;
+}
+
+// How badly the truck and the trees hide the player from this spot: sight lines to the head, both sides and the way ahead.
+static float camHidden(const Game& g, V3 eye, V3 head, float yaw) {
+  const V3 f = fwdFromYaw(g.tr.yaw), r = rightOf(g.tr.yaw), vf = fwdFromYaw(yaw), vr = rightOf(yaw);
+  auto hull = [&](V3 q, float m) { const V3 d = q - g.tr.pos; return std::fabs(d.x * r.x + d.z * r.z) < 1.6f + m && std::fabs(d.x * f.x + d.z * f.z) < 5.2f + m && q.y < 4.5f + m; };
+  float bad = camBlocked(g.world, eye) ? 1.5f : 0.f;
+  if (hull(eye, 2.2f)) bad += 2.5f;                      // lens right at the truck's side
+  const V3 pts[4] = {head, head - vr * 2.4f, head + vr * 2.4f, head + vf * 4.5f};
+  for (int i = 0; i < 4; i++) {
+    const V3 ab = pts[i] - eye; const float L2 = std::max(0.01f, ab.x * ab.x + ab.y * ab.y + ab.z * ab.z), w = i ? 0.45f : 1.2f;
+    const bool inside = hull(pts[i], 0.f);               // standing at the truck: that point can't be seen anyway
+    bool hit = false;
+    for (int k = 1; k < 20 && !hit && !inside; k++) hit = hull(eye + ab * (k * 0.05f), 0.f);
+    for (const Prop& p : g.world.props) {
+      if (hit) break;
+      const bool tree = p.kind == PropKind::Tree; if (!tree && p.kind != PropKind::Pine) continue;
+      const V3 c = p.pos + V3{0, (tree ? 3.8f : 3.4f) * p.scale, 0}, q = c - eye; const float rr = (tree ? 2.4f : 1.9f) * p.scale;
+      if (std::fabs(q.x) > 18.f || std::fabs(q.z) > 18.f) continue;
+      const float t = clampf((q.x * ab.x + q.y * ab.y + q.z * ab.z) / L2, 0.f, 1.f); const V3 e = c - (eye + ab * t);
+      hit = e.x * e.x + e.y * e.y + e.z * e.z < rr * rr;
+    }
+    if (hit) bad += w;
+  }
+  return bad;
 }
 
 Camera3D Scene::camera(const Game& game, int vp, float dt, float aspect) {
@@ -241,6 +269,7 @@ Camera3D Scene::camera(const Game& game, int vp, float dt, float aspect) {
     focus = p.pos + V3{0, 1.45f, 0} + fwdFromYaw(p.camYaw) * kAhead;
     dist = 10.8f + p.camZoom; height = 3.7f; yaw = p.camYaw;
     if (p.held >= 0) { dist += 0.8f; }
+    if (game.carryingBig(p) || game.pullingBig(p)) { const UpKind uk = game.up.things[game.up.thing[vp]].k; dist += uk == UpKind::House ? 6.5f : 2.4f; height += uk == UpKind::House ? 5.5f : (upBig(uk) ? 3.f : 1.5f); }   // room for a whole tree
   }
   if (p.st == PState::Fly || p.st == PState::Catapult) { dist += 3.f; height += 2.5f; }
   if (p.st == PState::Tumble || p.st == PState::Nap || p.st == PState::StuckBin || p.st == PState::Slurp) { dist += 1.6f; height += 1.4f; focus = p.pos + V3{0, 0.9f, 0} + fwdFromYaw(p.camYaw) * 0.8f; }   // a knocked-down player gets a wider, higher view
@@ -250,6 +279,18 @@ Camera3D Scene::camera(const Game& game, int vp, float dt, float aspect) {
     dist = lerpf(dist, 27.f, e); height = lerpf(height, 12.f, e); yaw += e * (vp == 0 ? 0.6f : -0.6f);
     inTruck = true;     // skip the 'keep off the truck flank' nudge below
   }
+  if (!inTruck && p.st != PState::Cab) {   // something in the way: rise until the player is in the open, come down again later
+    float best = 1e9f, want = 0.f;
+    for (float l : {0.f, 1.5f, 3.f, 4.5f, 6.5f, 8.5f}) {
+      const V3 d = V3{0, height + l, 0} - fwdFromYaw(yaw) * (dist * (1.f - 0.045f * l)); float in = 1.f;
+      while (in > 0.3f && camBlocked(game.world, focus + d * in)) in -= 0.1f;        // where a house or tree would push the lens
+      const float c = camHidden(game, focus + d * in, p.pos + V3{0, 1.5f, 0}, yaw) + 2.f * (1.f - in) + 0.1f * l + 0.05f * std::fabs(l - vc.liftWant);
+      if (c < best) { best = c; want = l; }
+    }
+    vc.liftWant = want;
+  } else vc.liftWant = 0.f;
+  vc.lift = vc.init ? lerpf(vc.lift, vc.liftWant, dampT(vc.liftWant > vc.lift ? 4.f : 1.6f, dt)) : vc.liftWant;
+  dist *= 1.f - 0.045f * vc.lift; height += vc.lift;
   V3 desired = focus - fwdFromYaw(yaw) * dist + V3{0, height, 0};
   if (!inTruck && p.st != PState::Cab) {
     // never park the lens against the truck's flank: slide away from the hull and rise over it
@@ -266,6 +307,7 @@ Camera3D Scene::camera(const Game& game, int vp, float dt, float aspect) {
   }
   // keep the camera out of houses: pull in along the line to the focus
   const World& w = game.world;
+  if (game.carryingBig(p) || game.pullingBig(p)) for (int i = 0; i < 9 && camBlocked(w, desired); i++) desired.y += 1.f;      // with something big on the shoulders: look over the roof instead, close up it would hide everything
   V3 dir = desired - focus;
   float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
   float best = 1.f;
@@ -391,6 +433,13 @@ void Scene::drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx) {
   if (other.joined && distXZ(other.pos, p.pos) < 9.f) P.lookWorld = other.pos + V3{0, 1.5f, 0};
   if (p.held >= 0 && p.held < (int)game.items.size()) P.lookWorld = game.items[p.held].pos;
   if (p.flinch > 0.4f) P.mouth = 0.9f;
+  if (p.st == PState::Walk && game.pullingBig(p)) {   // heave! feet dug in, whole body stretched, red in the face
+    const float pr = sat(game.up.things[game.up.thing[idx]].prog);
+    P.arms = Arms::Tug; P.armPh = time * 9.f; P.lean = -0.12f - 0.22f * std::fabs(std::sin(time * 6.5f)); P.legAmp = 0; P.knee = 1.5f; P.mouth = 0.5f + 0.5f * pr; P.roll = std::sin(time * 19.f) * 0.05f * (1.f + pr);
+    P.sy = 1.f + 0.12f * pr * std::fabs(std::sin(time * 6.5f)); P.flash = 0.12f * pr; P.lookWorld = game.up.things[game.up.thing[idx]].root + V3{0, 2.6f, 0};
+  } else if (p.st == PState::Walk && game.carryingBig(p)) {   // waddling under it
+    P.arms = Arms::Up; P.lean = 0.06f; P.roll = std::sin(p.walkPh) * 0.2f * std::min(1.f, spd * 2.f) - 0.08f + game.up.things[game.up.thing[idx]].wob * 0.3f; P.knee = 1.5f; P.legAmp = std::max(P.legAmp, spd * 1.3f); P.sy *= 0.93f; P.sx *= 1.05f; P.mouth = 0.35f;
+  }
   switch (p.st) {
     case PState::Dive: P.lean = 1.25f; P.arms = Arms::Up; P.legAmp = 0.f; P.knee = 0.2f; P.mouth = 0.5f; P.sy = 1.15f; break;
     case PState::Tumble: {
@@ -580,10 +629,11 @@ void Scene::collectLights(const Game& game, DrawCtx& c, int viewPlayer) {
   if (m.night) {
     Xf root = Xf::T(game.tr.pos) * Xf::RY(game.tr.yaw);
     for (int s2 = -1; s2 <= 1; s2 += 2) add(root.apply(V3{s2 * 0.9f, 1.3f, 6.5f}), 14.f, V3{0.95f, 0.88f, 0.62f}, 300.f);
-    for (const Prop& p : game.world.props) if (p.kind == PropKind::Lamp && distXZ(p.pos, focus) < 70.f) add((Xf::T(p.pos) * Xf::RY(p.yaw)).apply(V3{1.05f, 4.0f, 0}), 15.f, V3{1.25f, 0.95f, 0.55f}, 0.f);
+    for (const UpThing& u : game.up.things) if (V3 at; uprootLampPos(game, u, at)) add(at, 13.f, V3{1.25f, 0.95f, 0.55f} * (0.85f + 0.15f * std::sin(time * 31.f)), 8.f);
+    for (const Prop& p : game.world.props) if (!p.gone && p.kind == PropKind::Lamp && distXZ(p.pos, focus) < 70.f) add((Xf::T(p.pos) * Xf::RY(p.yaw)).apply(V3{1.05f, 4.0f, 0}), 15.f, V3{1.25f, 0.95f, 0.55f}, 0.f);
     for (size_t i = 0; i < game.world.lots.size(); i++) {
       const Lot& l = game.world.lots[i];
-      if (distXZ(l.center, focus) > 60.f) continue;
+      if (l.gone == 2 || distXZ(l.center, focus) > 60.f) continue;
       Xf hb = Xf::T(l.center) * Xf::RY(l.yaw);
       add(hb.apply(V3{1.15f, 2.2f, l.hd + 0.8f}), 8.f, V3{1.3f, 0.95f, 0.5f}, 6.f);
       if ((int)i % 3 != 0) add(hb.apply(V3{-l.hw * 0.62f, 2.4f, l.hd + 2.2f}), 9.f, V3{1.1f, 0.78f, 0.38f}, 0.f);
@@ -614,6 +664,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
     struct Cand { float d; V3 c; float r; };
     Cand cands[8]; int nc = 0;
     if (g_.fadeRadius > 0.f) for (const Prop& p : game.world.props) {
+      if (p.gone) continue;
       V3 ctr; float r;
       switch (p.kind) {
         case PropKind::Tree: ctr = V3{p.pos.x, 3.8f * p.scale, p.pos.z}; r = 3.2f * p.scale; break;
@@ -627,7 +678,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
       V3 foot = cam.position + ab * (t / L); V3 dv = ctr - foot; float d = std::sqrt(dv.x * dv.x + dv.y * dv.y + dv.z * dv.z);
       if (d > r + 1.1f) continue;                        // clear of the sight line
       float dp = std::sqrt((ctr.x - g_.fadeFocus.x) * (ctr.x - g_.fadeFocus.x) + (ctr.z - g_.fadeFocus.z) * (ctr.z - g_.fadeFocus.z));
-      if (dp < r * 0.5f) continue;                       // the player is standing inside it: leave it be
+      if (dp < r * 0.5f && p.kind != PropKind::Tree && p.kind != PropKind::Pine) continue;   // standing inside a bush: leave it be; a tree crown overhead fades
       if (nc < 8) cands[nc++] = Cand{d - r, ctr, r};
     }
     for (int i = 0; i < nc; i++) { g_.fadeSpheres[i][0] = cands[i].c.x; g_.fadeSpheres[i][1] = cands[i].c.y; g_.fadeSpheres[i][2] = cands[i].c.z; g_.fadeSpheres[i][3] = cands[i].r; }
@@ -644,8 +695,8 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   if (!hid("sky")) drawSky(game, cam, c);
   if (!hid("ground")) { drawLawnDetail(c, game.world, m, g_.quality.tufts); drawStreetDetail(c, game.world, m); }
   // houses and props
-  if (!hid("houses")) for (size_t i = 0; i < game.world.lots.size(); i++) { const Lot& l = game.world.lots[i]; if (distXZ(l.center, cp) < 100.f) drawHouse(c, l, (int)i, m); }
-  if (!hid("props")) for (const Prop& p : game.world.props) { float d = distXZ(p.pos, cp); if (d < (p.kind == PropKind::DumpHill || p.kind == PropKind::Gate ? 220.f : 85.f)) drawProp(c, p, m); }
+  if (!hid("houses")) for (size_t i = 0; i < game.world.lots.size(); i++) { const Lot& l = game.world.lots[i]; if (!l.gone && distXZ(l.center, cp) < 100.f) drawHouse(c, l, (int)i, m); }
+  if (!hid("props")) for (const Prop& p : game.world.props) { if (p.gone) continue; float d = distXZ(p.pos, cp); if (d < (p.kind == PropKind::DumpHill || p.kind == PropKind::Gate ? 220.f : 85.f)) drawProp(c, p, m); }
   // decals
   if (!hid("decals")) for (const Decal& d : decals) {
     float a = sat(d.life / 4.f);
@@ -700,6 +751,8 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
     }
   }
   if (game.phone.any || game.phone.st != PhSt::Idle) { drawPhoneExtras(c, game, exAnim); drawPhoneWorld(c, game); }
+  drawChaosProps(c, game);
+  drawUprooted(c, game, m);
   if (!hid("actors")) for (const Actor& a : game.actors) if (a.alive) drawActor(c, a);
   // particles
   if (!hid("parts")) for (const Particle& p : parts) {

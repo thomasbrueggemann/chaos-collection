@@ -116,6 +116,16 @@ class Sound(unittest.TestCase):
                     self.assertEqual(" ".join(w for _, w in clip.words), text)
                     self.assertTrue(len(clip.tokens) == len(clip.latents) and np.isfinite(clip.latents).all())
 
+    def test_unsolvable_echo(self):
+        """Seen once in a long call: the equation had no solution, which ended the call."""
+        from unittest import mock
+        rng, canceller = np.random.default_rng(0), EchoCanceller()
+        with mock.patch("scipy.linalg.solve_toeplitz", side_effect=np.linalg.LinAlgError("Singular principal minor")) as solver:
+            for _ in range(12):
+                sound = rng.normal(0, 0.1, 3200).astype(np.float32)
+                self.assertTrue(np.array_equal(canceller.push(sound, sound), sound))    # nothing known yet: passed on as it is
+        self.assertTrue(solver.called)
+
     def test_echo(self):
         rng = np.random.default_rng(0)
         voice = np.repeat(rng.uniform(0, 0.2, 400), 480).astype(np.float32) * rng.normal(0, 1, 192000).astype(np.float32)

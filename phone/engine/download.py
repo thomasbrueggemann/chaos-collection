@@ -50,6 +50,13 @@ WHISPER = ModelSpec("whisper-turbo-4bit", "mlx-community/whisper-large-v3-turbo-
     RemoteFile("multilingual.tiktoken", 816730, ""),
     RemoteFile("model.safetensors", 463462982, "e2d6146b49644c13ed7467060d3c43c402bbdfca1f01f1c21f6fbeda23b6567e"),
 ))
+# Writes new lines. Optional: without it the characters say the ready-made ones.
+WRITER = ModelSpec("qwen3.5-4b-4bit", "mlx-community/Qwen3.5-4B-MLX-4bit",
+                   "32f3e8ecf65426fc3306969496342d504bfa13f3", (
+    RemoteFile("config.json", 3366, "f3efc81b2ea8d96a45301037d3ccccbcccdef44a961845c87f286aaddbc6eaaa"),
+    RemoteFile("tokenizer.json", 19989343, "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4"),
+    RemoteFile("model.safetensors", 3034300695, "5fb9acd0246866381cf8c5c354c6db1019f6498eec4ccb4f5edcc71ffeacb2db"),
+))
 MODELS = (HARU, WHISPER)
 
 

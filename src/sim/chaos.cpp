@@ -42,7 +42,8 @@ void Game::startEvent(int type) {
   const char* line = nullptr;
   lastEvent = type; lastEventT = t; eventCount[type]++; st.eventsFired++;
   beat(24);
-  auto banner = [&](const char* txt, V3 at) { pop(txt, at + v3(0, 3.6f, 0), Color{255, 90, 90, 255}, 1.5f); };
+  V3 bannerAt = tr.pos;
+  auto banner = [&](const char* txt, V3 at) { bannerAt = at; pop(txt, at + v3(0, 3.6f, 0), Color{255, 90, 90, 255}, 1.5f); };
   switch (type) {
     case 0: {  // raccoon ambush
       int bi = -1; float bd = 1e9f;
@@ -65,13 +66,20 @@ void Game::startEvent(int type) {
       fx(FxKind::Dust, it.pos, 8);
       break; }
     case 2: {  // grandma
-      int ri = -1;
-      for (int i = 0; i < (int)res.size(); i++) if (res[i].kind == ResKind::Grandma) ri = i;
+      // whoever is nearest the crew and not busy: grandma if she is within reach, otherwise the closest neighbour (the hug is the joke)
+      int ri = -1; float rbd = 1e9f;
+      for (int i = 0; i < (int)res.size(); i++) {
+        const Resident& q = res[i];
+        if (q.st == ResState::Sleep || q.st == ResState::Attack || rageBusy(q.st)) continue;
+        float d = distXZ(q.pos, focus) - (q.kind == ResKind::Grandma ? 14.f : 0.f);
+        if (d < rbd) { rbd = d; ri = i; }
+      }
       if (ri < 0) ri = rng.i((int)res.size());
       Resident& r = res[ri];
       r.st = ResState::Attack; r.t = 24.f; r.look = 0;
-      sfx(Sfx::GrannyBlah, r.pos, 0.8f, 1.f); say(200 + ri, "GET OFF MY LAWN!", 3.f); banner("ANGRY GRANDMA!", r.pos);
-      line = "She has a handbag. Respect it.";
+      bool gran = r.kind == ResKind::Grandma;
+      sfx(Sfx::GrannyBlah, r.pos, 0.8f, 1.f); say(200 + ri, gran ? "GET OFF MY LAWN!" : "GROUP HUG!", 3.f); banner(gran ? "ANGRY GRANDMA!" : "HUG ATTACK!", r.pos);
+      line = gran ? "She has a handbag. Respect it." : "He just wants a hug. A very big one.";
       break; }
     case 3: {  // dog steals
       V3 at = lotYardPoint(li, 12.f, rng.range(-4.f, 4.f));
@@ -81,13 +89,13 @@ void Game::startEvent(int type) {
       break; }
     case 4: {  // goose
       V3 at = focus + rotY(v3(rng.range(-8.f, 8.f), 0, rng.range(10.f, 15.f)), rng.f() * TAU_F);
-      Actor& a = addActor(*this, ActorKind::Goose, at, 30.f); a.hp = 2.f; a.state = 0;
-      sfx(Sfx::GooseHonk, at, 1.f, 1.f); banner("ANGRY GOOSE!", at);
-      line = "HONK is not just MY job.";
+      Actor& a = addActor(*this, ActorKind::Goose, at, 24.f); a.hp = 2.f; a.state = 0; a.aux = v3(rng.chance(0.5f) ? 1.f : 0.f, 0, 0);
+      sfx(Sfx::GooseHonk, at, 1.2f, 1.f); banner("VISITING GOOSE!", at);
+      line = "A goose. It means well.";
       break; }
     case 5: {  // hydrant geyser
       const Prop* best = nullptr; float bd = 1e9f;
-      for (const Prop& p : world.props) if (p.kind == PropKind::Hydrant) { float d = distXZ(p.pos, focus); if (d < bd) { bd = d; best = &p; } }
+      for (const Prop& p : world.props) if (p.kind == PropKind::Hydrant && !p.gone) { float d = distXZ(p.pos, focus); if (d < bd) { bd = d; best = &p; } }
       if (!best) break;
       Actor& a = addActor(*this, ActorKind::Geyser, best->pos, 7.5f); a.r = 2.4f; a.state = 0;
       sfx(Sfx::Splash, best->pos, 0.7f, 1.f); sfx(Sfx::Clang, best->pos, 0.8f, 1.f); banner("HYDRANT BURST!", best->pos);
@@ -95,7 +103,7 @@ void Game::startEvent(int type) {
       break; }
     case 6: {  // runaway lawnmower
       int mi = -1; float bd = 1e9f;
-      for (int i = 0; i < (int)items.size(); i++) if (items[i].alive && items[i].id == ItemId::Lawnmower && items[i].st != IState::Held) { float d = distXZ(items[i].pos, focus); if (d < bd) { bd = d; mi = i; } }
+      for (int i = 0; i < (int)items.size(); i++) if (items[i].alive && items[i].id == ItemId::Lawnmower && items[i].st != IState::Held) { float d = distXZ(items[i].pos, focus); if (d < bd && d < 24.f) { bd = d; mi = i; } }
       V3 at;
       if (mi >= 0) { at = items[mi].pos; killItem(mi); } else at = lotYardPoint(li, 11.f, 0);
       Actor& a = addActor(*this, ActorKind::Mower, at, 11.f); a.r = 0.9f; a.aux = at; a.state = 0;
@@ -124,7 +132,7 @@ void Game::startEvent(int type) {
       break; }
     case 11: {  // BBQ rocket
       int bi = -1; float bd = 1e9f;
-      for (int i = 0; i < (int)items.size(); i++) if (items[i].alive && items[i].id == ItemId::Bbq && items[i].st != IState::Held) { float d = distXZ(items[i].pos, focus); if (d < bd) { bd = d; bi = i; } }
+      for (int i = 0; i < (int)items.size(); i++) if (items[i].alive && items[i].id == ItemId::Bbq && items[i].st != IState::Held) { float d = distXZ(items[i].pos, focus); if (d < bd && d < 24.f) { bd = d; bi = i; } }
       if (bi < 0) bi = spawnItem(ItemId::Bbq, lotYardPoint(li, 11.f, 0), v3(), li);
       Item& it = items[bi];
       V3 dir = normXZ(focus - it.pos); if (lenXZ(dir) < 0.1f) dir = v3(1, 0, 0);
@@ -164,7 +172,7 @@ void Game::startEvent(int type) {
       if (k < 0.3f) at = tr.pos;
       else {
         float bd = 1e9f;
-        for (const Prop& p : world.props) if ((p.kind == PropKind::Tree || p.kind == PropKind::Lamp || p.kind == PropKind::Pine) && distXZ(p.pos, focus) < bd) { bd = distXZ(p.pos, focus); at = p.pos; }
+        for (const Prop& p : world.props) if (!p.gone && (p.kind == PropKind::Tree || p.kind == PropKind::Lamp || p.kind == PropKind::Pine) && distXZ(p.pos, focus) < bd) { bd = distXZ(p.pos, focus); at = p.pos; }
       }
       Event e; e.k = EvKind::Flash; e.p = at; e.f = 1; events.push_back(e);
       lightning = 1.f;
@@ -180,6 +188,10 @@ void Game::startEvent(int type) {
       sfx(Sfx::Splash, at, 1.2f, 1.f); banner("WILD HOSE!", at); line = "The hose has opinions.";
       break; }
     default: break;
+  }
+  {   // bookkeeping only (never read by the simulation): was the thing close enough for a player to see it?
+    float bd = 1e9f; for (const Player& p : pl) if (p.joined && p.ctl != Ctl::Buddy) bd = std::min(bd, distXZ(p.pos, bannerAt));
+    evSeenN++; if (bd < 24.f) evSeenNear++; if (evFirstT < 0) evFirstT = t; evDist.push_back({t, bd});
   }
   if (line && rng.chance(0.8f)) { say(100, line, 3.2f, true); garyCd = 3.f; }
 }
@@ -201,7 +213,7 @@ void Game::updateChaos(float dt) {
   if (tr.fx[(int)TFx::Brakes] > 0 || tr.fx[(int)TFx::Polka] > 0 || windT > 0) act++;
   activeEvents = act;
   dirT -= dt;
-  if (dirT > 0 || t < 10.f || tr.panic) return;
+  if (dirT > 0 || t < 8.f || tr.panic || spHold || sp.k != SpKind::None) return;
   int maxAct = dirPhase == 2 ? 2 : 1;
   if (act >= maxAct) { dirT = 1.f; return; }
   // weights
@@ -213,13 +225,19 @@ void Game::updateChaos(float dt) {
   w[11] = 0.8f; w[7] = 0.8f; w[8] = 0.9f;
   if (tr.stab < 30.f) { w[11] = w[17] = w[7] = w[6] = 0.1f; }
   if (lastEvent >= 0) w[lastEvent] = 0.f;
+  if (eventCount[4] >= 1) w[4] = 0.f;   // the goose visits once per shift
   // calm events lower the pressure in the breather
   if (dirPhase == 3) { w[11] = w[17] = w[7] = w[9] = w[6] = 0.1f; }
   float tot = 0; for (float x : w) tot += x;
   float r = rng.f() * tot; int pick = 0;
   for (int i = 0; i < EVENT_TYPES; i++) { r -= w[i]; if (r <= 0) { pick = i; break; } }
+  if (st.eventsFired == 0) {   // the opening gag: something friendly and close, never a far-away or scary thing
+    static const int opener[] = {1, 3, 0, 12, 13};
+    pick = opener[rng.i(5)];
+  }
   startEvent(pick);
   dirT = phaseGap[dirPhase] / scale * rng.range(0.8f, 1.25f);
+  if (t < 60.f) dirT = std::min(dirT, 11.f * rng.range(0.8f, 1.25f));      // the first minute is not a quiet one
   dirT = std::max(dirT, tune::DIRECTOR_MIN_GAP * 0.45f);
 }
 
@@ -311,28 +329,84 @@ void Game::updateActors(float dt) {
         }
         break; }
       case ActorKind::Goose: {
-        if (a.hp <= 0) {
-          if (a.state != 9) { a.state = 9; a.t = 0; a.vel = v3(rng.range(-4.f, 4.f), 12, rng.range(-4.f, 4.f)); sfx(Sfx::GooseHonk, a.pos, 1.5f, 1.f); sfx(Sfx::FartA, a.pos, 1.5f, 0.8f); pop("HONK-FART!", a.pos + v3(0, 2, 0), Color{255, 230, 60, 255}, 1.3f); beat(27); }
+        // A funny guest, never a pest: it never touches, blocks or knocks anyone. Variant 0 hops on the truck and honks from the roof; variant 1
+        // marches along next to a player. A honk, a wave or something to eat makes it a friend that carries bits of litter to the hopper.
+        if (a.hp <= 0) {   // sprayed or tickled to the end: a happy honk-fart and off it flaps
+          if (a.state != 9) { a.state = 9; a.t = 0; a.vel = v3(rng.range(-4.f, 4.f), 12, rng.range(-4.f, 4.f)); sfx(Sfx::GooseHonk, a.pos, 1.5f, 1.f); sfx(Sfx::FartA, a.pos, 1.5f, 0.8f); pop("HONK-FART!", a.pos + v3(0, 2, 0), Color{255, 230, 60, 255}, 1.4f); fx(FxKind::Dust, a.pos, 12); }
           a.vel.y -= 14.f * dt; a.pos = a.pos + a.vel * dt;
           if (a.t > 2.f) a.alive = false;
           break;
         }
-        if (a.life <= 0) { a.alive = false; break; }
-        Player* tg = nearestWalker(*this, a.pos, false);
-        if (!tg) break;
-        V3 d = tg->pos - a.pos; d.y = 0; float l = lenXZ(d);
-        float spd = a.state == 1 ? 5.8f : 4.6f;
-        if (l > 0.9f) { a.pos = a.pos + d * (spd * dt / l); a.yaw = yawFromDir(d.x, d.z); }
-        a.pos.y = std::fabs(std::sin(a.t * 9.f)) * 0.12f;
+        if (a.item >= 0 && (a.item >= (int)items.size() || !items[a.item].alive)) a.item = -1;
+        if (a.life <= 0) {
+          if (a.item >= 0) { items[a.item].st = IState::Fly; a.item = -1; }
+          a.alive = false; sfx(Sfx::GooseHonk, a.pos, 1.2f, 0.7f); pop("*waddles off happily*", a.pos + v3(0, 2.2f, 0), Color{220, 220, 220, 255}, 0.9f); fx(FxKind::Dust, a.pos, 10); break;
+        }
         a.t2 -= dt;
-        if (l < 1.3f && a.t2 <= 0) {
-          a.t2 = 2.2f;
-          if (tg->st == PState::Walk || tg->st == PState::Dive) {
-            tumble(*tg, 0.9f, normXZ(tg->pos - a.pos) * 5.f + v3(0, 4, 0));
-            sfx(Sfx::GooseHonk, a.pos, 1.f, 1.f); pop("HONK-BOOP!", tg->pos + v3(0, 2.4f, 0), Color{255, 230, 60, 255}, 1.2f);
+        Player* tg = nearestWalker(*this, a.pos, false);
+        // food or a friendly gesture: a new friend
+        if (a.state != 1 && a.state != 9) {
+          for (Item& it : items) {
+            if (!it.alive || it.st == IState::Held || it.st == IState::Stolen || it.pinned >= 0) continue;
+            if (!(it.id == ItemId::Banana || it.id == ItemId::Pizza || it.id == ItemId::Beans || it.id == ItemId::Chilli)) continue;
+            if (distXZ(it.pos, a.pos) < 2.4f) {
+              it.alive = false; pop("NOM!", a.pos + v3(0, 2.2f, 0), Color{255, 230, 60, 255}, 1.2f); sfx(Sfx::Chomp, a.pos, 1.2f, 0.7f);
+              a.state = 1; a.t = 0; a.life = std::max(a.life, 14.f); pop("NEW FRIEND!", a.pos + v3(0, 2.8f, 0), Color{255, 160, 255, 255}, 1.3f); fx(FxKind::Note, a.pos + v3(0, 1.6f, 0), 6);
+              break;
+            }
           }
         }
-        if (rng.chance(dt * 0.5f)) sfx(Sfx::GooseHonk, a.pos, 0.9f + rng.f() * 0.3f, 0.5f);
+        if (a.state == 0) {
+          if (a.aux.x == 0.f) {   // variant 0: onto the truck's roof
+            V3 roof = truckLocal(v3(0.9f, 3.5f, 1.6f));
+            V3 d = roof - a.pos; d.y = 0; float l = lenXZ(d);
+            if (l > 1.4f && a.aux.y == 0.f) { a.pos = a.pos + d * (5.5f * dt / l); a.yaw = yawFromDir(d.x, d.z); a.pos.y = std::fabs(std::sin(a.t * 9.f)) * 0.12f; }
+            else {
+              if (a.aux.y == 0.f) { a.aux.y = 1.f; a.t = 0; sfx(Sfx::Sproing, roof, 1.f, 0.6f); pop("HOP!", roof + v3(0, 1.4f, 0), Color{255, 230, 60, 255}, 1.1f); tr.bounce = 0.8f; }
+              a.pos = roof; a.pos.y = roof.y + std::sin(a.t * 2.f) * 0.03f; a.yaw = tr.yaw;
+              if (a.t2 <= 0) { a.t2 = rng.range(1.3f, 2.2f); sfx(Sfx::GooseHonk, a.pos, 1.f + rng.f() * 0.3f, 0.8f); tr.bounce = 0.7f; fx(FxKind::Note, a.pos + v3(0, 1.f, 0), 2); }
+              if (a.t > 7.f) { a.state = 2; a.t = 0; a.pos.y = 0; a.pos = truckLocal(v3(2.8f, 0, 0.f)); sfx(Sfx::Sproing, a.pos, 1.2f, 0.6f); pop("*ta-da*", a.pos + v3(0, 2.2f, 0), Color{255, 230, 60, 255}, 1.f); }
+            }
+          } else {   // variant 1: marching beside the nearest person, three metres off, in step
+            if (tg) {
+              V3 side = rotY(fwdFromYaw(tg->yaw), 1.4f) * 2.6f;
+              V3 want = tg->pos + side; V3 d = want - a.pos; d.y = 0; float l = lenXZ(d);
+              if (l > 0.6f) { a.pos = a.pos + d * (std::min(7.f, 3.f + l * 1.2f) * dt / l); a.yaw = yawFromDir(d.x, d.z); }
+              else a.yaw = lerpAngle(a.yaw, tg->yaw, dampT(6, dt));
+            }
+            a.pos.y = std::fabs(std::sin(a.t * 9.f)) * 0.14f;
+            if (a.t2 <= 0) { a.t2 = rng.range(1.6f, 2.6f); sfx(Sfx::GooseHonk, a.pos, 0.9f + rng.f() * 0.3f, 0.7f); pop("honk", a.pos + v3(0, 1.9f, 0), Color{240, 240, 240, 255}, 0.7f); }
+            if (a.t > 9.f) { a.state = 2; a.t = 0; }
+          }
+        } else if (a.state == 2) {   // a victory lap and goodbye
+          V3 d = truckLocal(v3(14.f, 0, 4.f)) - a.pos; d.y = 0; float l = lenXZ(d);
+          if (l > 1.f) { a.pos = a.pos + d * (6.5f * dt / l); a.yaw = yawFromDir(d.x, d.z); }
+          a.pos.y = std::fabs(std::sin(a.t * 11.f)) * 0.2f;
+          if (a.t > 3.5f) a.life = std::min(a.life, 0.f);
+        } else if (a.state == 1) {   // friend: litter to the hopper
+          if (a.item < 0) {
+            int bi = -1; float bd = 22.f;
+            for (int i = 0; i < (int)items.size(); i++) {
+              const Item& it = items[i]; const ItemDef& d = itemDef(it.id);
+              if (!it.alive || it.st != IState::Rest || it.pinned >= 0 || !(d.flags & F_LIGHT) || (d.flags & (F_BIN | F_HEAVY | F_FIXED)) || (it.owned && !it.junk && it.lot >= 0)) continue;
+              float dd = distXZ(it.pos, a.pos); if (dd < bd) { bd = dd; bi = i; }
+            }
+            if (bi >= 0) {
+              V3 d = items[bi].pos - a.pos; d.y = 0; float l = lenXZ(d);
+              if (l > 0.9f) { a.pos = a.pos + d * (6.5f * dt / l); a.yaw = yawFromDir(d.x, d.z); }
+              else { a.item = bi; items[bi].st = IState::Stolen; sfx(Sfx::GooseHonk, a.pos, 1.3f, 0.7f); pop("GOT IT!", a.pos + v3(0, 2.2f, 0), Color{255, 230, 60, 255}, 1.1f); }
+            } else if (a.t > 4.f) a.life = std::min(a.life, 0.f);
+          } else {
+            V3 mouth = hopperMouth(); V3 d = mouth - a.pos; d.y = 0; float l = lenXZ(d);
+            if (l > 2.2f) { a.pos = a.pos + d * (6.8f * dt / l); a.yaw = yawFromDir(d.x, d.z); items[a.item].pos = a.pos + v3(0, 1.0f, 0); items[a.item].vel = v3(); }
+            else { int k = a.item; a.item = -1; items[k].st = IState::Fly; items[k].pos = mouth + v3(0, 1.f, 0); items[k].vel = v3(0, 2, 0); feedItem(k, -1); a.state = 3; a.t = 0; a.aux.z += 1.f; pop("HONK-DUNK!", a.pos + v3(0, 2.4f, 0), Color{255, 230, 60, 255}, 1.3f); }
+          }
+          a.pos.y = std::fabs(std::sin(a.t * 10.f)) * 0.15f;
+        } else if (a.state == 3) {   // takes a bow, then back to work (three deliveries at most)
+          a.pos.y = std::fabs(std::sin(a.t * 6.f)) * 0.25f;
+          if (a.t > 1.2f) { a.state = a.aux.z >= 3.f ? 2 : 1; a.t = 0; }
+        }
+        if (a.state != 0 || a.aux.x != 0.f) { if (rng.chance(dt * 0.3f)) sfx(Sfx::GooseHonk, a.pos, 0.9f + rng.f() * 0.3f, 0.5f); }
         break; }
       case ActorKind::Mower: {
         if (a.life <= 0) {
@@ -420,7 +494,7 @@ void Game::updateActors(float dt) {
           a.t2 = rng.range(1.f, 1.9f);
           Player* tg = nearestWalker(*this, tr.pos, false);
           if (tg) {
-            Event e; e.k = EvKind::Splat; e.a = tg->idx; events.push_back(e);
+            Event e; e.k = EvKind::Splat; e.a = tg->idx; e.f = setPieceActive() ? 1.2f : 0.f; events.push_back(e);
             sfx(Sfx::Screech, tg->pos, 1.f + rng.f() * 0.3f, 0.8f); sfx(Sfx::Splat, tg->pos, 1.2f, 0.7f);
             pop("SPLAT! (on lens)", tg->pos + v3(0, 2.6f, 0), Color{255, 255, 255, 255}, 1.1f); beat(31);
           }
@@ -518,7 +592,7 @@ void Game::updateResidents(float dt) {
           if (tg->st == PState::Walk || tg->st == PState::Dive) {
             launchPlayer(*tg, normXZ(tg->pos - r.pos) * 5.f + v3(0, 8, 0), 0);
             sfx(Sfx::Boing, tg->pos, 0.8f, 1.f); sfx(Sfx::GrannyBlah, r.pos, 1.f, 0.9f);
-            pop("BOING! (granny hug)", tg->pos + v3(0, 2.6f, 0), Color{255, 230, 60, 255}, 1.2f); beat(36);
+            pop(resDef(r.kind).name == nullptr || r.kind == ResKind::Grandma ? "BOING! (granny hug)" : "BOING! (big hug)", tg->pos + v3(0, 2.6f, 0), Color{255, 230, 60, 255}, 1.2f); beat(36);
           }
         }
         for (const Player& q : pl) if (q.joined && q.tauntT > 0.5f && charDef(q.ch).idle == IdleKind::Dance && distXZ(q.pos, r.pos) < 8.f) { r.st = ResState::Dance; r.t = 6.f; say(200 + (int)ri, "Oh, a boogie!", 2.f); }
@@ -605,7 +679,7 @@ void Game::ambientGag() {
       if (best >= 0) { items[best].vel = v3(0, 6, 0); items[best].st = IState::Fly; items[best].spinP = 6.f; fx(FxKind::Gas, items[best].pos + v3(0, 1, 0), 10, v3(0, 1, 0), Color{150, 220, 80, 255}); sfx(Sfx::FartC, items[best].pos, 1.3f, 0.8f); pop("pffft (bin)", items[best].pos + v3(0, 2, 0), Color{170, 230, 90, 255}); }
       else sfx(Sfx::FartC, focus, 1.3f, 0.7f);
       break; }
-    case 12: if (np) { Event e; e.k = EvKind::Splat; e.a = np->idx; events.push_back(e); sfx(Sfx::Splat, np->pos, 1.3f, 0.7f); sfx(Sfx::Chitter, np->pos, 1.6f, 0.6f); pop("SPLAT! (pigeon)", np->pos + v3(0, 2.6f, 0), Color{255, 255, 255, 255}); } break;
+    case 12: if (np) { Event e; e.k = EvKind::Splat; e.a = np->idx; e.f = setPieceActive() ? 1.2f : 0.f; events.push_back(e); sfx(Sfx::Splat, np->pos, 1.3f, 0.7f); sfx(Sfx::Chitter, np->pos, 1.6f, 0.6f); pop("SPLAT! (pigeon)", np->pos + v3(0, 2.6f, 0), Color{255, 255, 255, 255}); } break;
     case 13: {
       for (Player& q : pl) if (q.joined && q.seat == Seat::None) { sfx(Sfx::Pop, q.pos, 1.f, 0.6f); fx(FxKind::Heart, q.pos + v3(0, 2.4f, 0), 3); pop("yawn...", q.pos + v3(0, 2.8f, 0), Color{200, 200, 255, 255}, 0.9f); break; }
       break; }
@@ -659,7 +733,7 @@ void Game::updateCatchup(float dt) {
         float T2 = 2.3f;
         V3 target = toWorld(v3(rng.range(-1.5f, 1.5f), 0, -6.5f), tr.pos, tr.yaw) + tr.vel * T2;
         V3 dl = target - p.pos;
-        p.st = PState::Fly; p.vel = V3{dl.x / T2, (dl.y + 0.5f * 22.f * T2 * T2) / T2, dl.z / T2};
+        p.st = PState::Fly; p.vel = V3{dl.x / T2, (dl.y + 0.5f * gravity() * T2 * T2) / T2, dl.z / T2};
         sfx(Sfx::SlideUp, p.pos, 0.9f, 1.f); sfx(Sfx::Whoosh, p.pos, 0.6f, 1.f);
         pop("WHEEEEE!", p.pos + v3(0, 2.8f, 0), Color{140, 210, 255, 255}, 1.6f);
         toilet->alive = false; fx(FxKind::Water, p.pos, 30, v3(0, 5, 0), Color{140, 200, 255, 255});

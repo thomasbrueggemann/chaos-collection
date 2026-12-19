@@ -393,7 +393,7 @@ void drawPhoneWorld(DrawCtx& c, const Game& g) {
   }
 }
 
-float truckLift(const Game& g, float time) { return g.phone.has(PhFx::Balloons) ? 0.5f * sat(g.phone.age(PhFx::Balloons) * 0.5f) + 0.1f * std::sin(time * 1.6f) * sat(g.phone.age(PhFx::Balloons) * 0.5f) : 0.f; }
+float truckLift(const Game& g, float time) { return (g.phone.has(PhFx::Balloons) ? 0.5f * sat(g.phone.age(PhFx::Balloons) * 0.5f) + 0.1f * std::sin(time * 1.6f) * sat(g.phone.age(PhFx::Balloons) * 0.5f) : 0.f) + (g.heliumT > 0.f ? 0.5f * sat(g.heliumT * 0.7f) * (0.55f + 0.45f * std::sin(time * 5.f)) : 0.f); }   // helium leak (set piece): the truck bobs about
 
 // ---------------------------------------------------------------- the close-up
 Camera3D callCamera(const CallShot& s, float aspect) {

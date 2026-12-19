@@ -5,11 +5,15 @@
 #include "core/util.hpp"
 #include "sim/defs.hpp"
 #include "sim/phonecall.hpp"
+#include "sim/uproot.hpp"
 #include "sim/world.hpp"
 #include <array>
 #include <deque>
 #include <map>
 #include <memory>
+#include <cstdlib>
+#include <source_location>
+#include <string>
 #include <string>
 
 namespace cc {
@@ -46,7 +50,7 @@ enum class PState : int { Walk, Dive, Tumble, StuckBin, Slurp, Burn, Fly, Cab, N
 enum class Seat : int { None, Driver, Shotgun, Step };
 enum class Ctl : int { Human, Bot, Buddy, Idle, Away };
 enum class Order : int { Follow, Collect, Drive };
-enum class Ico : int { None, Hand, Feed, Drop, Throw, Door, Horn, Spray, Wrench, Crush, Arm, Slap, Kick, Pull, Dive, Taunt, Seat, Give };
+enum class Ico : int { None, Hand, Feed, Drop, Throw, Door, Horn, Spray, Wrench, Crush, Arm, Slap, Kick, Pull, Dive, Taunt, Seat, Give, Uproot };
 
 struct PromptSlot { Btn btn = Btn::A; Ico ico = Ico::None; };
 
@@ -108,6 +112,8 @@ struct Player {
   float stuckItemT = 0;
   int stuckBin = -1;
   float fartCd = 0;
+  int bounces = 0; float bounceCd = 0;   // trampoline chain
+  float fallTok = 1.f, fallGap = 0, wobbleCd = 0;   // steady feet: a real fall needs a full token (refills in 45 s) and 12 s since the last one
 };
 
 enum class IState : int { Rest, Held, Fly, Planted, Stolen };
@@ -272,6 +278,7 @@ struct GameCfg {
   TruckStyle style;
   bool autoCamera = true;
   bool practice = false;  // practice yard: the truck only moves when driven and nothing can be hurt
+  float lift = 0.f;       // how keen test bots are on pulling out trees and lamp posts (0 = never)
   float steal = 0.30f;    // how often test bots and the robot buddy go for precious things
 };
 
@@ -288,6 +295,43 @@ struct Stats {
   float distance = 0, burnedTime = 0;
   int npcFed = 0, playerFed = 0;
 };
+
+// ---- set pieces (setpiece.cpp): big, visible, chain-reacting moments ------------------------------------------------------
+enum class SpKind : int { None = -1, Duck, Washer, Burp, Trampoline, Magnet, IceVan, Avalanche, COUNT };
+// A patch of street with a property that anything can feel: foam is slippery and puts fires out, a trampoline launches.
+enum class ZoneKind : int { Foam, Trampoline, Goo };
+struct Zone {
+  bool alive = false; bool wet = false;
+  ZoneKind k = ZoneKind::Foam;
+  V3 pos{};
+  float r = 2, age = 0, life = 10, grow = 1;     // grow: 0..1 how much of r is covered right now (render and gameplay)
+  float bounce = 0;                              // trampoline: seconds since the last launch (render squash)
+  int seed = 0;
+};
+// A big moving thing (not an Item: too large to grab) following the street or the ground freely.
+enum class BigKind : int { Duck, Washer, Van, Scoop, Magnet };
+struct Big {
+  bool alive = false;
+  BigKind k = BigKind::Duck;
+  V3 pos{}, vel{};
+  float yaw = 0, t = 0, r = 2, h = 3;
+  int state = 0;
+  float hp = 1, aux = 0, aux2 = 0;
+  float hitCd[2] = {0, 0};
+  float s = 0, lat = 0, ds = 0;                  // road-bound things: progress along the route, lateral offset, speed
+  float squash = 0, spin = 0;
+  int lot = -1;
+  int att[8] = {-1, -1, -1, -1, -1, -1, -1, -1}; int nAtt = 0;   // magnet: the items stuck to it
+};
+struct SetPiece {
+  SpKind k = SpKind::None;
+  float t = 0;                                   // seconds since it started
+  int phase = 0;
+  V3 at{};
+  float len = 30;                                // planned length (director waits for it)
+  float aux = 0;
+};
+struct RecentFed { ItemId id; float t; };
 
 struct Prompt;
 
@@ -346,6 +390,47 @@ struct Game {
   float stabMin = 100.f;
   float sinceFeed = 0, hungerSay = 0;
   std::map<std::string, float> dmgBy;   // truck damage by cause (balance telemetry)
+  // ---- set pieces ----
+  std::vector<Zone> zones;
+  std::vector<Big> bigs;
+  SetPiece sp;
+  Rng spRng{1};
+  float spNext = 0;                    // seconds until the director may start the next set piece
+  int spCount = 0; uint32_t spDone = 0;
+  float spQuiet = 0;                   // seconds since the last set piece ended
+  float gravScale = 1.f, heliumT = 0;
+  float lookT = 0; V3 lookAt{};        // something big started here: the camera may take a short look (renderer's choice)
+  std::deque<RecentFed> recentFed;
+  // how much of it a player could really see (within 24 m of a human): small events at their start, set pieces over their length
+  int evSeenN = 0, evSeenNear = 0; float spLen[8]{}, spSeen[8]{}, evFirstT = -1.f; std::vector<std::pair<float, float>> evDist;
+  float hoverT = 0; float fillerWinT = -9.f; int fillerN = 0;   // pop() throttle for the small words during set pieces
+  bool spHold = false; float spHoldT = 0;       // a set piece is due: the small-event director waits so the stage is clear
+  int spStats[8]{}; std::vector<std::pair<float, int>> spLog;   // (time, SpKind) of every set piece that started
+  float burpWarn = 0;
+  bool setPieceActive() const { return sp.k != SpKind::None; }
+  float gravity() const { return 22.f * gravScale; }
+  float slipAt(V3 p) const;            // 0 normal grip .. 1 ice
+  void updateSetPieces(float dt);
+  void startSetPiece(SpKind k);
+  void endSetPiece();
+  void spDuck(float dt); void spWasher(float dt); void spBurp(float dt); void spTramp(float dt); void spMagnet(float dt); void spVan(float dt); void spAvalanche(float dt);
+  bool spLandBounce(Player& p);        // a flying player lands on a trampoline: boing again
+  void updateZones(float dt);
+  void updateBigs(float dt);
+  void spBlast(V3 at, float radius);   // explosions and fires reach the set pieces (pops the duck)
+  void spFoamAt(V3 at, float r, float life, bool wet = false);   // wet foam also puts fires out (only the washing machine's)
+  bool spHonked(V3 at);
+
+  // ---- lift anything (uproot.cpp) ----
+  Uproot up;
+  bool uprootInput(Player& p, const PadFrame& in, float dt);   // Walk state: true = the buttons were used for pulling or carrying
+  void uprootDrop(Player& p); void uprootFeed(Player& p);
+  void updateUproot(float dt);
+  void uprootPlace();                                  // parked cars, sheds and street signs
+  bool botLift(Player& p, PadFrame& f, float dt);
+  bool carryingBig(const Player& p) const; bool pullingBig(const Player& p) const;
+  bool upHuge(const Player& p) const { const int i = up.thing[p.idx]; return i >= 0 && up.things[i].k == UpKind::House; }
+  bool upBusy() const; float uprootSpeed(const Player& p) const;
 
   // ---- API ----
   void init(const GameCfg& c, const std::array<Player, 2>& players);
@@ -395,9 +480,22 @@ struct Game {
   void liftArm(int by);
   void whackEngine(Player& p);
   void honkTruck(int by);
-  void launchPlayer(Player& p, V3 vel, float stun = 0, bool slapstick = true);
-  void tumble(Player& p, float time, V3 impulse = V3{0, 0, 0}, const char* sound = nullptr);
+  void befriendGoose(Actor& a);
+  using Src = std::source_location;
+  void launchPlayer(Player& p, V3 vel, float stun = 0, bool slapstick = true, Src w = Src::current());
+  void tumble(Player& p, float time, V3 impulse = V3{0, 0, 0}, const char* sound = nullptr, Src w = Src::current());
   void dropHeld(Player& p, bool soft);
+  // measurement only (never read by the simulation): every fall, launch and lost-control second of a player, by cause (file:line of the call)
+  // Steady feet: people who steer (a person, or a bot standing in for one) fall for a rare, visible reason; the robot buddy stays clumsy for laughs.
+  static bool oldFeet() { static const bool o = std::getenv("CC_OLDFEET") != nullptr; return o; }   // developer knob: the clumsy feet of before, for measuring
+  bool steadyFeet(const Player& p) const { return p.ctl != Ctl::Buddy && !oldFeet(); }
+  bool canFall(const Player& p) const { return !steadyFeet(p) || tr.exploded || fallForce || (p.fallTok >= 1.f && p.fallGap <= 0.f && p.st != PState::Tumble && p.st != PState::Fly); }
+  bool fallForce = false;                           // set by a caller that wants the fall itself (trampoline hops, the finale)
+  void wobble(Player& p, V3 impulse);               // what a blocked fall turns into: a squash, a little shove, a funny sound, nothing lost
+  void noteFall(const Player& p, const char* kind, const Src& w);
+  std::map<std::string, int> fallLog[2];            // [0] players a person (or a bot standing in for one) steers, [1] the robot buddy
+  float lostT[2][12]{};                             // seconds per PState
+  float slipT[2]{}; int dropsByFall[2]{};
   void enterTruck(Player& p, Seat s);
   void exitTruck(Player& p, bool thrown = false);
   void complain(int lot, const char* at, V3 where, const Item* it = nullptr);

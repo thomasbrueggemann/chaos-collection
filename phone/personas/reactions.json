@@ -8,7 +8,7 @@
  "truck_fire": {
   "choices": "The duck brigade, a marshmallow, or my birthday?",
   "ducks": "The ducks are coming! Quack quack, splash splash!",
-  "marshmallow": "A marshmallow! Finally somebody understands a hot truck!",
+  "marshmallow": "Marshmallow! Yum yum! Finally something sweet for a hot truck!",
   "birthday": "It is my birthday! I am a truck and a cake!"
  },
  "gnome_missing": {
@@ -31,7 +31,7 @@
  },
  "gary_sad": {
   "choices": "A holiday, a song, or something nice?",
-  "holiday": "A holiday! I will pack my sunglasses and my spare tyre!",
+  "holiday": "A holiday! I will pack my sunglasses and a very big towel!",
   "sing": "I will sing! Please put bananas in your ears!",
   "nice": "Thank you! Now my engine is all warm and fuzzy!"
  },
@@ -54,10 +54,10 @@
   "socks": "Socks! So many socks, and all of them are left socks!"
  },
  "raccoon_chitter": {
-  "choices": "Yes? No? Or chitter?",
-  "yes": "Yes! Yes! Chitter chitter! Yes!",
-  "no": "No? No! Chitter chitter! No!",
-  "chitter": "Chitter! Chitter chitter chitter! Yes!"
+  "choices": "Yes? No? Chitter?",
+  "yes": "Yes! Yes! Chitter chitter! Chrrr! Yes!",
+  "no": "No? No! Chrrr! Chit chit! No!",
+  "chitter": "Chitter! Chitter chitter! Chrrr! Yes!"
  },
  "robot_in_love": {
   "choices": "Get married, dance, or a moustache?",
@@ -68,7 +68,7 @@
  "mayor_visit": {
   "choices": "A red carpet, a sheep costume, or crowns?",
   "carpet": "The red carpet! And nobody eats a sandwich on it!",
-  "sheep": "The truck is a sheep! Everybody say baa!",
+  "sheep": "A sheep costume! Our truck will look so fluffy!",
   "crowns": "Crowns for everybody! Even the garbage bags get one!"
  }
 }

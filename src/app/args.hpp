@@ -29,6 +29,7 @@ struct Args {
   bool help = false;
   int kid = 0;
   float skill = 0.85f;         // headless bot skill
+  float lift = 0.f;            // headless: how keen bots are on pulling out trees and lamp posts
   float steal = -1.f;          // how often bots take precious things (0 polite .. 1 greedy); -1 default
 };
 Args parseArgs(int argc, char** argv);

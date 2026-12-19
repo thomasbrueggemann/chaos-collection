@@ -5,9 +5,18 @@ namespace cc {
 
 // ---------------------------------------------------------------- events
 void Game::sfx(Sfx s, V3 at, float pitch, float vol) {
-  Event e; e.k = EvKind::Sfx; e.a = (int)s; e.p = at; e.f = pitch; e.g = vol; events.push_back(std::move(e));
+  Event e; e.k = EvKind::Sfx; e.a = (int)s; e.p = at; e.f = heliumT > 0 ? pitch * (1.f + 0.5f * std::min(1.f, heliumT * 0.7f)) : pitch; e.g = vol; events.push_back(std::move(e));
+}
+static bool isFillerWord(const std::string& w) {
+  static const char* f[] = {"BOINK!", "WHOOPS!", "DOH!", "OOPSY!", "FLOP!", "TUMBLE!", "WHUMP!", "BOING!", "SPLAT!", "CRUNCH!", "CLINK!", "FLUMP!", "SPLONK!", "SQUELCH!", "TAIL BOING!", "RUSTLE!", "STEAMING!", "GLORP!", "CLINK", "OOPSY", "BONK!", "KA-CHUNK!", "WHEEEEEEE!", "WHEEEEEE...", "THWAP!", "SPLORP!"};
+  for (const char* x : f) if (w == x) return true;
+  return w.rfind("SPLAT!", 0) == 0 || w.rfind("WHEE", 0) == 0 || w.rfind("BONK", 0) == 0;
 }
 void Game::pop(const std::string& text, V3 at, Color c, float scale) {
+  if (setPieceActive() && isFillerWord(text)) {   // while a set piece runs the small words stay out of the way: two per 1.5 s, so the jokes stay readable
+    if (t - fillerWinT > 1.5f) { fillerWinT = t; fillerN = 0; }
+    if (++fillerN > 2) return;
+  }
   Event e; e.k = EvKind::Pop; e.text = text; e.p = at; e.c = c; e.f = scale; events.push_back(std::move(e));
 }
 void Game::fx(FxKind k, V3 at, float count, V3 vel, Color c, float scale) {
@@ -231,6 +240,7 @@ void Game::ignitePlayer(Player& p) {
   p.burn = 1.f; p.stT = 0;
   float resist = charDef(p.ch).fireResist;
   float dur = (p.kid ? tune::BURN_TIME_KID : tune::BURN_TIME) * (0.4f + 0.6f * resist);
+  if (steadyFeet(p)) dur = std::min(dur, 2.f);   // about two seconds for a steered player
   p.st = PState::Burn; p.stT = dur;
   if (p.held >= 0) dropHeld(p, true);
   sfx(Sfx::Ow, p.pos, 0.9f + p.idx * 0.2f, 0.9f);
@@ -247,6 +257,7 @@ void Game::igniteTruck(float amt) {
 
 void Game::sprayAt(V3 from, V3 dir, float range, float width, float power, bool foam, int owner) {
   dir = normXZ(dir);
+  if (foam) spFoamAt(from + dir * std::min(range, 4.5f), 1.3f, 9.f);
   const Mood& m = mood(cfg.shift);
   (void)m;
   auto inCone = [&](V3 p, float extra) {
@@ -292,6 +303,7 @@ void Game::sprayAt(V3 from, V3 dir, float range, float width, float power, bool 
 }
 
 void Game::explodeAt(V3 at, float radius, float power, float truckDmg, int fireItems) {
+  spBlast(at, radius);
   sfx(Sfx::Explosion, at, 1.1f, 1.f);
   fx(FxKind::Boom, at + v3(0, 1, 0), 50, v3(0, 5, 0), Color{255, 170, 50, 255}, 1.6f);
   fx(FxKind::Smoke, at + v3(0, 1.5f, 0), 40);
@@ -398,7 +410,7 @@ void Game::applyReaction(Reaction r, V3 at, int itemIdx) {
       break;
     case Reaction::Ouch: T.fx[(int)TFx::Static] = 0; sfx(Sfx::Ow, tr.pos, 1.4f); fx(FxKind::Sweat, tr.pos + v3(0, 3.5f, 1.5f), 10); T.eyeSpin = 1.f; hurtTruck(1.f, "cactus", tr.pos, true); break;
     case Reaction::Bongo: T.bounce = 3.f; fx(FxKind::Note, tr.pos + v3(0, 3, 0), 10); break;
-    case Reaction::Foam: T.fx[(int)TFx::Foam] = 3.f; T.fire = 0; fx(FxKind::Foam, tr.pos + v3(0, 2, 0), 60, v3(0, 4, 0)); sfx(Sfx::Extinguish, tr.pos, 0.8f);
+    case Reaction::Foam: T.fx[(int)TFx::Foam] = 3.f; T.fire = 0; spFoamAt(behind, 2.6f, 11.f); fx(FxKind::Foam, tr.pos + v3(0, 2, 0), 60, v3(0, 4, 0)); sfx(Sfx::Extinguish, tr.pos, 0.8f);
       for (int i = 0; i < (int)items.size(); i++) if (items[i].alive && items[i].fire > 0 && distXZ(items[i].pos, behind) < 9.f) { items[i].fire = 0; st.extinguished++; }
       for (Player& p : pl) if (p.joined && distXZ(p.pos, tr.pos) < 9.f && p.burn > 0) { p.burn = 0; if (p.st == PState::Burn) p.st = PState::Walk; }
       break;
@@ -503,12 +515,13 @@ void Game::feedItem(int idx, int by) {
     int e = spawnItem(ItemId::BinEmpty, mouth + v3(0, 0.5f, 0), V3{0, 0, 0}, lot);
     Item& eb = items[e];
     float T = 1.35f; V3 dlt = target - eb.pos;
-    eb.vel = V3{dlt.x / T, (dlt.y + 0.5f * 22.f * T * T) / T, dlt.z / T};
+    eb.vel = V3{dlt.x / T, (dlt.y + 0.5f * gravity() * T * T) / T, dlt.z / T};
     eb.st = IState::Fly; eb.spinP = rng.range(-7, 7); eb.owned = false; eb.junk = true;
     eb.thrownT = 0.2f;
     items[e].life = 0;
     sfx(Sfx::Whoosh, mouth, 1.3f, 0.5f);
   }
+  recentFed.push_back({it.id, t}); while (!recentFed.empty() && (recentFed.size() > 24 || t - recentFed.front().t > 40.f)) recentFed.pop_front();
   items[idx].owned = false; items[idx].pTaken = false;     // gone for good: the rage system already knows
   killItem(idx);
 }
@@ -564,7 +577,7 @@ void Game::liftArm(int by) {
     // arc it into the hopper
     V3 target = hopperMouth();
     float Tt = 0.9f; V3 dl = target - it.pos;
-    it.vel = V3{dl.x / Tt, (dl.y + 0.5f * 22.f * Tt * Tt) / Tt, dl.z / Tt};
+    it.vel = V3{dl.x / Tt, (dl.y + 0.5f * gravity() * Tt * Tt) / Tt, dl.z / Tt};
     it.st = IState::Fly; it.forceFeed = true; it.feedTarget = target; it.thrownBy = by; it.thrownT = 0.2f; it.airT = 0;
     taken++;
   }
@@ -589,7 +602,7 @@ void Game::updateHopper(float dt) {
   T.crushCd = std::max(0.f, T.crushCd - dt);
   T.armT = std::max(0.f, T.armT - dt);
   T.fill = std::max(0.f, T.fill - tune::HOPPER_DIGEST * dt * (T.perk == (int)Perk::MegaHopper ? 0.6f : 1.f));
-  T.rumble = std::max(0.f, T.rumble - 0.015f * dt);
+  T.rumble = std::max(0.f, T.rumble - (oldFeet() ? 0.015f : 0.03f)   /* steadier crews feed ~60% more and burn for less: the tummy settles faster */ * dt);
   T.chew = std::max(0.f, T.chew - dt * 1.5f);
   T.mouth = std::max(0.f, T.mouth - dt * 2.5f);
   T.tummy = std::max(0.f, T.tummy - dt * 2.f);
@@ -722,7 +735,7 @@ void Game::step(float dt) {
   if (outcome != Outcome::Running) {
     endT += dt;
     // let things keep wobbling for the victory/explosion cutscene
-    updateItems(dt); updateBubbles(dt);
+    updateItems(dt); updateUproot(dt); updateBubbles(dt);
     for (Player& p : pl) if (p.joined) { updatePlayer(p, dt); p.prev = p.in; }
     tr.explodeT += tr.exploded ? dt : 0;
     updateHopper(dt);
@@ -732,9 +745,11 @@ void Game::step(float dt) {
   updatePlayers(dt);
   updateTruck(dt);
   updateItems(dt);
+  updateUproot(dt);
   updateHopper(dt);
   updateFire(dt);
   updateChaos(dt);
+  updateSetPieces(dt);
   updateActors(dt);
   updateResidents(dt);
   updateRage(dt);

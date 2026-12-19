@@ -45,6 +45,33 @@ std::string summaryJson(const Game& g, const char* mode, float wall) {
   j.val("charmed", g.st.charmed); j.val("distracted", g.st.distracted); j.val("give_ups", g.st.giveUps); j.val("bangs", g.st.rageBangs);
   j.val("max_busy_s", g.maxRageBusy);
   j.closeObj();
+  {
+    static const char* ps[] = {"walk", "dive", "tumble", "stuck_bin", "slurp", "burn", "fly", "cab", "nap", "catapult", "swat", "tug"};
+    j.obj("falls");
+    for (int c = 0; c < 2; c++) {
+      j.obj(c == 0 ? "player" : "buddy");
+      int tot = 0, blk = 0; for (const auto& kv : g.fallLog[c]) (kv.first.find("blocked") != std::string::npos || kv.first.find("landing") != std::string::npos || kv.first.find("forced") != std::string::npos ? blk : tot) += kv.second;
+      j.val("events", tot); j.val("blocked", blk); j.val("dropped_items", g.dropsByFall[c]); j.val("slip_s", g.slipT[c]);
+      j.obj("lost_control_s"); for (int k = 0; k < 12; k++) if (k != 0 && k != 7 && g.lostT[c][k] > 0) j.val(ps[k], g.lostT[c][k]); j.closeObj();
+      j.obj("by_cause"); for (const auto& kv : g.fallLog[c]) j.val(kv.first.c_str(), kv.second); j.closeObj();
+      j.closeObj();
+    }
+    j.closeObj();
+  }
+  {
+    static const char* nm[] = {"duck", "washer", "burp", "trampoline", "helium", "ice_van", "avalanche"};
+    j.obj("set_pieces");
+    j.val("count", (int)g.spLog.size());
+    j.val("first_event_s", g.evFirstT);
+    j.val("small_events_seen_near", g.evSeenNear); j.val("small_events", g.evSeenN);
+    { double sl = 0, ss = 0; for (int k = 0; k < 7; k++) { sl += g.spLen[k]; ss += g.spSeen[k]; } j.val("set_piece_s", sl); j.val("set_piece_seen_s", ss); }
+    j.arr("log");
+    for (const auto& e : g.spLog) { j.obj(); j.val("t", e.first); j.val("kind", std::string(nm[std::clamp(e.second, 0, 6)])); j.closeObj(); }
+    j.closeArr(); j.closeObj();
+  }
+  if (g.up.pulled) {
+    j.obj("lifted"); j.val("pulled", g.up.pulled); int n = 0; for (int e : g.up.eaten) n += e; j.val("eaten", n); j.closeObj();
+  }
   if (g.phone.on || g.phone.any || g.phone.calls) {
     j.obj("phone");
     j.val("calls", g.phone.calls);

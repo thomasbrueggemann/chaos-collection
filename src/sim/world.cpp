@@ -220,6 +220,7 @@ void World::generate(uint64_t seed, int sh, bool) {
 bool World::resolveCircle(V3& pos, float r, V3* normal) const {
   bool hit = false;
   for (const Obstacle& o : obstacles) {
+    if (o.off) continue;
     if (o.circle) {
       float dx = pos.x - o.c.x, dz = pos.z - o.c.z;
       float rr = r + o.r;

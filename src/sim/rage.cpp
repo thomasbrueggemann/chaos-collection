@@ -97,7 +97,7 @@ static void flyHome(Game& g, int itemIdx) {
   float T = 1.5f;
   V3 d = it.homePos - it.pos;
   it.st = IState::Fly; it.h1 = it.h2 = -1; it.pinned = -1;
-  it.vel = V3{d.x / T, (d.y + 0.5f * 22.f * T * T) / T, d.z / T};
+  it.vel = V3{d.x / T, (d.y + 0.5f * g.gravity() * T * T) / T, d.z / T};
   it.spinP = g.rng.range(-5.f, 5.f);
   it.pTaken = false; it.pGrace = 3.0f; it.thrownBy = -1; it.thrownT = 0; it.forceFeed = false;
   for (Player& q : g.pl) if (q.held == itemIdx) q.held = -1;

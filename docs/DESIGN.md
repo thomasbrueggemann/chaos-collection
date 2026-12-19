@@ -250,3 +250,20 @@ random pings, more BIG moments the player sees, causes, and can make worse or be
   real quiet gaps. Never two set pieces at once unless one causes the other. Stay in view: start near the players, camera gives a short look, no lost control.
 - **Fair**: chaos costs a laugh, rarely the shift. Control is back in 2-3 s. Kid and easy mode: as much chaos, fewer penalties. No violence, nothing
   mean or scary. Fits with phone calls: none starts during a call or the 10 s around it.
+
+## Feedback after the user's first full shift (2026-12-19), binding
+"the character bumps/slips on a lot of things. the goose is very annoying and I'd love to be able to lift trees, light posts, houses and throw
+them in the garbage truck too, for extra sillyness"
+- **Steady feet**: falling over is a rare, clear joke, not the normal state. Walking into small things pushes them aside; into big things you slide
+  along. A human-controlled player falls only for a visible, big reason (set piece, dive, own mistake with a puddle while sprinting), at most about
+  once per 45 s on average and never twice within 12 s; control is back in 1.5 s; what they carry stays in hand unless the joke is about it.
+  Walking (not sprinting) through puddles only wobbles. Measured before: 152 tumbles per 9-minute shift for two.
+- **The goose is a funny guest, not a pest**: at most one visit per shift outside set pieces, short, announced by a honk; it does something silly
+  (steals a hat, marches along, sits on the truck) and never knocks a player down, blocks or makes them drop things. One honk, boop or any food sends
+  it off happily, or makes it a friend that helps. The same test for every other pest: annoying twice is too much.
+- **Lift anything**: trees, light posts, street signs, hedges, parked cars, sheds and whole houses can be pulled out and fed to the truck.
+  Same button as always (grab; hold for big things) with a strain animation, wobble, then POP. Size shows: tree and post alone (waddling under
+  it), house with both players or the robot, or alone with a long funny struggle. Roots, cables, a bath and a surprised resident in the tub stay behind; the
+  house keeps its lights on, curtains twitch, someone waves from the window. The truck opens its mouth absurdly wide, gulps, bulges in the shape of
+  the thing, burps out a door, a roof tile or a bird's nest. The place stays empty; residents react funny, nobody is hurt, they settle in a tent.
+  Big things are worth a lot but fill the truck fast; a house is the highlight of a shift, not routine.

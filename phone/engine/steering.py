@@ -97,6 +97,7 @@ class Clip:
     words: list             # [(frame at which it is heard, word)]
     text: str = ""
     errors: float = 0.0     # word errors of a transcription of the sound
+    sound: object = None    # finished 24 kHz int16 samples instead of latents (animals)
 
     def sentence_starts(self):
         """Frames at which a new sentence begins, where one can stop without cutting anything off."""
@@ -105,13 +106,15 @@ class Clip:
     def save(self, path):
         np.savez(path, tokens=np.array(self.tokens, dtype=np.int32), latents=self.latents.astype(np.float16),
                  starts=np.array([s for s, _ in self.words], dtype=np.float32), words=np.array([w for _, w in self.words]),
-                 text=np.array(self.text), errors=np.array(self.errors))
+                 text=np.array(self.text), errors=np.array(self.errors),
+                 **({} if self.sound is None else {"sound": self.sound}))
 
     @classmethod
     def load(cls, path):
         with np.load(path, allow_pickle=False) as f:
             return cls(f["tokens"].tolist(), f["latents"].astype(np.float32),
-                       list(zip(f["starts"].tolist(), f["words"].tolist())), str(f["text"]), float(f["errors"]))
+                       list(zip(f["starts"].tolist(), f["words"].tolist())), str(f["text"]), float(f["errors"]),
+                       f["sound"] if "sound" in f.files else None)
 
 
 def render(model, clip, effect=None):

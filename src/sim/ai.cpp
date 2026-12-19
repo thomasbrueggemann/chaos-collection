@@ -155,6 +155,7 @@ void work(Game& g, Player& p, PadFrame& f, float dt, bool binsOnly, float skill)
     }
     if (p.held < 0) return;
   }
+  if (g.botLift(p, f, dt)) return;
   // --- carrying something: take it to the hopper
   if (p.held >= 0) {
     Item& it = g.items[p.held];
@@ -271,12 +272,16 @@ PadFrame Game::buddyFrame(Player& p, float dt) {
       return f;
     }
   }
-  // panic at geese
-  for (const Actor& a : actors) if (a.alive && a.k == ActorKind::Goose && distXZ(a.pos, p.pos) < 8.f) {
-    V3 away = normXZ(p.pos - a.pos);
-    setStick(p, f, away);
-    if (ai.greet <= 0) { say(p.idx, "GOOSE!!", 1.6f, false, 9); sfx((Sfx)((int)Sfx::Voice1 + cd.voice), p.pos, cd.pitch * 1.5f, 0.9f); ai.greet = 3.f; }
-    return f;
+  // the human struggles with something really big: the robot comes running and takes the other side
+  if (up.thing[p.idx] >= 0) { if (up.things[up.thing[p.idx]].st == UpSt::Strain) f.a = true; return f; }
+  if (human && up.thing[human->idx] >= 0 && p.held < 0) {
+    const UpThing& u = up.things[up.thing[human->idx]];
+    if (upBig(u.k) && u.h2 < 0) {
+      if (ai.greet <= 0) { say(p.idx, u.k == UpKind::House ? "A HOUSE?! YES!!!" : "I'll take the other side!", 2.4f, false, 1); ai.greet = 6.f; }
+      const float d = walkTo(*this, p, f, human->pos + rightOf(human->yaw) * 1.1f, 0.5f);
+      if (d < 2.6f) { f.a = u.st == UpSt::Strain || ((int)(t * 6) % 2) == 0; if (d < 1.2f) { const V3 to = u.root - p.pos; if (u.st == UpSt::Strain) setStick(p, f, normXZ(to), 0.3f); } }
+      return f;
+    }
   }
   // rescue a stuck partner
   if (human && human->st == PState::StuckBin) {

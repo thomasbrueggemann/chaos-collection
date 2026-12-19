@@ -71,7 +71,7 @@ void Game::updateAutopilot(float dt) {
       // pace: ease off when the crew falls behind, crawl while somebody is bringing an item
       want *= lerpf(1.f, tune::AUTO_FOLLOW_MIN, clampf((human - tune::AUTO_FOLLOW_NEAR) / (tune::AUTO_FOLLOW_FAR - tune::AUTO_FOLLOW_NEAR), 0.f, 1.f));
       for (const Player& p : pl)
-        if (p.joined && p.seat == Seat::None && p.held >= 0 && distXZ(p.pos, T.pos) < tune::AUTO_LOADING_DIST) want = std::min(want, tune::AUTO_LOADING_SPEED);
+        if (p.joined && p.seat == Seat::None && (p.held >= 0 || up.thing[p.idx] >= 0) && distXZ(p.pos, T.pos) < tune::AUTO_LOADING_DIST) want = std::min(want, upHuge(p) ? 0.25f : tune::AUTO_LOADING_SPEED);
       // leash: never run away from the crew
       float lf = clampf((tune::LEASH_DIST + 12.f - human) / 12.f, 0.f, 1.f);
       T.waitHold = 0;
@@ -93,10 +93,10 @@ void Game::updateAutopilot(float dt) {
       if (!hasStop) { T.ap = Ap::Drive; break; }
       Lot& L = world.lots[stp->lot];
       // wait while the crew is busy loading
-      bool loading = false;
-      for (const Player& p : pl) if (p.joined && p.seat == Seat::None && p.held >= 0 && distXZ(p.pos, T.pos) < 11.f) loading = true;
+      bool loading = false, huge = false;         // huge: somebody is bringing a whole house
+      for (const Player& p : pl) if (p.joined && p.seat == Seat::None && (p.held >= 0 || up.thing[p.idx] >= 0) && distXZ(p.pos, T.pos) < (upHuge(p) ? 26.f : 11.f)) { loading = true; huge |= upHuge(p); }
       float cdw = dt;
-      if (loading && T.waitHold < 10.f) { cdw = 0; T.waitHold += dt; }
+      if (loading && T.waitHold < (huge ? 35.f : 10.f)) { cdw = 0; T.waitHold += dt; }
       bool allDone = L.binsLeft == 0;
       if (allDone && !loading && T.countdown > 4.f) T.countdown = std::max(4.f, T.countdown - dt * 6.f);
       T.countdown -= cdw;

@@ -41,12 +41,22 @@ def doubled(text):
     return found
 
 
-async def one_call(engine, call, answers, index=0, button=None, echo=None):
-    """answers: texts, each said when the character has been quiet for half a second."""
+async def one_call(engine, call, answers, index=0, button=None, echo=None, over=None, broken=None):
+    """answers: texts, each said when the character has been quiet for half a second. over: the first one
+    is said so many seconds into the opening instead, and again in the silence if nobody reacted."""
     spoken = [speak(a, index) for a in answers]     # takes a moment, so beforehand
     picked_up = time.perf_counter()
     session = await engine.start_call(call, "en")
     session.trace = []
+    if broken:      # after so many beats the voice model fails
+        step, beats = session.session.step, []
+
+        def breaks(*args):
+            beats.append(1)
+            if len(beats) > broken:
+                raise RuntimeError("test")
+            return step(*args)
+        session.session.step = breaks
     state = {"over": False, "character": [], "child": [], "said": "", "quiet": 0.0, "answered_at": None, "decision": None,
              "decided_at": None, "first_sound": None, "opening_done": None, "events": [], "words": [],
              "answers": []}
@@ -68,7 +78,11 @@ async def one_call(engine, call, answers, index=0, button=None, echo=None):
         clock, waiting, rng = time.perf_counter(), list(spoken), np.random.default_rng(index)
         sound, position = None, 0
         while not state["over"]:
-            if sound is None and waiting and state["quiet"] > 0.5 and session.silent:
+            early = over is not None and len(waiting) == len(spoken) and len(state["character"]) * 3200 / RATE > over
+            if over is not None and state["decision"]:
+                waiting.clear()
+            if sound is None and waiting and (early or over is None or len(waiting) < len(spoken)) and (
+                    early or state["quiet"] > 0.5 and session.silent):
                 sound, position = waiting.pop(0), 0
                 state['answers'].append([len(state['child']) * BLOCK / RATE, None])
             if sound is not None:
@@ -153,6 +167,8 @@ async def main():
     parser.add_argument("--dev", action="store_true")
     parser.add_argument("--silent", action="store_true")
     parser.add_argument("--echo", default="")
+    parser.add_argument("--over", type=float, default=0, help="the child answers so many seconds into the opening")
+    parser.add_argument("--broken", type=int, default=0, help="the voice model fails after so many beats")
     parser.add_argument("--wav", default="")
     parser.add_argument("--seed", type=int, default=1)
     options = parser.parse_args()
@@ -180,7 +196,13 @@ async def main():
             option = call["options"][index % 3]
             answers, goal = [text, option["label"]["en"]], option["id"]
         voice = index + options.seed
-        state = await one_call(engine, call, answers, voice, echo=echo)
+        if options.over:
+            answers = answers[:1] + answers
+        state = await one_call(engine, call, answers, voice, echo=echo, over=options.over or None, broken=options.broken)
+        if state["session"].error and not options.broken:
+            raise state["session"].error     # a crash also ends a call quietly
+        if state["session"].troubles:
+            raise state["session"].troubles[0]
         sound = np.concatenate(state["character"])
         heard = (await engine._worker.run(transcribe, engine, sound)).strip()
         verdict = judge(state, heard)

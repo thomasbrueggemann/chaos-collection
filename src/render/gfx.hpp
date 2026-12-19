@@ -129,8 +129,10 @@ class Gfx {
   // draw submission. setCull() turns on frustum + pixel-size culling for the instances added afterwards
   void setCull(const Camera3D& cam, int w, int h);
   void clearCull() { cullOn_ = false; }
+  // moves everything that is submitted while it is on ("lift anything" draws the normal models somewhere else, tilted and squashed)
+  struct Pre { bool on = false; bool flat = false; Xf xf; std::function<bool(V3)> keep; } pre;   // flat: leave out ground shadows and glows; keep: only pieces for which this is true (by their place before the move)
   int culled = 0;
-  void add(int mesh, const Xf& xf, Color c, Mode mode = Mode::Toon, float extra = 0.f);
+  void add(int mesh, const Xf& where, Color c, Mode mode = Mode::Toon, float extra = 0.f);
   void add(int mesh, const Xf& xf, V3 c, Mode mode, float extra) { add(mesh, xf, Color{(unsigned char)(clampf(c.x, 0, 1) * 255), (unsigned char)(clampf(c.y, 0, 1) * 255), (unsigned char)(clampf(c.z, 0, 1) * 255), 255}, mode, extra); }
   void prim(int p, V3 pos, V3 size, Color c, float yaw = 0, Mode m = Mode::Toon, float extra = 0.f);
   // scene passes. Call order per view: shadowPass (outside any texture mode), then BeginTextureMode, BeginMode3D, flush.

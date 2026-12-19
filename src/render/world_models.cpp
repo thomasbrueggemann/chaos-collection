@@ -1,5 +1,6 @@
 // Houses, trees and street furniture. Bevelled shapes, tiled roofs, curtains with someone peeking, porches,
 // garages and driveways, hedges, layered rounded trees, lamps, parked cars, power lines, drains and leaves.
+#include "render/uproot_props.hpp"
 #include "render/models.hpp"
 
 namespace cc {
@@ -287,7 +288,9 @@ void drawProp(DrawCtx& c, const Prop& p, const Mood& mood) {
       m.cyl(0, 0.46f, 0, 0.36f, 0.12f, 0.36f, C(250, 250, 250));
       m.cyl(0, 0.28f, 0, 0.45f, 0.1f, 0.45f, C(250, 250, 250));
       break;
+    case PropKind::Shed: drawShed(c, p); break;
     case PropKind::Sign:
+      if (drawStreetSign(c, p)) break;
       m.mat = MAT_METAL;
       m.cyl(0, 1.0f, 0, 0.08f, 2.0f, 0.08f, C(150, 150, 160));
       m.mat = 0;
@@ -397,6 +400,7 @@ void drawStreetDetail(DrawCtx& c, const World& w, const Mood& m) {
   for (const Prop& p : w.props) {
     if (p.kind != PropKind::Lamp) continue;
     const Prop*& prev = prevSide[(lampN++) & 1];
+    if (p.gone) { prev = nullptr; continue; }   // pulled out: no post, no wire
     if (distXZ(p.pos, c.cam) > 110.f) { prev = nullptr; continue; }
     // spans right next to the camera are skipped: a wire a metre from the lens reads as a giant stick across the picture
     bool nearCam = prev && (distXZ(prev->pos, c.cam) < 13.f || distXZ(p.pos, c.cam) < 13.f || distXZ((prev->pos + p.pos) * 0.5f, c.cam) < 13.f);

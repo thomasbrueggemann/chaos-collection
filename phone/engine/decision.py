@@ -22,8 +22,11 @@ STOP = set(("a an the to it its is are be i im you we me my your our us he she t
 # Nobody has decided anything yet. Never let the language model guess from these.
 UNDECIDED = ["dont know", "not sure", "no idea", "dunno", "say that again", "say it again", "who are you", "who is this", "i cant hear"]
 SMALL_TALK = set("what who why huh hello hi hey hm hmm um uh mhm thanks thank you".split())
+# "What colour is the button?" wants to know something; it is a choice only if it names one ("How about the straw?")
+QUESTION = re.compile(r"^(?:what|how|why|who|when|where|is|are|does|did|do you)\b(?! about| if)")
 ORDINALS = [("first",), ("second", "middle"), ("third",)]
 LAST = {"last"}
+ARTICLES = set("a an the some um uh oh please".split())
 COUNTING = {"one": 0, "two": 1, "three": 2, "1": 0, "2": 1, "3": 2}
 NUMBER_WORDS = {"number", "option", "answer"}
 SUFFIXES = ("ing", "est", "ers", "ed", "er", "es", "e", "s")
@@ -64,6 +67,71 @@ def similarity(heard, wanted):
     return 0.0
 
 
+# Rough English spelling -> sound, good enough to compare a misheard word with the few words in question.
+_SOUNDS = [("tch", "C"), ("sch", "S"), ("igh", "i"), ("ough", "o"), ("eau", "o"), ("sh", "S"), ("ch", "C"), ("th", "T"), ("ph", "f"),
+           ("ck", "k"), ("qu", "kw"), ("wh", "w"), ("wr", "r"), ("kn", "n"), ("gn", "n"), ("ng", "N"), ("gh", ""), ("ee", "i"), ("ea", "i"),
+           ("ie", "i"), ("oo", "u"), ("ou", "o"), ("ow", "o"), ("au", "o"), ("aw", "o"), ("al", "ol"), ("ai", "e"), ("ay", "e"), ("ei", "e"),
+           ("ce", "s"), ("ci", "si"), ("cy", "si"), ("x", "ks"), ("c", "k"), ("q", "k"), ("y", "i"), ("z", "s"), ("j", "J")]
+_ALIKE = [set("pbtdkg"), set("mnN"), set("fvsSCTJ"), set("lrw"), set("aeiou")]
+
+
+def sounds(word):
+    if len(word) > 3 and word.endswith("e") and word[-2] not in "aeiou":
+        word = word[:-1]
+    out, at = "", 0
+    while at < len(word):
+        for spelling, sound in _SOUNDS:
+            if word.startswith(spelling, at):
+                out += sound
+                at += len(spelling)
+                break
+        else:
+            out += word[at]
+            at += 1
+    return re.sub(r"(.)\1", r"\1", out)
+
+
+def sounds_like(heard, wanted):
+    """0..1 for two sequences from `sounds`."""
+    def swap(a, b):
+        return 0.0 if a == b else 0.45 if any(a in g and b in g for g in _ALIKE) else 1.0
+
+    def drop(a):
+        return 0.5 if a in "aeiouhw" else 0.8
+    row = [0.0]
+    for b in wanted:
+        row.append(row[-1] + drop(b))
+    for a in heard:
+        old, row = row, [row[0] + drop(a)]
+        for j, b in enumerate(wanted, 1):
+            row.append(min(old[j] + drop(a), row[j - 1] + drop(b), old[j - 1] + swap(a, b)))
+    return max(0.0, 1 - row[-1] / max(1, len(heard), len(wanted)))
+
+
+NUMBERS = {"100": "hundred", "500": "fivehundred", "1": "one", "2": "two", "3": "three"}
+
+
+def without(heard, own):
+    """`heard` without the words that (nearly) match `own` in the same order: what is left when a
+    character hears itself through the loudspeaker."""
+    a, b = [sounds(NUMBERS.get(w, w)) for w in heard], [sounds(NUMBERS.get(w, w)) for w in own]
+    best = [[0.0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    like = [[sounds_like(x, y) for y in b] for x in a]
+    for i in range(len(a) - 1, -1, -1):
+        for j in range(len(b) - 1, -1, -1):
+            best[i][j] = max(best[i + 1][j], best[i][j + 1], best[i + 1][j + 1] + like[i][j] if like[i][j] >= 0.6 else 0.0)
+    rest, i, j = [], 0, 0
+    while i < len(a):
+        if j < len(b) and like[i][j] >= 0.6 and best[i][j] == best[i + 1][j + 1] + like[i][j]:
+            i, j = i + 1, j + 1
+        elif j < len(b) and best[i][j] == best[i][j + 1]:
+            j += 1
+        else:
+            rest.append(heard[i])
+            i += 1
+    return rest
+
+
 @dataclass
 class Match:
     option: Optional[str]
@@ -77,6 +145,7 @@ class Matcher:
         self.ids = [o["id"] for o in options]
         self.yes, self.no = YES, NO
         self.negate, self.stop = NEGATE, STOP
+        self.named = {o["id"]: {w for w in words(english(o.get("label"))) if w not in STOP} for o in options}
         self.keywords = {}  # option -> {word: weight}
         self.phrases = {}
         for option in options:
@@ -93,6 +162,12 @@ class Matcher:
                         table[word] = max(table.get(word, 0), weight if len(content) == 1 else 0.6 * weight)
             self.keywords[option["id"]] = table
             self.phrases[option["id"]] = phrases
+        self.targets = {}
+        for option in options:
+            spoken = [english(option.get("label")), *english(option.get("hints"), [])]
+            found = [[w for w in words(text) if w not in ARTICLES] for text in spoken]
+            found += [[w] for w in self.keywords[option["id"]]]
+            self.targets[option["id"]] = {"".join(map(sounds, f)) for f in found if f}
         # A word that belongs to several options says little.
         for option, table in self.keywords.items():
             for word in table:
@@ -105,6 +180,18 @@ class Matcher:
         """Options named in a text, strongest first."""
         scores = self._scores(words(text))
         return [o for o, s in sorted(scores.items(), key=lambda kv: -kv[1]) if s >= 0.5]
+
+    def near(self, text):
+        """The one option whose words sound very much like a short, misheard answer, or None."""
+        tokens = [t for t in words(text) if t not in ARTICLES]
+        if self.yes_no_options or not 1 <= len(tokens) <= 3:
+            return None
+        heard = "".join(map(sounds, tokens))
+        ranked = sorted(((max((sounds_like(heard, target) for target in targets), default=0.0), option)
+                         for option, targets in self.targets.items()), reverse=True)
+        if len(heard) < 4 or len(ranked) < 2 or ranked[0][0] < 0.8 or ranked[0][0] - ranked[1][0] < 0.15:
+            return None     # tiny words sound like everything
+        return ranked[0][1]
 
     def _scores(self, tokens):
         scores = {}
@@ -157,6 +244,8 @@ class Matcher:
                     wanted[option] = max(0.85 * wanted.get(option, 0), score)
         wanted = {o: (0 if o in rejected and s < 0.5 else s) for o, s in wanted.items()}
         result = self._plain(wanted, "word")
+        if result.option and QUESTION.search(" ".join(tokens)) and not self.named[result.option] & set(tokens):
+            return Match(None, 0.0, "unclear")
         if result.option:
             return Match(result.option, result.confidence, "word", tuple(rejected))
         if max(wanted.values(), default=0) >= 0.5:

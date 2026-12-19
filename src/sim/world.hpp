@@ -38,20 +38,22 @@ struct Lot {
   int treeStyle = 0;
   bool served = false;
   int complaints = 0;
+  unsigned char gone = 0;   // the whole house: 1 = somebody is pulling at it, 2 = carried away
 };
 
 struct Stop { float s; int lot; int side; V3 pos; float yaw; };
 
-enum class PropKind : int { Tree, Pine, Lamp, Hydrant, Bush, Cone, Sign, Flowers, Car, Rock, Gate, DumpHill, Puddle, Mailpost, Leaf, Barrier, Crate };
+enum class PropKind : int { Tree, Pine, Lamp, Hydrant, Bush, Cone, Sign, Flowers, Car, Rock, Gate, DumpHill, Puddle, Mailpost, Leaf, Barrier, Crate, Shed };
 struct Prop {
   PropKind kind; V3 pos; float yaw = 0; float scale = 1; Color col{}; int variant = 0;
   float r = 0;        // collision radius (0 = none)
   bool boxed = false; float hx = 0, hz = 0;
   float sway = 0;     // phase
   const char* text = nullptr;
+  unsigned char gone = 0;   // "lift anything": 1 = somebody is pulling at it (drawn by uproot_props), 2 = pulled out
 };
 
-struct Obstacle { V3 c; float hx, hz, yaw; bool circle; float r; int lot; };
+struct Obstacle { V3 c; float hx, hz, yaw; bool circle; float r; int lot; bool off = false; };   // off: the thing was pulled out
 
 struct World {
   Route route;

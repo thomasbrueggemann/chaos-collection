@@ -23,15 +23,16 @@ from concurrent.futures import Future
 from pathlib import Path
 
 from . import EngineError
-from .decision import Match, Matcher, english, words
+from .decision import Match, Matcher, english, without, words
 from .download import MODELS, HARU, WHISPER, fetch, missing_bytes
-from .studio import Shelf, check, finish, make
+from .studio import Shelf, check, finish, make, render_steps
 
 RATE = 24000
 FRAME = 3200
 BEAT = FRAME / RATE
 PERSONAS = Path(__file__).resolve().parent.parent / "personas"
 
+STUCK = 6.0              # seconds without any sound from the engine: something hangs
 SOFT_END = 45.0          # from here on the character says goodbye
 HARD_END = 73.0
 LISTEN_SECONDS = 12      # what Whisper is given, padded with silence; 6 s is faster but mishears more
@@ -40,6 +41,10 @@ ANSWER_PATIENCE = 6.0    # seconds of silence before asking again
 PAUSE = 2                # beats between two lines
 ANSWER_LIMIT = 4.5       # seconds an answer may take to think up
 FREE_ANSWERS = 0         # per call; off, because too many of them made no sense (measure_answers.py)
+OWN_WORDS = 0.6          # over its own voice at least this share of the words must be somebody else's
+AUDIBLE = 0.012          # loudness (RMS) of somebody speaking into the phone
+NO_ECHO = 0.004           # loudness (RMS) at the microphone below which the character isn't heard there
+TAIL_BEATS = 3           # an utterance ends with so much silence
 ECHO_SHARE = 0.6         # so much of a sound explained by the loudspeaker: not the caller
 
 
@@ -212,6 +217,7 @@ class LiveCall:
         self.option, self.confidence, self.decided_by = None, 0.0, ""
         self.started = None
         self.seconds = 0.0
+        self.troubles = []       # what went wrong while listening, for the tests
         self.beat_seconds = []   # computing time per frame, for the tests
         self.late = []           # how late each frame was sent, for the tests
         self.error = None
@@ -246,7 +252,11 @@ class LiveCall:
         if self._running is None and not self._closing:
             self._running = self.engine._worker.submit(self._run)
         while True:
-            event = await self._events.get()
+            try:
+                event = await asyncio.wait_for(self._events.get(), STUCK)
+            except asyncio.TimeoutError:    # a beat sends something every 133 ms: the voice hangs
+                self._closing = True
+                event = {"t": "end"}
             if event is None:
                 break
             yield event
@@ -357,13 +367,18 @@ class LiveCall:
         self.interrupt = False      # stop at the end of this sentence
         self.waiting = []           # clips to say next
         self.pause = 0
-        self.said = []              # (second, word) as heard by the caller
+        self.said = []              # (beat, word) as heard by the caller
         self.asked_again = self.answers = 0
         self.asked_with = None
         self.job = self.work = None  # recognition / thinking up an answer: generators for the gaps
+        self.farewells = {}
+        self.work = self._make_farewells()
         self.reply_to = None        # something to react to that was no choice
         self.thinking_until = None
-        self.last_activity = self.last_spoken = 0.0
+        self.last_activity, self.last_word_at = 0.0, 0
+        self.leaks = []             # energy at the microphone for every beat with the character's voice
+        self.asked_at = None        # beat at which the question itself began
+        self.over_own_voice = False # what is being recognised was said while the character talked
         begin = self.started = time.perf_counter()
         beat = 0
         try:
@@ -381,18 +396,58 @@ class LiveCall:
                 played = self._speak_and_listen(microphone)
                 self.beat_seconds.append(time.perf_counter() - now)
                 self.late.append(time.perf_counter() - due)
-                self._hear(microphone, played)
+                try:
+                    self._hear(microphone, played)
+                except Exception as problem:
+                    self.troubles.append(problem)
                 if self._direct():
                     break
         except Exception as error:
-            self.error = error      # the call ends; tests look here
-            raise
+            self.error = error      # tests look here
+            self._farewell()
         finally:
             self.seconds = time.perf_counter() - self.started
             self._put(t="mouth", v=0.0)
             self._put(t="end")
             self.job = self.work = None
             self.release()
+
+    def _make_farewells(self):
+        """Generator run in the first gaps: the sound of the two goodbyes, so that they need nothing but
+        this list if the voice breaks down in the middle of the call."""
+        from .dsp import VoiceEffect
+        for key in ("give_up", "goodbye"):
+            clip = self.clips[key]
+            if clip.sound is not None:
+                self.farewells[key] = clip.sound.astype("float32") / 32768
+            else:
+                self.farewells[key] = yield from render_steps(self.engine.haru, clip, VoiceEffect(dict(self.sound)))
+
+    def _farewell(self):
+        """Something broke. The caller says goodbye all the same, and the call ends in good order: the
+        buttons, or the silly option, decide."""
+        import numpy as np
+        key = "goodbye" if self.option else "give_up"
+        self._put(t="wrapup")
+        sound = self.farewells.get(key)
+        if sound is None or self.phase == "goodbye":
+            return
+        due = time.perf_counter()
+        for beat in range(int(np.ceil(len(sound) / FRAME))):
+            if self._closing:
+                return
+            if self._button is not None:
+                self.option, self._button, self.confidence, self.decided_by = self._button, None, 1.0, "button"
+                self._put(t="decision", option=self.option, confidence=1.0)
+            for start, word in self.clips[key].words:
+                if int(start) == beat:
+                    self._put(t="say", text=" " + word)
+            frame = np.zeros(FRAME, dtype=np.float32)
+            part = sound[beat * FRAME:(beat + 1) * FRAME]
+            frame[:len(part)] = part
+            self._put(t="audio", pcm=(np.clip(frame, -1, 1) * 32767).astype("<i2").tobytes())
+            due += BEAT
+            time.sleep(max(0.0, due - time.perf_counter()))
 
     def _fill_gap(self, due):
         while not self._closing:
@@ -404,11 +459,17 @@ class LiveCall:
                     next(self.job)
                 except StopIteration:
                     self.job = None
+                except Exception as problem:    # costs this one answer, not the call; the buttons still work
+                    self.job = None
+                    self.troubles.append(problem)
             elif self.job is None and self.work is not None and left > 0.35 * BEAT:
                 try:
                     next(self.work)
                 except StopIteration:
                     self.work = None
+                except Exception as problem:
+                    self.work = None
+                    self.troubles.append(problem)
             else:
                 time.sleep(min(left, 0.004))
 
@@ -441,13 +502,19 @@ class LiveCall:
         if self.clip is None:
             audio = self.effect.process(self.session.step(ear))
         else:
-            audio = self.effect.process(self.session.step(ear, self.clip.tokens[self.place], self.clip.latents[self.place]))
+            if self.clip.sound is not None:
+                self.session.step(ear)
+                audio = self.clip.sound[self.place * FRAME:(self.place + 1) * FRAME].astype(np.float32) / 32768
+            else:
+                audio = self.effect.process(self.session.step(ear, self.clip.tokens[self.place], self.clip.latents[self.place]))
+            if self.asked_at is None and (self.phase != "opening" or self.place >= max(self.clip.sentence_starts(), default=0)):
+                self.asked_at = len(self.beat_seconds)
             for start, word in self.clip.words:
                 if int(start) == self.place:
                     self._put(t="say", text=" " + word)
-                    self.said.append((self.seconds, word))
+                    self.said.append((len(self.beat_seconds), word))
             self.place += 1
-            self.last_activity = self.last_spoken = self.seconds
+            self.last_activity, self.last_word_at = self.seconds, len(self.beat_seconds)
         audio = np.clip(audio, -1, 1)
         self._put(t="audio", pcm=(audio * 32767).astype("<i2").tobytes())
         self._put(t="mouth", v=mouth_level(audio))
@@ -458,56 +525,99 @@ class LiveCall:
     def _hear(self, microphone, played):
         import numpy as np
         clean = self.canceller.push(played, microphone)
-        self.energies = (self.energies + [(float(np.dot(microphone, microphone)), float(np.dot(clean, clean)))])[-80:]
+        late = 1 + self.canceller.delay // FRAME        # beats for which the loudspeaker is still heard afterwards
+        self.energies = (self.energies + [(float(np.dot(microphone, microphone)), float(np.dot(clean, clean)),
+                                          self.clip is not None or len(self.beat_seconds) - self.last_word_at <= late)])[-80:]
+        if self.energies[-1][2]:
+            self.leaks.append(self.energies[-1][0])
         utterance = self.listener.push(clean, microphone)
         if self.listener.talking and not self._mostly_echo(2):
             self.last_activity = self.seconds
         if utterance is None or self.phase == "goodbye":
             return
-        beats = int(len(utterance) / 16000 / BEAT) + 1
-        if self._mostly_echo(beats) or self._mostly_echo(beats, 0.25) and self.canceller.sounds_like_echo(beats):
+        beats = int(len(utterance) / 16000 * RATE / FRAME) + 1
+        # Somebody is heard after the character has stopped: an answer right on the heels of the question
+        after = [e[1] for e in self.energies[-beats:-TAIL_BEATS] if not e[2]]
+        answered = len(after) >= 2 and sum(after) / len(after) > AUDIBLE ** 2 * FRAME
+        if not answered and (self._mostly_echo(beats) or self._mostly_echo(beats, 0.25) and self.canceller.sounds_like_echo(beats)):
             if self.trace is not None:
                 self.trace.append(("echo", round(self.seconds, 2)))
             return
-        self.job = self._understand(utterance)
+        # What the character itself said during this sound. Whatever the echo filter left of it isn't an answer.
+        voiced = [e[2] for e in self.energies[-beats:-TAIL_BEATS] or self.energies[-1:]]    # without the silence at the end
+        talked = sum(voiced) >= 0.4 * len(voiced) and not self._no_echo()
+        since = len(self.beat_seconds) - beats - 8      # a word takes a moment, and so does the echo
+        own = words(" ".join(word for when, word in self.said if when >= since)) if talked else None
+        if own is not None and (self.asked_at is None or len(self.beat_seconds) - beats < self.asked_at):
+            if self.trace is not None:
+                self.trace.append(("early", round(self.seconds, 2)))
+            return      # over its own voice, before the question was asked: nobody can have chosen yet
+        self.over_own_voice = own is not None
+        self.job = self._understand(utterance, own)
+
+    def _no_echo(self):
+        """This phone sends nothing of the character's voice back (most filter it out themselves), so
+        whatever is heard is somebody speaking, even if it repeats the character's last word."""
+        if len(self.leaks) < 20:
+            return False
+        return sorted(self.leaks)[int(0.8 * len(self.leaks))] < NO_ECHO ** 2 * FRAME
 
     def _mostly_echo(self, beats, share=ECHO_SHARE):
         raw, clean = (sum(e[i] for e in self.energies[-beats:]) for i in (0, 1))
         return clean < (1 - share) * raw
 
-    def _understand(self, audio):
-        """Generator run in the gaps: sound -> text -> option."""
+    def _understand(self, audio, own=None):
+        """Generator run in the gaps: sound -> text -> option. own: the character's words during the
+        sound, None if it was (mostly) quiet. Over its own voice only clear words count."""
         from .listen import lowered
-        match, text, unsure = None, "", None
+        match, text = None, ""
         # Something unclear said while the character talks (or a rest of echo) is no reason to start over.
         length = len(audio) / 16000
-        in_between = self.seconds - self.last_spoken < length - 0.4
+        in_between = (len(self.beat_seconds) - self.last_word_at) * FRAME / RATE < length - 0.4
+        named = self.matcher.mentioned(" ".join(own)) if own else ()
+        mumbled, likely = [], None      # options recognised without much certainty; one that sounds similar
         # Whisper knows few children: a slightly lowered voice is understood better. If the first try
-        # makes no sense, there is a second one without any hint about the expected words.
-        for sound, prompt in ((lowered(audio, -3), self.vocabulary), (lowered(audio, -2), "")):
-            heard = yield from self.engine.whisper.steps(sound, prompt=prompt, max_tokens=32,
+        # makes no sense, there is a second one without any hint about the expected words, and for
+        # single words, the hardest of all, two more.
+        for number, (semitones, prompt) in enumerate(((-3, self.vocabulary), (-2, ""), (-5, self.vocabulary), (0, self.vocabulary))):
+            if number >= 2 and (length > 2.2 or own is not None):
+                break
+            heard = yield from self.engine.whisper.steps(lowered(audio, semitones), prompt=prompt, max_tokens=32,
                                                          seconds=LISTEN_SECONDS)
             if self.trace is not None:
                 self.trace.append(("heard", round(self.seconds, 2), heard.text, round(heard.logprob, 2), round(heard.no_speech, 3)))
             if heard.no_speech > 0.6 or heard.logprob < -1.5 or not words(heard.text):
                 continue
+            if own is not None:
+                said = words(heard.text)
+                rest = without(said, own)
+                if len(rest) <= OWN_WORDS * len(said):
+                    continue        # misheard echo: one wrong word in its own sentence is no answer either
+                heard.text = " ".join(rest)
             attempt = self.matcher.match(heard.text)
-            if attempt.option is not None and heard.logprob < -0.8:     # mumbled: both tries must agree
-                if unsure is None and prompt:
-                    unsure = attempt.option
-                    match, text = Match(None, 0.0, "mumbled"), heard.text
-                    continue
-                if unsure != attempt.option:
-                    continue
-            if match is None or attempt.option is not None or match.reason == "undecided":
+            if own is not None and attempt.option in named:
+                continue        # it has just said that itself
+            if own is None and likely is None and -1.5 < heard.logprob < -0.3:
+                likely = self.matcher.near(heard.text)
+            if attempt.option is not None and (heard.logprob < (-0.8 if own is None else -0.6) or number >= 2):
+                if attempt.option in mumbled and heard.logprob > -1.1:      # twice the same
+                    match, text = Match(attempt.option, 0.75, "mumbled"), heard.text
+                    break
+                if heard.logprob > -1.1 and own is None:
+                    mumbled.append(attempt.option)
+                attempt = Match(None, 0.0, "unclear")
+            if number < 2 and (match is None or attempt.option is not None or match.reason == "undecided"):
                 match, text = attempt, heard.text
-            if match.option is not None:
+            if match is not None and (match.option is not None or match.reason == "undecided" and number == 1):
                 break
+        if likely is not None and match is not None and match.option is None and match.reason in ("unclear", "several") \
+                and likely not in match.rejected and len(set(mumbled) - {likely}) == 0:
+            match = Match(likely, 0.7, "sounds like it")    # "duck hands" can only be the duck hats
         if match is None:
             return
         option, confidence, reason = match.option, match.confidence, match.reason
         chance = None
-        if option is None and reason in ("unclear", "several"):
+        if option is None and own is None and reason in ("unclear", "several"):
             option, chance = yield from self.chooser.steps(text)
             confidence = round(0.8 * chance, 2)
             if option in match.rejected or chance < CHOOSER_SURE:
@@ -563,7 +673,7 @@ class LiveCall:
         if self.phase == "goodbye":
             return self.silent and self.pause <= 0
         if self.phase == "reaction":
-            if self.silent and not self.listener.talking and self.job is None:
+            if self.silent and not self.listener.talking and (self.job is None or self.over_own_voice):
                 self._goodbye("goodbye")
             return False
         if self.phase == "opening":

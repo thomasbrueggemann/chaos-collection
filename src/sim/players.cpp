@@ -20,19 +20,37 @@ void Game::dropHeld(Player& p, bool soft) {
   p.charging = false;
 }
 
-void Game::launchPlayer(Player& p, V3 vel, float stun, bool slapstick) {
+void Game::noteFall(const Player& p, const char* kind, const Src& w) {
+  std::string f = w.file_name(); size_t s = f.rfind('/'); if (s != std::string::npos) f = f.substr(s + 1);
+  std::string k = kind; if (p.st == PState::Fly && k == "tumble") k = "landing"; if (fallForce && k == "launch") k = "launch-forced";
+  fallLog[p.ctl == Ctl::Buddy ? 1 : 0][k + " " + f + ":" + std::to_string(w.line())]++;
+}
+void Game::wobble(Player& p, V3 impulse) {
+  p.squash = -0.35f;
+  V3 f = flat(impulse); float l = lenXZ(f); if (l > 3.f) f = f * (3.f / l);
+  if (p.st == PState::Walk || p.st == PState::Dive) p.vel = p.vel + f * 0.5f;
+  if (p.wobbleCd <= 0) { p.wobbleCd = 2.5f; sfx(Sfx::Boing, p.pos, 1.3f + p.idx * 0.2f, 0.5f); fx(FxKind::Star, p.pos + v3(0, 2.1f, 0), 2, v3(0, 1, 0)); }
+}
+void Game::launchPlayer(Player& p, V3 vel, float stun, bool slapstick, Src w) {
   if (p.seat != Seat::None) return;
-  if (p.held >= 0) dropHeld(p, true);
+  if (!canFall(p)) { noteFall(p, "launch-blocked", w); wobble(p, vel); return; }
+  noteFall(p, "launch", w);
+  if (steadyFeet(p) && !tr.exploded) { p.fallTok = 0.f; p.fallGap = 12.f; }
+  if (p.held >= 0 && !steadyFeet(p)) { dropsByFall[p.ctl == Ctl::Buddy ? 1 : 0]++; dropHeld(p, true); }
   p.st = PState::Fly; p.stT = 0; p.vel = vel; p.pos.y = std::max(p.pos.y, 0.15f);
   p.squash = -0.5f; p.charging = false;
   if (p.st == PState::Slurp) return;
   sfx(Sfx::SlideUp, p.pos, 0.8f + p.idx * 0.3f, 0.7f);
 }
 
-void Game::tumble(Player& p, float time, V3 impulse, const char* sound) {
+void Game::tumble(Player& p, float time, V3 impulse, const char* sound, Src w) {
   if (p.seat != Seat::None || p.st == PState::Slurp) return;
-  if (p.held >= 0) dropHeld(p, true);
+  if (!canFall(p)) { noteFall(p, "tumble-blocked", w); wobble(p, impulse); return; }
+  noteFall(p, "tumble", w);
+  if (steadyFeet(p) && !tr.exploded && !fallForce && p.st != PState::Fly) { p.fallTok = 0.f; p.fallGap = 12.f; }
+  if (p.held >= 0 && !steadyFeet(p)) { dropsByFall[p.ctl == Ctl::Buddy ? 1 : 0]++; dropHeld(p, true); }
   p.st = PState::Tumble;
+  if (steadyFeet(p)) time = std::min(time, 1.4f);
   p.stT = p.kid ? std::min(time, tune::TUMBLE_TIME_KID) : time;
   p.vel = p.vel + impulse;
   if (impulse.y > 0.5f) { p.pos.y = std::max(p.pos.y, 0.05f); }
@@ -88,6 +106,12 @@ void Game::exitTruck(Player& p, bool thrown) {
   p.squash = 0.3f;
 }
 
+void Game::befriendGoose(Actor& a) {
+  if (a.state == 1 || a.state == 3 || a.state == 9 || a.hp <= 0) return;
+  a.state = 1; a.t = 0; a.life = std::max(a.life, 14.f);
+  sfx(Sfx::GooseHonk, a.pos, 1.3f, 0.9f); pop("NEW FRIEND!", a.pos + v3(0, 2.8f, 0), Color{255, 160, 255, 255}, 1.3f); fx(FxKind::Note, a.pos + v3(0, 1.6f, 0), 6);
+}
+
 void Game::honkTruck(int by) {
   Truck& T = tr;
   if (T.hornCd > 0) return;
@@ -102,7 +126,8 @@ void Game::honkTruck(int by) {
     if (distXZ(r.pos, T.pos) < 22.f && r.st != ResState::Sleep && r.st != ResState::Attack && !rageBusy(r.st)) { r.st = ResState::Startled; r.t = 1.6f; }
     if (r.kind == ResKind::PoolSleeper && distXZ(r.pos, T.pos) < 20.f) { if (r.st == ResState::Sleep && r.rage < 1.f) { r.st = ResState::Startled; r.t = 1.6f; sfx(Sfx::Yip, r.pos, 0.6f); } }
   }
-  for (Actor& a : actors) if (a.alive && a.k == ActorKind::Goose && distXZ(a.pos, T.pos) < 15.f) { a.hp -= 0.5f; sfx(Sfx::GooseHonk, a.pos, 1.2f, 0.7f); }
+  spHonked(T.pos);
+  for (Actor& a : actors) if (a.alive && a.k == ActorKind::Goose && distXZ(a.pos, T.pos) < 15.f) befriendGoose(a);
   if (rng.chance(0.4f)) gary(Line::Honk, 3.f);
   beat(0);
 }
@@ -110,6 +135,7 @@ void Game::honkTruck(int by) {
 void Game::whackEngine(Player& p) {
   Truck& T = tr;
   if (p.whackCd > 0) return;
+  if (sp.k == SpKind::Burp && sp.phase == 0 && sp.t > 0.4f) sp.aux = 2.f;   // a whack on the engine talks the truck out of a big burp
   p.whackCd = 0.45f;
   p.swing = 1.f;
   float mult = charDef(p.ch).wrench;
@@ -175,7 +201,7 @@ static void throwItem(Game& g, Player& p, float charge) {
   bool assist = dist < (p.kid ? 17.f : 14.f) && dirAng < cone && !(d.flags & F_TOOL);
   if (assist) {
     float T = clampf(dist / 11.f, 0.55f, 1.25f);
-    it.vel = V3{toM.x / T, (toM.y + 0.5f * 22.f * T * T) / T, toM.z / T};
+    it.vel = V3{toM.x / T, (toM.y + 0.5f * g.gravity() * T * T) / T, toM.z / T};
     it.forceFeed = true; it.feedTarget = mouth;
   } else {
     float el = 0.55f;
@@ -215,6 +241,8 @@ void Game::updatePlayer(Player& p, float dt) {
   p.squash *= std::exp(-7.f * dt);
   p.flinch = std::max(0.f, p.flinch - dt * 2.f);
   p.dizzy = std::max(0.f, p.dizzy - dt);
+  p.fallGap = std::max(0.f, p.fallGap - dt); p.wobbleCd = std::max(0.f, p.wobbleCd - dt);
+  if (p.st != PState::Tumble && p.st != PState::Fly) p.fallTok = std::min(1.f, p.fallTok + dt / 45.f);
   bool hasIn = p.ctl != Ctl::Away;
   PadFrame in = hasIn ? p.in : PadFrame{};
 
@@ -274,6 +302,7 @@ void Game::updatePlayer(Player& p, float dt) {
           sprint = false;
         } else spd *= tune::CARRY_SLOW;
       }
+      if (up.thing[p.idx] >= 0) { spd *= uprootSpeed(p); sprint = false; }
       if (p.sprayT > 0) spd *= 0.6f;
       p.sprayT = std::max(0.f, p.sprayT - dt);
       if (p.sparkle > 0 || cd.hair == HairKind::Afro) {
@@ -282,14 +311,17 @@ void Game::updatePlayer(Player& p, float dt) {
       }
       // slick zones: low grip
       float accel = tune::PLAYER_ACCEL;
-      for (const Actor& a : actors) if (a.alive && a.k == ActorKind::Slick && distXZ(a.pos, p.pos) < a.r) accel = 4.f;
+      // walking through a puddle only wobbles (still steerable); only a sprint really skates
+      float slickAcc = steadyFeet(p) ? (sprint ? 5.f : 13.f) : 4.f;
+      for (const Actor& a : actors) if (a.alive && a.k == ActorKind::Slick && distXZ(a.pos, p.pos) < a.r) accel = slickAcc;
+      { float sl = p.pos.y < 0.2f ? slipAt(p.pos) : 0.f; if (sl > 0) accel = std::min(accel, lerpf(tune::PLAYER_ACCEL, steadyFeet(p) ? (sprint ? 4.f : 11.f) : 3.5f, sl)); }
       V3 want = dir * (spd * mag);
       V3 dv = want - flat(p.vel);
       float dl = lenXZ(dv);
       float maxd = accel * dt;
       if (dl > maxd) dv = dv * (maxd / dl);
       p.vel = p.vel + dv;
-      p.vel.y -= 22.f * dt;
+      p.vel.y -= gravity() * dt;
       // wind pushes players a little
       p.vel.x += windX * 0.25f * dt; p.vel.z += windZ * 0.25f * dt;
       p.pos = p.pos + p.vel * dt;
@@ -310,6 +342,7 @@ void Game::updatePlayer(Player& p, float dt) {
       // ---- actions ----
       float reach = (p.kid ? tune::GRAB_REACH_KID : tune::GRAB_REACH) * cd.grabMul;
       bool nearHopper = distXZ(p.pos, hopperPos()) < 3.5f;
+      if (uprootInput(p, in, dt)) break;
       if (pressed(p, Btn::Z) && mag > 0.3f && p.diveCd <= 0) {
         p.st = PState::Dive; p.stT = tune::DIVE_TIME; p.diveCd = tune::DIVE_COOLDOWN;
         V3 d2 = lenXZ(dir) > 0.01f ? dir : f;
@@ -331,7 +364,7 @@ void Game::updatePlayer(Player& p, float dt) {
             V3 mouth = hopperMouth();
             V3 from = it.pos;
             float T = 0.75f; V3 dl = mouth - from;
-            it.vel = V3{dl.x / T, (dl.y + 0.5f * 22.f * T * T) / T, dl.z / T};
+            it.vel = V3{dl.x / T, (dl.y + 0.5f * gravity() * T * T) / T, dl.z / T};
             it.st = IState::Fly; it.forceFeed = true; it.feedTarget = mouth; it.thrownBy = p.idx; it.thrownT = 0.f; it.airT = 0;
             it.h1 = it.h2 = -1;
             for (Player& q : pl) if (q.held == p.held) q.held = -1;
@@ -428,7 +461,7 @@ void Game::updatePlayer(Player& p, float dt) {
           if (q.joined && q.seat == Seat::None && distXZ(q.pos, p.pos) < tune::BONK_RANGE && p.bonkCd <= 0) {
             p.bonkCd = tune::BONK_COOLDOWN; p.bonks++; st.bonks++;
             V3 d = normXZ(q.pos - p.pos); if (lenXZ(d) < 0.01f) d = f;
-            if (q.st == PState::Walk || q.st == PState::Dive) tumble(q, tune::TUMBLE_TIME * 0.5f, d * 5.f + v3(0, 3.5f, 0));
+            if (q.st == PState::Walk || q.st == PState::Dive) { if (steadyFeet(q)) wobble(q, d * 5.f); else tumble(q, tune::TUMBLE_TIME * 0.5f, d * 5.f + v3(0, 3.5f, 0)); }
             sfx(Sfx::Boing, q.pos, 1.f, 1.f); pop("BOOP!", q.pos + v3(0, 2.6f, 0), Color{255, 230, 60, 255}, 1.2f);
             beat(19);
           } else if (p.held >= 0) {
@@ -456,7 +489,7 @@ void Game::updatePlayer(Player& p, float dt) {
             if (cd.idle == IdleKind::Dance) { rs.st = ResState::Dance; rs.t = 7.f; }
             else { rs.st = ResState::Startled; rs.t = 1.2f; }
           }
-          for (Actor& a : actors) if (a.alive && a.k == ActorKind::Goose && distXZ(a.pos, p.pos) < 12.f) a.state = 1;
+          for (Actor& a : actors) if (a.alive && a.k == ActorKind::Goose && distXZ(a.pos, p.pos) < 12.f) befriendGoose(a);
           beat(0);
         }
       }
@@ -494,7 +527,7 @@ void Game::updatePlayer(Player& p, float dt) {
     }
     case PState::Dive: {
       p.stT -= dt;
-      p.vel.y -= 22.f * dt;
+      p.vel.y -= gravity() * dt;
       p.pos = p.pos + p.vel * dt;
       if (p.pos.y <= 0) { p.pos.y = 0; p.vel.y = 0; }
       p.vel.x *= std::exp(-1.5f * dt); p.vel.z *= std::exp(-1.5f * dt);
@@ -525,7 +558,7 @@ void Game::updatePlayer(Player& p, float dt) {
     }
     case PState::Tumble: {
       p.stT -= dt;
-      p.vel.y -= 22.f * dt;
+      p.vel.y -= gravity() * dt;
       p.pos = p.pos + p.vel * dt;
       if (p.pos.y <= 0) { p.pos.y = 0; if (p.vel.y < -4.f) p.vel.y *= -0.3f; else p.vel.y = 0; }
       float fr = p.pos.y <= 0.01f ? 3.2f : 0.1f;
@@ -577,7 +610,23 @@ void Game::updatePlayer(Player& p, float dt) {
     }
     case PState::Burn: {
       p.stT -= dt;
-      p.yaw += (p.idx == 0 ? 6.5f : -6.5f) * dt;
+      if (steadyFeet(p)) {
+        // a steered player on fire still half steers; stop-drop-and-roll (the dive button), a puddle, foam or any splash puts it out at once
+        V3 sd = camFwd(p.camYaw) * in.sy + rightOf(p.camYaw) * in.sx;
+        float sdYaw = lenXZ(sd) > 0.25f ? angDiff(p.yaw, yawFromDir(sd.x, sd.z)) : 0.f;
+        p.yaw += clampf(sdYaw, -2.4f * dt, 2.4f * dt) + (p.idx == 0 ? 2.5f : -2.5f) * dt;
+        bool wet = p.soak > 0;
+        for (const Actor& a : actors) if (a.alive && a.k == ActorKind::Slick && distXZ(a.pos, p.pos) < a.r) wet = true;
+        for (const Zone& z : zones) if (z.alive && (z.k == ZoneKind::Foam || z.k == ZoneKind::Goo) && distXZ(z.pos, p.pos) < z.r) wet = true;
+        if (p.burn > 0 && (wet || pressed(p, Btn::Z))) {
+          p.burn = 0; p.stT = 0;
+          if (!wet) { p.st = PState::Dive; p.stT = tune::DIVE_TIME; p.diveCd = tune::DIVE_COOLDOWN; p.vel = fwdFromYaw(p.yaw) * tune::DIVE_SPEED; p.squash = 0.4f; }
+          else p.st = PState::Walk;
+          fx(FxKind::Smoke, p.pos + v3(0, 1.2f, 0), 12); sfx(Sfx::Extinguish, p.pos, 1.f, 0.7f);
+          pop(wet ? "PFFFSH!" : "STOP, DROP AND ROLL!", p.pos + v3(0, 2.4f, 0), Color{140, 210, 255, 255}, 1.1f);
+          break;
+        }
+      } else p.yaw += (p.idx == 0 ? 6.5f : -6.5f) * dt;
       V3 fw = fwdFromYaw(p.yaw);
       p.vel = fw * 6.5f;
       p.pos = p.pos + p.vel * dt;
@@ -600,11 +649,12 @@ void Game::updatePlayer(Player& p, float dt) {
       break;
     }
     case PState::Fly: {
-      p.vel.y -= 22.f * dt;
+      p.vel.y -= gravity() * dt;
       p.pos = p.pos + p.vel * dt;
       if (p.pos.y <= 0) {
         p.pos.y = 0; p.stT = 0;
-        tumble(p, tune::TUMBLE_TIME * 0.85f, V3{p.vel.x * 0.4f, 0, p.vel.z * 0.4f});
+        if (spLandBounce(p)) break;
+        { bool fl = fallForce; fallForce = true; tumble(p, steadyFeet(p) ? 0.7f : tune::TUMBLE_TIME * 0.85f, V3{p.vel.x * 0.4f, 0, p.vel.z * 0.4f}); fallForce = fl; }
         p.vel.y = 0;
       }
       break;
@@ -633,7 +683,7 @@ void Game::updatePlayer(Player& p, float dt) {
     V3 push;
     if (truckSolidHit(p.pos, tune::PLAYER_RADIUS * 0.8f, &push)) {
       float tsp = lenXZ(tr.vel);
-      if (tsp > 2.2f && p.st != PState::Fly) {
+      if (tsp > 2.2f && p.st != PState::Fly && canFall(p)) {
         V3 d = normXZ(p.pos - tr.pos);
         // run over (gently): launch with a flourish
         launchPlayer(p, tr.vel * 1.1f + d * 3.f + v3(0, 8, 0), 0, true);
@@ -673,7 +723,11 @@ void Game::updatePlayer(Player& p, float dt) {
       }
     }
     // keep away from houses/world edges done; ground
-    if (p.st != PState::Fly && p.st != PState::Tumble && p.st != PState::Dive && p.pos.y > 0) p.pos.y = std::max(0.f, p.pos.y - 22.f * dt * dt);
+    if (p.st != PState::Fly && p.st != PState::Tumble && p.st != PState::Dive && p.pos.y > 0) p.pos.y = std::max(0.f, p.pos.y - gravity() * dt * dt);
+  }
+  if (p.joined && p.seat == Seat::None && p.ctl != Ctl::Idle && p.ctl != Ctl::Away) {    // measurement
+    int c = p.ctl == Ctl::Buddy ? 1 : 0; lostT[c][(int)p.st] += dt;
+    if (p.st == PState::Walk && p.pos.y < 0.2f && slipAt(p.pos) > 0.2f) slipT[c] += dt;
   }
   // animation helper values
   p.idleT = (p.st == PState::Walk && lenXZ(p.vel) < 0.3f) ? p.idleT + dt : 0.f;
@@ -702,6 +756,8 @@ void Game::computePrompts(Player& p) {
     return;
   }
   if (p.st != PState::Walk) return;
+  if (pullingBig(p)) { add(Btn::A, Ico::Pull); return; }
+  if (carryingBig(p)) { add(Btn::A, distXZ(p.pos, hopperPos()) < 6.5f ? Ico::Feed : Ico::Drop); add(Btn::B, Ico::Throw); return; }
   bool nearHopper = distXZ(p.pos, hopperPos()) < 3.5f;
   bool nearHood = distXZ(p.pos, hoodPos()) < 3.2f;
   if (p.held >= 0) {
@@ -716,6 +772,7 @@ void Game::computePrompts(Player& p) {
     else {
       int g = resolveGrabTarget(p, (p.kid ? tune::GRAB_REACH_KID : tune::GRAB_REACH) * charDef(p.ch).grabMul);
       if (g >= 0) { add(Btn::A, Ico::Hand); p.hintItem = g; }
+      else if (up.aim[p.idx] != -1) add(Btn::A, up.aim[p.idx] < -1 ? Ico::Hand : Ico::Uproot);
     }
     if (nearHood) add(Btn::R, Ico::Wrench);
     else if (nearHopper) add(Btn::R, Ico::Crush);

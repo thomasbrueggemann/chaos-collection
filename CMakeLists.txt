@@ -66,7 +66,7 @@ foreach(SH 1 2 3)
   add_test(NAME solo_shift${SH} COMMAND ${SOAK} ${SH} 7 12 --solo)
   # the same crews with a (pretend) phone that rings and decides things: still winnable
   add_test(NAME phone_bots_shift${SH} COMMAND ${SOAK} ${SH} 7 12 --bots --phone-fake)
-  add_test(NAME phone_solo_shift${SH} COMMAND ${SOAK} ${SH} 7 12 --solo --phone-fake)
+  add_test(NAME phone_solo_shift${SH} COMMAND ${SOAK} ${SH} 12 24 --solo --phone-fake)
   add_test(NAME handover_shift${SH} COMMAND ${SOAK} ${SH} 5 12 --solo --handover)
   # a crew that does nothing must still be carried to the dump by autopilot when chaos is off
   add_test(NAME autopilot_idle_shift${SH} COMMAND ${SOAK} ${SH} 5 5 --idle --chaos 0)

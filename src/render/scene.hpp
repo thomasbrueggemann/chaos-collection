@@ -16,7 +16,7 @@ struct Debris { V3 p, v, rot, spin, size; Color c; int kind; float life, max; bo
 struct Shock { V3 p; float t, max, size; };
 struct Mark { V3 p; float yaw, life, len; };   // tyre tracks and scorch marks
 
-struct ViewCam { V3 pos{0, 5, -8}, target{0, 1, 0}; bool init = false; float fov = 52.f; float shakeSeed = 0; float zoom = 0; float show = 0; V3 showAt{}; int showKind = 0, showSpot = 0; bool showHelper = false; V3 binOff{}; };   // show: how far the camera has swung to a phone decision
+struct ViewCam { V3 pos{0, 5, -8}, target{0, 1, 0}; bool init = false; float fov = 52.f; float shakeSeed = 0; float zoom = 0; float lift = 0, liftWant = 0; float show = 0; V3 showAt{}; int showKind = 0, showSpot = 0; bool showHelper = false; V3 binOff{}; };   // show: how far the camera has swung to a phone decision
 
 class Scene {
  public:
@@ -35,7 +35,7 @@ class Scene {
   void drawEffects(DrawCtx& c, const Game& game);
   float time = 0;
   float flash = 0, shakeAmt = 0;
-  float screenSplat[2] = {0, 0};
+  float screenSplat[2] = {0, 0}, splatTotal[2] = {3.5f, 3.5f};   // seconds left on the lens, and how long it lasts in all
   double buildMs = 0;
   double stage[4] = {0, 0, 0, 0}; long stageN = 0;
   ViewCam cams[2];

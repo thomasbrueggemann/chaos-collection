@@ -430,7 +430,10 @@ void Gfx::setCull(const Camera3D& cam, int w, int h) {
   cullPl_[5][0] = 0; cullPl_[5][1] = 0; cullPl_[5][2] = 0; cullPl_[5][3] = 1e9f;
 }
 
-void Gfx::add(int mesh, const Xf& xf, Color c, Mode mode, float extra) {
+void Gfx::add(int mesh, const Xf& where, Color c, Mode mode, float extra) {
+  if (pre.on && (mode == Mode::Shadow || mode == Mode::Add) && pre.flat) return;
+  if (pre.on && pre.keep && !pre.keep(where.t)) return;
+  const Xf xf = pre.on ? pre.xf * where : where;
   if (mesh >= kRBoxVirt) {
     int key = mesh - kRBoxVirt;
     float fx = (key / 16384) / 200.f, fy = ((key / 128) % 128) / 200.f, fz = (key % 128) / 200.f;

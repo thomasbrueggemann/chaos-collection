@@ -140,7 +140,7 @@ const char* icoLabel(Ico i) {
     case Ico::Hand: return "GRAB"; case Ico::Feed: return "FEED!"; case Ico::Drop: return "DROP"; case Ico::Throw: return "THROW";
     case Ico::Door: return "DOOR"; case Ico::Horn: return "HONK"; case Ico::Spray: return "SPRAY"; case Ico::Wrench: return "WHACK";
     case Ico::Crush: return "CRUNCH"; case Ico::Arm: return "LIFT"; case Ico::Slap: return "BOOP"; case Ico::Kick: return "KICK";
-    case Ico::Pull: return "PULL"; case Ico::Dive: return "DIVE"; case Ico::Taunt: return "TAUNT"; case Ico::Seat: return "SEAT"; case Ico::Give: return "GIVE BACK";
+    case Ico::Pull: return "PULL"; case Ico::Dive: return "DIVE"; case Ico::Taunt: return "TAUNT"; case Ico::Seat: return "SEAT"; case Ico::Give: return "GIVE BACK"; case Ico::Uproot: return "HOLD!";
     default: return "";
   }
 }
@@ -175,6 +175,11 @@ void pictogram(Ico i, float cx, float cy, float r, Color c) {
     case Ico::Dive: tri(cx, cy, r * 0.9f, 0.f, c); DrawRectangle((int)(cx - r * 0.9f), (int)(cy - r * 0.1f), (int)(r * 0.8f), (int)(r * 0.2f), c); break;
     case Ico::Taunt: DrawCircle((int)cx, (int)cy, r * 0.7f, c); DrawCircle((int)(cx - r * 0.25f), (int)(cy - r * 0.15f), r * 0.14f, dk); DrawCircle((int)(cx + r * 0.25f), (int)(cy - r * 0.15f), r * 0.14f, dk); DrawCircleSectorLines(Vector2{cx, cy + r * 0.1f}, r * 0.4f, 20.f, 160.f, 8, dk); break;
     case Ico::Seat: DrawRectangleRounded(Rectangle{cx - r * 0.6f, cy - r * 0.1f, r * 1.2f, r * 0.7f}, 0.3f, 6, c); DrawRectangleRounded(Rectangle{cx - r * 0.6f, cy - r * 0.8f, r * 0.3f, r * 1.0f}, 0.3f, 6, c); break;
+    case Ico::Uproot: {   // a tree going up
+      DrawRectangle((int)(cx - r * 0.62f), (int)(cy + r * 0.1f), (int)(r * 0.24f), (int)(r * 0.5f), c); DrawCircle((int)(cx - r * 0.5f), (int)(cy - r * 0.35f), r * 0.55f, c);
+      DrawRectangle((int)(cx - r * 1.f), (int)(cy + r * 0.75f), (int)(r * 2.f), (int)(r * 0.16f), c);
+      tri(cx + r * 0.55f, cy - r * 0.4f, r * 0.5f, -1.5708f, c); DrawRectangle((int)(cx + r * 0.43f), (int)(cy - r * 0.2f), (int)(r * 0.24f), (int)(r * 0.8f), c);
+      break; }
     case Ico::Give: {   // a heart held out
       Color pk{255, 90, 150, 255};
       DrawCircle((int)(cx - r * 0.3f), (int)(cy - r * 0.35f), r * 0.42f, pk); DrawCircle((int)(cx + r * 0.3f), (int)(cy - r * 0.35f), r * 0.42f, pk);
