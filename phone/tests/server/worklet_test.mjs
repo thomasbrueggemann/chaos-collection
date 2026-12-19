@@ -68,4 +68,18 @@ for (const rate of [48000, 44100, 24000, 16000]) {
   }
   check(p.left() / 24000 < 0.35 && p.dry === 0, `1.6 s of backlog went down to ${(p.left() / 24).toFixed(0)} ms`);
 }
+// a line that stops short: the sound fades out over a few milliseconds instead of being cut, and comes back softly
+{
+  const { playback } = load(48000);
+  const p = new playback(), out = [];
+  const frame = (n) => Int16Array.from({ length: 3200 }, (_, i) => 20000 * Math.sin(2 * Math.PI * 300 * (n * 3200 + i) / 24000)).buffer;
+  p.port.onmessage({ data: frame(0) }); p.port.onmessage({ data: frame(1) });
+  for (let t = 0; t < 0.6; t += 128 / 48000) { const o = [new Float32Array(128)]; p.process([], [o]); out.push(...o[0]); }
+  p.port.onmessage({ data: frame(2) });          // 0.3 s late
+  for (let t = 0; t < 0.6; t += 128 / 48000) { const o = [new Float32Array(128)]; p.process([], [o]); out.push(...o[0]); }
+  let biggest = 0;
+  for (let i = 1; i < out.length; i++) biggest = Math.max(biggest, Math.abs(out[i] - out[i - 1]));
+  const slope = 2 * Math.PI * 300 / 48000 * 0.61;          // the steepest a 300 Hz tone of this level can be
+  check(p.dry >= 1 && biggest < slope * 1.5, `underrun: largest step between samples ${biggest.toFixed(3)} (a plain tone: ${slope.toFixed(3)}), no click`);
+}
 process.exit(failed ? 1 : 0);

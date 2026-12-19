@@ -81,8 +81,13 @@ class Capture extends AudioWorkletProcessor {
   }
 }
 
-// Plays what arrives. The safety distance to running dry (`margin`, `floor`) grows when the Wi-Fi
-// stutters and shrinks again later. Too much waiting audio is played 4 % faster, which nobody hears on a cartoon voice.
+// Plays what arrives. `margin` is the reserve kept between arriving and playing: it is also the delay this adds. It
+// grows a little when the Wi-Fi stutters (never above MOST, about 100 ms) and shrinks again later. If the line still
+// runs dry, the sound fades out and in over a few milliseconds instead of being cut. Too much waiting audio is
+// removed where nobody hears it: from silence between words first, then by a very slow, tiny speed-up (2 %, which
+// takes half a second to reach, so that no pitch step can be heard on a cartoon voice).
+const MOST = 0.11, LEAST = 0.05, FADE = 0.006, SKIP = 0.02;
+
 class Playback extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -92,13 +97,16 @@ class Playback extends AudioWorkletProcessor {
     this.at = 0;
     this.playing = false;
     this.wait = 0;
-    this.margin = 0.05;                         // wait this long before (re)starting
-    this.floor = 0.04;                          // and keep at least this much at the lowest moment
+    this.margin = LEAST;                        // wait this long before (re)starting, and keep this much in reserve
     this.low = Infinity;
     this.window = 0;
     this.speed = 1;
     this.fade = 0;
+    this.fadeLen = Math.max(32, Math.round(FADE * sampleRate));
     this.dry = 0;
+    this.skipped = 0;
+    this.extra = 0;                             // reserve beyond `margin` seen at the lowest moment of the last second and a half
+    this.drain = false;
     this.report = 0;
     this.peak = 0;
     this.port.onmessage = (e) => {
@@ -113,25 +121,34 @@ class Playback extends AudioWorkletProcessor {
     };
   }
   left() { return this.written - this.sampler.half - this.at; }       // playable samples waiting
+  // 20 ms ahead of the read position nearly silent? Then it is safe to jump over them.
+  quietAhead() {
+    const mask = this.ring.length - 1, n = Math.round(SKIP * WIRE);
+    if (this.left() < n + 2 * this.sampler.half) return false;
+    for (let i = 0; i < n; i += 4) if (Math.abs(this.ring[(Math.floor(this.at) + i) & mask]) > 0.006) return false;
+    return true;
+  }
   process(_, outputs) {
     const out = outputs[0], first = out[0], n = first.length, mask = this.ring.length - 1;
     if (this.stopped) { speaker.level = 0; return false; }
     if (!this.playing && this.left() >= 1) {
       this.wait -= n / sampleRate;
-      if (this.wait <= 0) { this.playing = true; this.low = Infinity; this.window = 0; }
+      if (this.wait <= 0) { this.playing = true; this.low = Infinity; this.window = 0; this.fade = 0; }
     }
     let sum = 0;
     for (let i = 0; i < n; i++) {
       let v = 0;
       if (this.playing) {
-        if (this.left() < 1) {                  // ran dry: start again with more distance
+        const left = this.left();
+        if (left < 1) {                         // ran dry (the sound has faded out by now): start again with more reserve
           this.playing = false;
           this.dry++;
-          this.margin = Math.min(0.25, this.margin + 0.03);
-          this.floor = Math.min(0.14, this.floor + 0.02);
+          this.margin = Math.min(MOST, this.margin + 0.02);
           this.fade = 0;
         } else {
-          this.fade = Math.min(1, this.fade + 1 / 128);
+          // gets quieter by itself when the end of what is there comes close
+          const want = Math.min(1, left / (this.sampler.step * this.speed * this.fadeLen));
+          this.fade = this.fade < want ? Math.min(want, this.fade + 1 / this.fadeLen) : Math.max(want, this.fade - 1 / this.fadeLen);
           v = this.sampler.read(this.ring, mask, this.at) * this.fade;
           this.at += this.sampler.step * this.speed;
         }
@@ -145,15 +162,21 @@ class Playback extends AudioWorkletProcessor {
     this.peak = Math.max(this.peak, rms);
 
     if (this.playing) {
-      this.low = Math.min(this.low, this.left() / WIRE);
+      const waiting = this.left() / WIRE;
+      this.low = Math.min(this.low, waiting);
       this.window += n / sampleRate;
+      // more in reserve than wanted: jump over a quiet stretch (once per block at most)
+      if (this.extra >= SKIP && this.quietAhead()) { this.at += Math.round(SKIP * WIRE); this.extra -= SKIP; this.skipped++; }
       if (this.window > 1.5) {
-        this.speed = this.low > this.floor + 0.015 ? 1.04 : 1;
-        this.margin = Math.max(0.05, this.margin - 0.002);
-        this.floor = Math.max(0.04, this.floor - 0.001);
+        this.margin = Math.max(LEAST, this.margin - 0.004);
         this.window = 0;
+        this.extra = Math.max(0, this.low - this.margin - 0.02);
+        this.drain = this.extra > 0.05;
         this.low = Infinity;
       }
+      // a tiny speed-up while there is far too much, approached slowly
+      const goal = this.drain ? 1.02 : 1;
+      this.speed += Math.max(-1, Math.min(1, (goal - this.speed) * 40)) * 0.04 * n / sampleRate;
     }
     this.report += n;
     if (this.report > sampleRate / 30) {

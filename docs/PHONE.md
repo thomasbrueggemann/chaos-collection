@@ -134,3 +134,17 @@ Characters no longer repeat fixed texts: a small local language model writes wha
 - **The game must not stutter** while lines are being made during play: work in small steps at low priority, and pause when frames get slow. The frame
   time limits in DESIGN.md still hold. If that isn't possible, make fewer dynamic lines.
 - **Variety:** the same situation must not sound the same twice in a session; remember recent lines in memory only. Nothing the child says is stored.
+
+## Clean voices (feedback after a long play session: "a bit wonky")
+Measured on the prepared lines of every character; a person still has to listen.
+- **Loudness**: the gain used to be recalculated per 133 ms frame and applied as one step (steps of 0.5 dB on average, up to 3 dB, 7.5 times a
+  second). It now glides from sample to sample, learns the level slowly (quicker for the first frames of a line), stands still in pauses.
+- **Limiter**: `tanh` on every sample (4 % distortion) became `soft_limit`: linear up to 0.6, then a smooth bend towards 1. Same loudness, about 7 dB less distortion.
+- **Robots**: the comb filter swung the level by up to 19 dB with the pitch of the voice (the voice "wobbled" in loudness while it spoke).
+  Now `ROBOT_MIX = 0.38` and a softer buzz; swing about 6 dB. Grandma's vibrato is 2 % instead of 3 %.
+- **Formants**: `PitchShifter` moves the formants (vowel colour) as far as the pitch. `FormantFix` can move them back by part of it:
+  `"sound": {"formant": 0.6}` in `characters.json` = formants follow 60 % of the pitch change. Off by default (`VoiceEffect.FORMANT = 1.0`),
+  because it changes how the characters sound, which only a listener can judge. Costs about 0.2 ms per frame and 16 ms delay.
+- **Phone buffer** (`web/worklet.js`): a gap used to be cut off hard (a click) and the speed toggled by 4 % (a pitch step); now it fades out
+  and in over 6 ms, the reserve (= added delay) is 50 to 110 ms and shrinks by jumping over silence, plus at most 2 % speed, approached slowly.
+- Effect time per frame: 0.3 to 0.7 ms (limit 10 ms). Finished animal sounds (raccoon) are stored after the effect and were not touched.
