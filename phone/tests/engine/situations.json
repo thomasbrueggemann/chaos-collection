@@ -1,0 +1,751 @@
+{
+ "stuck_in_bin": {
+  "t": "ring",
+  "id": 1,
+  "character": "bathrobe_bob",
+  "name": "Bob",
+  "color": "#ffffff",
+  "situation": "stuck_in_bin",
+  "opening": {
+   "en": "Help! It's Bob! I'm stuck upside down in my bin! Shall we call an ambulance, will you pull me out, or do I get a straw?"
+  },
+  "options": [
+   {
+    "id": "ambulance",
+    "icon": "🚑",
+    "label": {
+     "en": "Ambulance!"
+    },
+    "hints": {
+     "en": [
+      "ambulance",
+      "doctor",
+      "paramedic",
+      "hospital",
+      "call them",
+      "nee-naw"
+     ]
+    }
+   },
+   {
+    "id": "pull",
+    "icon": "💪",
+    "label": {
+     "en": "Pull!"
+    },
+    "hints": {
+     "en": [
+      "pull",
+      "pull you out",
+      "tug",
+      "I help you",
+      "strong"
+     ]
+    }
+   },
+   {
+    "id": "straw",
+    "icon": "🥤",
+    "label": {
+     "en": "Here's a straw!"
+    },
+    "hints": {
+     "en": [
+      "straw",
+      "drink",
+      "slurp",
+      "stay",
+      "juice"
+     ]
+    }
+   }
+  ],
+  "facts": "The caller is upside down in a wheelie bin, only the legs stick out. Nothing hurts, it is only embarrassing and smells of old banana.",
+  "ring_seconds": 20
+ },
+ "truck_fire": {
+  "t": "ring",
+  "id": 2,
+  "character": "gary9000",
+  "name": "GARY-9000",
+  "color": "#ffffff",
+  "situation": "truck_fire",
+  "opening": {
+   "en": "Hello, this is GARY, your truck. I am a little bit on fire. Shall we get the duck fire brigade, a giant marshmallow, or is it my birthday?"
+  },
+  "options": [
+   {
+    "id": "ducks",
+    "icon": "🚒",
+    "label": {
+     "en": "Duck brigade!"
+    },
+    "hints": {
+     "en": [
+      "duck",
+      "ducks",
+      "fire brigade",
+      "firefighters",
+      "water",
+      "foam"
+     ]
+    }
+   },
+   {
+    "id": "marshmallow",
+    "icon": "🍡",
+    "label": {
+     "en": "Marshmallow!"
+    },
+    "hints": {
+     "en": [
+      "marshmallow",
+      "toast",
+      "sweet",
+      "eat",
+      "yummy"
+     ]
+    }
+   },
+   {
+    "id": "birthday",
+    "icon": "🎂",
+    "label": {
+     "en": "Birthday!"
+    },
+    "hints": {
+     "en": [
+      "birthday",
+      "cake",
+      "party",
+      "candles",
+      "blow"
+     ]
+    }
+   }
+  ],
+  "facts": "GARY-9000 is the garbage truck's grumpy robot brain. The little fire tickles and is not dangerous at all.",
+  "ring_seconds": 20
+ },
+ "gnome_missing": {
+  "t": "ring",
+  "id": 3,
+  "character": "gladys",
+  "name": "Gladys",
+  "color": "#ffffff",
+  "situation": "gnome_missing",
+  "opening": {
+   "en": "You took my darling garden treasure! Should it come home, should it be your boss, or do we want a hundred gnomes?"
+  },
+  "options": [
+   {
+    "id": "home",
+    "icon": "🏠",
+    "label": {
+     "en": "Bring it home!"
+    },
+    "hints": {
+     "en": [
+      "home",
+      "back",
+      "give it back",
+      "sorry",
+      "return"
+     ]
+    }
+   },
+   {
+    "id": "boss",
+    "icon": "👷",
+    "label": {
+     "en": "New boss!"
+    },
+    "hints": {
+     "en": [
+      "boss",
+      "job",
+      "work",
+      "chief",
+      "ride along"
+     ]
+    }
+   },
+   {
+    "id": "hundred",
+    "icon": "👯",
+    "label": {
+     "en": "100 gnomes!"
+    },
+    "hints": {
+     "en": [
+      "hundred",
+      "more",
+      "many gnomes",
+      "lots",
+      "all of them"
+     ]
+    }
+   }
+  ],
+  "facts": "The crew took something precious (like Gerald the garden gnome) from the caller's garden. The caller is dramatic about it but easy to cheer up.",
+  "ring_seconds": 20
+ },
+ "goose_trouble": {
+  "t": "ring",
+  "id": 4,
+  "character": "kite_kid",
+  "name": "Kite Kid",
+  "color": "#ffffff",
+  "situation": "goose_trouble",
+  "opening": {
+   "en": "Psst! There's a goose behind me, and she wants a job! Shall we make a goose parade, give the geese bread, or crown her queen?"
+  },
+  "options": [
+   {
+    "id": "parade",
+    "icon": "🎺",
+    "label": {
+     "en": "Goose parade!"
+    },
+    "hints": {
+     "en": [
+      "parade",
+      "march",
+      "music",
+      "trumpet"
+     ]
+    }
+   },
+   {
+    "id": "bread",
+    "icon": "🍞",
+    "label": {
+     "en": "Give them bread!"
+    },
+    "hints": {
+     "en": [
+      "bread",
+      "food",
+      "feed them",
+      "toast",
+      "helpers"
+     ]
+    }
+   },
+   {
+    "id": "queen",
+    "icon": "👑",
+    "label": {
+     "en": "Queen Goose!"
+    },
+    "hints": {
+     "en": [
+      "queen",
+      "crown",
+      "king",
+      "princess"
+     ]
+    }
+   }
+  ],
+  "facts": "Geese are the loudest animals in the street. This one is bossy but friendly.",
+  "ring_seconds": 20
+ },
+ "wobbly_truck": {
+  "t": "ring",
+  "id": 5,
+  "character": "dump_boss",
+  "name": "Boss Bruno",
+  "color": "#ffffff",
+  "situation": "wobbly_truck",
+  "opening": {
+   "en": "Boss Bruno here, from the dump! Your truck sounds like a washing machine full of shoes! Sticky tape, balloons, or a really big hug?"
+  },
+  "options": [
+   {
+    "id": "tape",
+    "icon": "🩹",
+    "label": {
+     "en": "Sticky tape!"
+    },
+    "hints": {
+     "en": [
+      "tape",
+      "sticky",
+      "glue",
+      "fix it",
+      "repair"
+     ]
+    }
+   },
+   {
+    "id": "balloons",
+    "icon": "🎈",
+    "label": {
+     "en": "Balloons!"
+    },
+    "hints": {
+     "en": [
+      "balloon",
+      "balloons",
+      "fly",
+      "float",
+      "up"
+     ]
+    }
+   },
+   {
+    "id": "hug",
+    "icon": "🤗",
+    "label": {
+     "en": "Big hug!"
+    },
+    "hints": {
+     "en": [
+      "hug",
+      "cuddle",
+      "love",
+      "squeeze"
+     ]
+    }
+   }
+  ],
+  "facts": "The truck is rattling and wobbling after a lot of silly garbage. Bruno is loud, proud and secretly soft.",
+  "ring_seconds": 20
+ },
+ "gary_sad": {
+  "t": "ring",
+  "id": 6,
+  "character": "gary9000",
+  "name": "GARY-9000",
+  "color": "#ffffff",
+  "situation": "gary_sad",
+  "opening": {
+   "en": "This is GARY. I drive and drive, and nobody ever asks how I am. Can I go on holiday, can I sing, or do you say something nice?"
+  },
+  "options": [
+   {
+    "id": "holiday",
+    "icon": "🏖️",
+    "label": {
+     "en": "Go on holiday!"
+    },
+    "hints": {
+     "en": [
+      "holiday",
+      "beach",
+      "vacation",
+      "rest",
+      "swim"
+     ]
+    }
+   },
+   {
+    "id": "sing",
+    "icon": "🎤",
+    "label": {
+     "en": "Sing!"
+    },
+    "hints": {
+     "en": [
+      "sing",
+      "song",
+      "music",
+      "karaoke",
+      "dance"
+     ]
+    }
+   },
+   {
+    "id": "nice",
+    "icon": "💖",
+    "label": {
+     "en": "You're great!"
+    },
+    "hints": {
+     "en": [
+      "love you",
+      "great",
+      "nice",
+      "best truck",
+      "thank you"
+     ]
+    }
+   }
+  ],
+  "facts": "GARY-9000 is the truck's robot brain: dry, vain, a little lonely, and very easy to please.",
+  "ring_seconds": 20
+ },
+ "grandma_pancakes": {
+  "t": "ring",
+  "id": 7,
+  "character": "grandma",
+  "name": "Grandma Gertrude",
+  "color": "#ffffff",
+  "situation": "grandma_pancakes",
+  "opening": {
+   "en": "Yoo-hoo, dearie! Grandma Gertrude here! I have far too much time. Shall I make pancakes, knit something, or sing a lullaby?"
+  },
+  "options": [
+   {
+    "id": "pancakes",
+    "icon": "🥞",
+    "label": {
+     "en": "Pancakes!"
+    },
+    "hints": {
+     "en": [
+      "pancake",
+      "pancakes",
+      "eat",
+      "hungry",
+      "yummy"
+     ]
+    }
+   },
+   {
+    "id": "knit",
+    "icon": "🧶",
+    "label": {
+     "en": "Knit something!"
+    },
+    "hints": {
+     "en": [
+      "knit",
+      "jumper",
+      "sweater",
+      "hat",
+      "wool"
+     ]
+    }
+   },
+   {
+    "id": "lullaby",
+    "icon": "🌙",
+    "label": {
+     "en": "Lullaby!"
+    },
+    "hints": {
+     "en": [
+      "lullaby",
+      "sleep",
+      "song",
+      "good night",
+      "tired"
+     ]
+    }
+   }
+  ],
+  "facts": "Grandma Gertrude loves the crew like grandchildren and always makes too much of everything.",
+  "ring_seconds": 20
+ },
+ "rubber_ducks": {
+  "t": "ring",
+  "id": 8,
+  "character": "disco_dave",
+  "name": "Disco Dave",
+  "color": "#ffffff",
+  "situation": "rubber_ducks",
+  "opening": {
+   "en": "Hey, hey! Disco Dave here! I found five hundred rubber ducks! Duck hats for everybody, one giant duck, or a bubble bath?"
+  },
+  "options": [
+   {
+    "id": "hats",
+    "icon": "🦆",
+    "label": {
+     "en": "Duck hats!"
+    },
+    "hints": {
+     "en": [
+      "hat",
+      "hats",
+      "head",
+      "everybody",
+      "duck hat"
+     ]
+    }
+   },
+   {
+    "id": "giant",
+    "icon": "🐥",
+    "label": {
+     "en": "Giant duck!"
+    },
+    "hints": {
+     "en": [
+      "giant",
+      "big",
+      "huge",
+      "one",
+      "biggest"
+     ]
+    }
+   },
+   {
+    "id": "bath",
+    "icon": "🛁",
+    "label": {
+     "en": "Bubble bath!"
+    },
+    "hints": {
+     "en": [
+      "bath",
+      "bubbles",
+      "foam",
+      "wash",
+      "soap"
+     ]
+    }
+   }
+  ],
+  "facts": "Disco Dave has the day off from the garbage crew and stands at the roadside with a mountain of rubber ducks.",
+  "ring_seconds": 20
+ },
+ "mystery_button": {
+  "t": "ring",
+  "id": 9,
+  "character": "skinny_pete",
+  "name": "Skinny Pete",
+  "color": "#ffffff",
+  "situation": "mystery_button",
+  "opening": {
+   "en": "Uh, hi! Skinny Pete here! There's a button on the truck nobody ever pressed! Should the trash come out as confetti, as flowers, or as socks?"
+  },
+  "options": [
+   {
+    "id": "confetti",
+    "icon": "🎉",
+    "label": {
+     "en": "Confetti!"
+    },
+    "hints": {
+     "en": [
+      "confetti",
+      "party",
+      "paper",
+      "colourful"
+     ]
+    }
+   },
+   {
+    "id": "flowers",
+    "icon": "🌸",
+    "label": {
+     "en": "Flowers!"
+    },
+    "hints": {
+     "en": [
+      "flower",
+      "flowers",
+      "pretty",
+      "garden",
+      "roses"
+     ]
+    }
+   },
+   {
+    "id": "socks",
+    "icon": "🧦",
+    "label": {
+     "en": "Socks!"
+    },
+    "hints": {
+     "en": [
+      "socks",
+      "sock",
+      "feet",
+      "stinky"
+     ]
+    }
+   }
+  ],
+  "facts": "Skinny Pete has the day off and is far too curious. The button really exists and is pink.",
+  "ring_seconds": 20
+ },
+ "raccoon_chitter": {
+  "t": "ring",
+  "id": 10,
+  "character": "raccoon",
+  "name": "Raccoon",
+  "color": "#ffffff",
+  "situation": "raccoon_chitter",
+  "opening": {
+   "en": "Chitter chitter? Chrrr! Chit chit? Yes? No? Or chitter?"
+  },
+  "options": [
+   {
+    "id": "yes",
+    "icon": "👍",
+    "label": {
+     "en": "Yes!"
+    },
+    "hints": {
+     "en": [
+      "yes",
+      "yeah",
+      "okay",
+      "sure",
+      "good"
+     ]
+    }
+   },
+   {
+    "id": "no",
+    "icon": "👎",
+    "label": {
+     "en": "No!"
+    },
+    "hints": {
+     "en": [
+      "no",
+      "nope",
+      "never",
+      "stop"
+     ]
+    }
+   },
+   {
+    "id": "chitter",
+    "icon": "🦝",
+    "label": {
+     "en": "Chitter!"
+    },
+    "hints": {
+     "en": [
+      "chitter",
+      "chit",
+      "chrrr",
+      "pizza",
+      "squeak"
+     ]
+    }
+   }
+  ],
+  "facts": "The caller is a real raccoon. It can only chitter and make raccoon noises, never real sentences, except the three words yes, no and chitter. Nobody knows what it asks.",
+  "ring_seconds": 20
+ },
+ "robot_in_love": {
+  "t": "ring",
+  "id": 11,
+  "character": "robot_buddy",
+  "name": "Robot Buddy",
+  "color": "#ffffff",
+  "situation": "robot_in_love",
+  "opening": {
+   "en": "Beep. I have a question. I am in love with a fridge. Shall we get married, shall we dance, or do I need a moustache?"
+  },
+  "options": [
+   {
+    "id": "marry",
+    "icon": "💍",
+    "label": {
+     "en": "Get married!"
+    },
+    "hints": {
+     "en": [
+      "marry",
+      "married",
+      "wedding",
+      "ring",
+      "kiss"
+     ]
+    }
+   },
+   {
+    "id": "dance",
+    "icon": "💃",
+    "label": {
+     "en": "Dance!"
+    },
+    "hints": {
+     "en": [
+      "dance",
+      "dancing",
+      "disco",
+      "music"
+     ]
+    }
+   },
+   {
+    "id": "moustache",
+    "icon": "🥸",
+    "label": {
+     "en": "Moustache!"
+    },
+    "hints": {
+     "en": [
+      "moustache",
+      "beard",
+      "fancy",
+      "hair"
+     ]
+    }
+   }
+  ],
+  "facts": "The caller is the player's robot helper. The fridge is white, quiet and very cool.",
+  "ring_seconds": 20
+ },
+ "mayor_visit": {
+  "t": "ring",
+  "id": 12,
+  "character": "dump_boss",
+  "name": "Boss Bruno",
+  "color": "#ffffff",
+  "situation": "mayor_visit",
+  "opening": {
+   "en": "Boss Bruno here! The mayor is coming to look at you! Red carpet, shall we dress the truck up as a sheep, or crowns for everybody?"
+  },
+  "options": [
+   {
+    "id": "carpet",
+    "icon": "🟥",
+    "label": {
+     "en": "Red carpet!"
+    },
+    "hints": {
+     "en": [
+      "carpet",
+      "red carpet",
+      "fancy",
+      "film star"
+     ]
+    }
+   },
+   {
+    "id": "sheep",
+    "icon": "🐑",
+    "label": {
+     "en": "Sheep costume!"
+    },
+    "hints": {
+     "en": [
+      "sheep",
+      "costume",
+      "dress up",
+      "baa",
+      "wool"
+     ]
+    }
+   },
+   {
+    "id": "crowns",
+    "icon": "👑",
+    "label": {
+     "en": "Crowns for all!"
+    },
+    "hints": {
+     "en": [
+      "crown",
+      "crowns",
+      "king",
+      "queen",
+      "royal"
+     ]
+    }
+   }
+  ],
+  "facts": "An important visitor is coming. Bruno is nervous and whispers like in a spy film.",
+  "ring_seconds": 20
+ }
+}

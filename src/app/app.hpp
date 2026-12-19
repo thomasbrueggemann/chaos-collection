@@ -1,0 +1,188 @@
+#pragma once
+// The windowed application: screens, input routing, the fixed-step loop, rendering of viewports.
+#include "app/args.hpp"
+#include "app/config.hpp"
+#include "audio/audio.hpp"
+#include "input/input.hpp"
+#include "phone/desk.hpp"
+#include "render/scene.hpp"
+#include "sim/practice.hpp"
+#include "ui/draw.hpp"
+#include "ui/hud.hpp"
+#include <functional>
+#include <map>
+#include <memory>
+
+namespace cc {
+
+enum class Screen { Title, Join, Select, Garage, Play, Results, Wizard, Settings, Phone };
+
+struct Slot {
+  bool joined = false, buddy = false, ready = false;
+  int dev = 0;
+  int ch = 0, col = 0;
+  bool kid = false;
+};
+
+// one-frame menu edges for a device
+struct Nav {
+  bool up = false, down = false, left = false, right = false;
+  bool a = false, b = false, start = false, z = false, l = false, r = false, cu = false, cd = false, cl = false, cr = false;
+  bool any() const { return up || down || left || right || a || b || start || z || l || r || cu || cd || cl || cr; }
+};
+
+struct WizardState {
+  int devId = 0;
+  int step = 0;            // index into Logical
+  Capture cap;
+  bool waitingRelease = false, waitingRest = true;
+  float timer = 0;
+  PadProfile prof;
+  float peak = 0;
+  int returnTo = 0;
+  bool done = false;
+  float doneT = 0;
+  std::string msg;
+};
+
+class App {
+ public:
+  explicit App(const Args& a) : args(a) {}
+  int run();
+
+  Args args;
+  Config cfg;
+  Input input;
+  Audio audio;
+  Gfx gfx;
+  std::unique_ptr<Scene> scene;
+  Screen screen = Screen::Title;
+  float screenT = 0;
+  Slot slot[2];
+  bool buddyMode = false;
+  int buddyOrderPick = 0;
+  int shiftPick = 1;
+  Game game;                   // the shift in progress
+  Game stage;                  // scratch game used only to draw the garage/title truck
+  bool gameLive = false;
+  float accum = 0;
+  std::function<void()> sceneHold;   // screenshot scenes: re-assert a situation every sim step
+  bool paused = false;
+  int pauseSel = 0;
+  int pauseDev = 0;
+  float pauseT = 0;
+  float timeS = 0;             // wall time since start
+  Target tgt[2];
+  Target& viewTarget(int slot, int logicalW, int logicalH);   // (re)creates the HDR target at dpi x render-scale x quality MSAA
+  float pixelScale() const;
+  int W = 1280, H = 720;
+  bool quit = false;
+  int winBackW = 0, winBackH = 0;
+  double aqSum = 0; int aqN = 0;
+  void autoQuality(double ms);
+  void fitWindow(int wantW, int wantH);
+  void toggleFullscreen();
+  std::map<int, PadFrame> navPrev;
+  std::map<int, float> navRep;
+  WizardState wiz;
+  int menuSel = 0, menuSel2 = 0;
+  float silly[3] = {0, 0, 0};
+  int sillyKind = 0; float sillyT = 0;
+  CharAnim previewAnim[8];
+  std::string toast; float toastT = 0;
+  int resultsSel = 0;
+  float botClock = 0;
+  bool disconnectedPause = false;
+  std::string disconnectMsg;
+  int shotIdx = 0;
+  float gameShotClock = 0;
+  bool wantShot = false;
+  std::string shotName;
+  float titleTruckYaw = 0;
+  float sceneT0 = 0;                          // game time at the end of scripted scene setup
+  std::function<PadFrame(int)> scriptIn;      // scripted input for screenshot scenes
+
+  // lifecycle
+  bool init();
+  void shutdown();
+  void frame(float dt);
+  void changeScreen(Screen s);
+
+  // input
+  Nav nav(Device& d, float dt);
+  void feedPlayers(float dt);
+
+  // play
+  void startShift(int shift);
+  void playFrame(float dt);
+  void stepSim(float dt);
+  void presentEvents(float dt);
+  void drawPlay(float dt);
+  void drawPlayInner(float dt);
+  // render-side interpolation between the last two 60 Hz sim states (smooth on 120 Hz screens)
+  struct Snap { V3 pos{}; float yaw = 0, a = 0, b = 0; };
+  struct SimSnap { Snap pl[2], tr; std::vector<Snap> items, actors, res, projs; bool valid = false; };
+  SimSnap snapPrev, snapSave;
+  void takeSnap(SimSnap& s);
+  void applyInterp(float alpha);
+  void restoreInterp();
+  void layoutViews(Rectangle out[2], int& n) const;
+  void drawPause();
+  void drawDivider(Rectangle a, Rectangle b);
+  void audioFrame(float dt);
+  bool human(int i) const { return game.pl[i].joined && game.pl[i].ctl == Ctl::Human; }
+  void endShiftToResults();
+  void pauseOpen(int dev);
+  void pauseUpdate(float dt);
+
+  // practice yard (practice.cpp)
+  Practice practice; bool practiceOn = false, practiceWanted = false;   // wanted: picked in the title menu
+  bool practiceDue();
+  std::array<Player, 2> crewFromSlots() const;
+  void practiceStart();
+  void practiceFrame(float dt);
+  void drawPractice(const Rectangle* rv, int n, const int* who);
+
+  // phone calls (phone_ui.cpp)
+  PhoneDesk desk;
+  bool phoneAsked = false;                    // the step before the first shift is shown once per session
+  int phoneNext = 0;                          // after the phone screen: 0 title, 1 start the shift
+  uint32_t phoneUsed = 0;                     // situations already played this session
+  bool shotByScreenT = false;
+  CharAnim callAnim;
+  PhonePhase phonePhaseSeen = PhonePhase::None;
+  struct LastView { Camera3D cam{}; Rectangle r{}; } lastView[2]; int lastViews = 0;
+  std::string bubbleSaid; float bubbleT = 0; int bubbleWords = 0;   // the call's speech bubble: when the last word came
+  std::function<Camera3D()> camOverride;      // scripted scenes
+  void phoneTick(float dt);
+  void phoneStart();
+  void phoneOpen(int next);
+  void phoneFrame(float dt);
+  void drawCallScene(float dt);
+  void drawPhoneOverlay(float dt);            // ringing bubble, "pull" meter, missed banner, splash
+  bool phoneScene(const std::string& sc);
+
+  // menus
+  void titleFrame(float dt);
+  void joinFrame(float dt);
+  void selectFrame(float dt);
+  void garageFrame(float dt);
+  void resultsFrame(float dt);
+  void settingsFrame(float dt);
+  void wizardFrame(float dt);
+  void wizardBegin(int devId, int returnTo);
+  void sillyPress(const Nav& n, V3 where);
+  void drawStageBackdrop(const std::function<void(DrawCtx&)>& fn, Color top, Color bot, V3 camPos, V3 camTgt, float fov, const std::function<void(int, int)>& sky = {});
+  void drawTruckStage(DrawCtx& c, V3 pos, float yaw, const TruckStyle& st, float scale);
+  void drawCrewStage(DrawCtx& c, int ch, int col, V3 pos, float yaw, int animIdx, Arms arms, float wob, int dance = -1, float woe = 0.f);   // dance: 0..2 = choreography, woe: 1 = dizzy and defeated
+  float stageFire = 0.f;
+  std::vector<int> devicesPressing(float dt, bool* anyOut = nullptr);
+  void saveCfg();
+  void say(const std::string& s) { toast = s; toastT = 2.5f; }
+  void takeScreenshot(const std::string& name);
+  std::string describeMedals() const;
+  // helpers for scripted scenes
+  void sceneSetup();
+};
+
+}  // namespace cc

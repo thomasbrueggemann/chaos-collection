@@ -1,0 +1,202 @@
+#pragma once
+// Rendering core: affine transforms, mesh registry, instanced batcher with one toon shader,
+// HDR-capable per-viewport render targets, and the post stage. All materials live here so the
+// graphics passes can improve them in one place.
+#include <map>
+#include "core/util.hpp"
+#include "raylib.h"
+#include "rlgl.h"
+#include <functional>
+#include <vector>
+
+namespace cc {
+
+// ---------- 3x4 affine transform (column vectors: world = A * local) ----------
+struct Xf {
+  V3 x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1}, t{0, 0, 0};
+  static Xf id() { return Xf{}; }
+  static Xf T(float a, float b, float c) { Xf r; r.t = {a, b, c}; return r; }
+  static Xf T(V3 p) { Xf r; r.t = p; return r; }
+  static Xf S(float a, float b, float c) { Xf r; r.x = {a, 0, 0}; r.y = {0, b, 0}; r.z = {0, 0, c}; return r; }
+  static Xf S(float s) { return S(s, s, s); }
+  static Xf RY(float a) { Xf r; float c = std::cos(a), s = std::sin(a); r.x = {c, 0, -s}; r.z = {s, 0, c}; return r; }
+  static Xf RX(float a) { Xf r; float c = std::cos(a), s = std::sin(a); r.y = {0, c, s}; r.z = {0, -s, c}; return r; }
+  static Xf RZ(float a) { Xf r; float c = std::cos(a), s = std::sin(a); r.x = {c, s, 0}; r.y = {-s, c, 0}; return r; }
+  V3 apply(V3 p) const { return V3{x.x * p.x + y.x * p.y + z.x * p.z + t.x, x.y * p.x + y.y * p.y + z.y * p.z + t.y, x.z * p.x + y.z * p.y + z.z * p.z + t.z}; }
+  V3 dir(V3 p) const { return V3{x.x * p.x + y.x * p.y + z.x * p.z, x.y * p.x + y.y * p.y + z.y * p.z, x.z * p.x + y.z * p.y + z.z * p.z}; }
+  Xf operator*(const Xf& b) const { Xf r; r.x = dir(b.x); r.y = dir(b.y); r.z = dir(b.z); r.t = apply(b.t); return r; }
+};
+
+// ---------- meshes ----------
+enum Prim : int { P_BOX, P_SPHERE, P_CYL, P_CONE, P_PRISM, P_DISC, P_QUAD, P_DOME, P_TORUS, P_CAPSULE, P_WEDGE,
+                  P_TUFT,
+                  P_HOOP,   // a thin ring
+                  P_BUILTIN_COUNT };
+
+struct Mb {  // mesh builder
+  std::vector<float> v, n, uv;
+  std::vector<unsigned char> c;
+  std::vector<unsigned short> idx;
+  int vert(V3 p, V3 nrm, V3 hull, float u = 0, float w = 0, float ao = 1.f) {
+    v.insert(v.end(), {p.x, p.y, p.z}); n.insert(n.end(), {nrm.x, nrm.y, nrm.z}); uv.insert(uv.end(), {u, w});
+    c.insert(c.end(), {(unsigned char)(clampf(hull.x * 0.5f + 0.5f, 0, 1) * 255.f), (unsigned char)(clampf(hull.y * 0.5f + 0.5f, 0, 1) * 255.f),
+                       (unsigned char)(clampf(hull.z * 0.5f + 0.5f, 0, 1) * 255.f), (unsigned char)(clampf(ao, 0, 1) * 255.f)});
+    return (int)v.size() / 3 - 1;
+  }
+  void tri(int a, int b, int c2) { idx.push_back((unsigned short)a); idx.push_back((unsigned short)b); idx.push_back((unsigned short)c2); }
+  int count() const { return (int)v.size() / 3; }
+  Mesh upload();
+};
+
+Mesh sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist = 0.10f);
+
+// ---------- instanced batches ----------
+// Toon/Soft get inverted-hull outlines. Lit = toon shading without outline (ground planes, decals).
+// Sky/SkyV are unlit, fog-free backdrop objects. Foliage = wind-swayed grass tufts. Glass = translucent lit.
+enum class Mode : int { Toon = 0, Soft, VColor, Shadow, Glow, Alpha, Add, Lit, Sky, SkyV, Foliage, Glass, COUNT };
+
+// material ids ride in the instance's extra slot: extra = flash + 4 * mat (lit modes only)
+enum Mat : int { MAT_NONE = 0, MAT_ROOF, MAT_SIDING, MAT_BRICK, MAT_WOOD, MAT_CONCRETE, MAT_GLOSS, MAT_GLASS, MAT_TYRE, MAT_RUST,
+                 MAT_METAL, MAT_LEAF, MAT_STUCCO, MAT_ASPHALT, MAT_HEDGE, MAT_EMIT };
+inline float exOf(float flash, int mat) { return flash + 4.f * (float)mat; }
+
+// ground/road material codes live in the vertex colour alpha of VColor meshes
+constexpr unsigned char GC_PLAIN = 255, GC_GRASS = 200, GC_ASPHALT = 150, GC_PAVE = 100, GC_KERB = 50, GC_PAINT = 10;
+
+struct PointLight { V3 pos; float radius; V3 col; };
+
+struct Light {
+  V3 sunDir{0.4f, 0.8f, 0.3f};      // direction TOWARD the sun
+  V3 sunCol{0.78f, 0.72f, 0.62f};
+  V3 ambSky{0.42f, 0.5f, 0.66f}, ambGround{0.26f, 0.22f, 0.2f};
+  V3 fogCol{0.7f, 0.8f, 0.9f};
+  float fogNear = 60.f, fogFar = 220.f;
+  float rim = 0.35f;
+  V3 rimCol{1.f, 1.f, 1.f};
+  float exposure = 1.f, saturation = 1.05f, contrast = 1.05f, vignette = 0.28f;
+  V3 tint{1.f, 1.f, 1.f};
+  V3 lift{0.f, 0.f, 0.f}, gain{1.f, 1.f, 1.f};   // colour grade: shadows lifted toward `lift`, highlights scaled by `gain`
+  float bloom = 0.35f, bloomThreshold = 0.9f;
+  float glowK = 1.f;                // emissive boost for windows and lamps (night)
+  float outlinePx = 2.0f;
+  float flash = 0.f;               // full-screen white flash (lightning)
+  float wet = 0.f;                 // night rain: wet reflective roads
+  float time = 0.f;
+  V2 wind{0.f, 0.f};
+  std::vector<PointLight> lamps;   // up to 12 are used per view
+};
+
+// Quality presets. level 0 fast .. 3 ultra.
+struct Quality {
+  int level = 2;
+  int shadowRes = 2048;   // 0 = off
+  int msaa = 4;           // 0, 2, 4
+  bool ssao = true;
+  bool bloom = true;
+  int tufts = 1400;
+  int maxLights = 12;   // point lights per view (each costs per pixel at night)
+  float shadowSoft = 1.0f;
+  static Quality preset(int level);
+};
+
+struct Target {
+  unsigned fbo = 0, color = 0, depth = 0;      // resolved framebuffer + textures (sampled by post)
+  unsigned msFbo = 0, msColor = 0, msDepth = 0;  // multisampled render buffers (when msaa > 0)
+  int w = 0, h = 0, samples = 0;
+  bool hdr = false;
+  RenderTexture2D rt() const;     // what to draw into: the multisample FBO if there is one
+};
+
+// GPU stage timing (CC_GPUPROF=1): glFinish between stages, accumulates ms per named stage, prints at exit
+void gpuMark(const char* name);
+void gpuProfReport();
+
+class Gfx {
+ public:
+  bool ready = false;
+  Light light;
+  Quality quality;
+  bool hdr = true;
+  // lifecycle
+  bool init();
+  void shutdown();
+  void setQuality(const Quality& q) { quality = q; }
+  // meshes
+  int addMesh(Mesh m);                // takes ownership
+  Mesh& mesh(int id) { return meshes_[id]; }
+  int rbox(float bx, float by, float bz);   // cached rounded-box mesh, bevels as fractions of the unit cube
+  int meshCount() const { return (int)meshes_.size(); }
+  // draw submission. setCull() turns on frustum + pixel-size culling for the instances added afterwards
+  void setCull(const Camera3D& cam, int w, int h);
+  void clearCull() { cullOn_ = false; }
+  int culled = 0;
+  void add(int mesh, const Xf& xf, Color c, Mode mode = Mode::Toon, float extra = 0.f);
+  void add(int mesh, const Xf& xf, V3 c, Mode mode, float extra) { add(mesh, xf, Color{(unsigned char)(clampf(c.x, 0, 1) * 255), (unsigned char)(clampf(c.y, 0, 1) * 255), (unsigned char)(clampf(c.z, 0, 1) * 255), 255}, mode, extra); }
+  void prim(int p, V3 pos, V3 size, Color c, float yaw = 0, Mode m = Mode::Toon, float extra = 0.f);
+  // scene passes. Call order per view: shadowPass (outside any texture mode), then BeginTextureMode, BeginMode3D, flush.
+  void shadowPass(V3 focus, V3 camFwd, int vw, int vh);   // depth map from the sun for everything within reach of `focus`
+  void flush(Camera3D cam, int w, int h);
+  void clearBatches();
+  void beginFrame();
+  int drawCalls = 0, instances = 0;
+  // hooks for later graphics passes
+  std::function<void(Gfx&, Camera3D, const Target&)> shadowPassHook;
+  std::function<void(Gfx&, const Target&, Rectangle dst)> postHook;
+  // targets
+  Target makeTarget(int w, int h, bool hdr, int samples = 0);
+  void freeTarget(Target& t);
+  void resolve(const Target& t);       // MSAA resolve (colour + depth) into the sampled textures
+  // `slot` picks the bloom buffers (one per viewport)
+  void drawTargetToScreen(const Target& t, Rectangle dst, float flash, float damage, float desat, int slot = 0);
+  Shader postShader{};
+  int pDamage = -1;
+  float nearClip = 0.4f, farClip = 1400.f;
+  float shadowRange = 46.f;
+  V3 fadeFocus{0, 0, 0}; float fadeRadius = 0.f;   // things between the camera and this point dither away
+  float fadeSpheres[8][4] = {}; int nFadeSpheres = 0;   // whole objects (xyz centre, w radius) that dither away completely
+
+ private:
+  static constexpr int INST_W = 2048, INST_H = 128;   // 65536 instances per view
+  unsigned instTex_[4] = {0, 0, 0, 0};
+  int instIdx_ = 0;
+  std::vector<Matrix> stage_;
+  int lBase = -1, lInst = -1, lRB = -1;
+  Shader scene_{};
+  Shader brightShader_{}, blurShader_{};
+  Material mat_{};
+  int lMode = -1, lSunDir = -1, lSunCol = -1, lAmbSky = -1, lAmbGround = -1, lFogCol = -1, lFogRange = -1, lCam = -1, lRim = -1, lRimCol = -1,
+      lOutline = -1, lViewport = -1, lTime = -1, lWet = -1, lTint = -1, lGlowK = -1, lWind = -1, lShadow = -1, lLightVP = -1, lShadowOn = -1,
+      lShadowSoft = -1, lLP = -1, lLC = -1, lNL = -1, lFocus = -1, lFadeR = -1, lFS = -1, lNFS = -1;
+  int pExposure = -1, pSat = -1, pCon = -1, pVig = -1, pTint = -1, pFlash = -1, pRes = -1, pDesat = -1, pLift = -1, pGain = -1, pBloom = -1,
+      pSsao = -1, pNearFar = -1, pTime = -1, pTex1 = -1, pTex2 = -1, pTex3 = -1;
+  int bThresh = -1, bTexel = -1, blDir = -1;
+  std::vector<Mesh> meshes_;
+  struct Bound { V3 c{}; float r = 0; bool ready = false; };
+  std::vector<Bound> bounds_;
+  const Bound& boundOf(int mesh);
+  bool cullOn_ = false; V3 cullCam_{}; float cullK_ = 0, cullMargin_ = 0; float cullPl_[6][4] = {};
+  std::map<int, int> rboxCache_;
+  int rboxUnit_ = -1;
+  static constexpr int kRBoxVirt = 1 << 24;
+  struct Batch { std::vector<Matrix> m; int base = -1; };
+  std::vector<Batch> batches_;   // index = mesh * MODES + mode
+  std::vector<int> used_;
+  bool staged_ = false;
+  // shadow map
+  unsigned shFbo_ = 0, shTex_ = 0; int shRes_ = 0;
+  Matrix lightVP_{};
+  bool shadowValid_ = false;
+  // bloom buffers per viewport slot
+  struct Bloom { Target half, quarter, quarterB, eighth, eighthB; int w = 0, h = 0; };
+  Bloom bloom_[2];
+  void ensureShadow();
+  void setMode(int m);
+  void uniforms(Camera3D cam, int w, int h);
+  void drawBatch(int mesh, Batch& b);
+  void stageInstances();
+  void bindInstances();
+  void drawModes(std::initializer_list<Mode> modes, int uniformMode, bool depthOnly = false);
+  void blurPass(Target& src, Target& dst, V2 dir);
+};
+
+}  // namespace cc

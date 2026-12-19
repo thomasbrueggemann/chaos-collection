@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<title>Chaos Phone</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1433">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<meta name="google" content="notranslate">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="chaos.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="start">
+<div id="phone">
+  <div id="screen">
+    <div class="sky" aria-hidden="true"><div class="rays"></div><div class="dots"></div><div class="lawn"></div></div>
+
+    <header id="bar">
+      <span id="bar-signal" aria-hidden="true"></span>
+      <span id="bar-clock"></span>
+      <span id="bar-bin" aria-hidden="true"></span>
+    </header>
+
+    <section data-s="start">
+      <h1 class="logo"><b>CHAOS</b><i>PHONE</i></h1>
+      <div class="art" id="start-art"></div>
+      <button id="go" class="big go" type="button"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M36 24 L78 50 L36 76 Z"/></svg></button>
+      <p class="say" data-t="tap"></p>
+      <div class="chips" id="start-chips" aria-hidden="true"></div>
+    </section>
+
+    <section data-s="asking">
+      <div class="art" id="ask-art"></div>
+      <p class="say big-say" data-t="allow"></p>
+      <p class="small" data-t="allowWhy"></p>
+    </section>
+
+    <section data-s="nomic">
+      <div class="art" id="nomic-art"></div>
+      <p class="say" data-t="nomic"></p>
+      <p class="small" id="nomic-how"></p>
+      <button class="pill green" id="mic-again" type="button"><span class="ico" data-icon="mic"></span><span data-t="again"></span></button>
+      <button class="pill" id="mic-skip" type="button"><span class="ico" data-icon="finger"></span><span data-t="noTalk"></span></button>
+    </section>
+
+    <section data-s="setup">
+      <h2 class="title" data-t="setupTitle"></h2>
+      <div class="art" id="setup-art"></div>
+      <div id="road" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="road-fill"></div><div id="road-truck"></div><div id="road-flag"></div></div>
+      <p id="percent" class="title"></p>
+      <p class="say" id="joke"></p>
+      <p class="small" id="setup-detail"></p>
+    </section>
+
+    <section data-s="trouble">
+      <div class="art" id="trouble-art"></div>
+      <p class="say" id="trouble-text"></p>
+      <button class="pill green" id="retry" type="button"><span class="ico" data-icon="again"></span><span data-t="again"></span></button>
+    </section>
+
+    <section data-s="test">
+      <h2 class="title" data-t="ready"></h2>
+      <div class="art ringing" id="test-art"></div>
+      <p class="say" data-t="testRing"></p>
+      <p class="small" data-t="louder"></p>
+      <button class="big go" id="test-ok" type="button"><span class="ico" data-icon="pickup"></span></button>
+    </section>
+
+    <section data-s="idle">
+      <div id="clock" class="title"></div>
+      <div id="battery"></div>
+      <div id="toys"></div>
+      <p class="small hint" id="idle-hint"></p>
+      <div id="peek" aria-hidden="true"></div>
+    </section>
+
+    <section data-s="ring">
+      <h2 class="title" id="ring-name"></h2>
+      <p class="say" data-t="calling"></p>
+      <div class="halo"><div class="portrait" id="ring-face"></div></div>
+      <div class="pair">
+        <button class="big stop" id="decline" type="button"><span class="ico" data-icon="hangup"></span></button>
+        <button class="big go" id="answer" type="button"><span class="ico" data-icon="pickup"></span></button>
+      </div>
+    </section>
+
+    <section data-s="call">
+      <div class="who"><h2 class="title" id="call-name"></h2><span id="timer">0:00</span></div>
+      <div class="portrait" id="call-face"></div>
+      <p id="bubble" aria-live="off"></p>
+      <div id="options"></div>
+      <div class="pair low">
+        <button id="mic" type="button"><span class="ico" data-icon="mic"></span><span id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
+        <button class="big stop" id="hangup" type="button"><span class="ico" data-icon="hangup"></span></button>
+      </div>
+    </section>
+
+    <section data-s="ended">
+      <h2 class="title" id="ended-title"></h2>
+      <div class="portrait" id="ended-face"></div>
+      <div id="ended-pick"></div>
+      <div id="paper"><b data-t="news"></b><p id="paper-text"></p></div>
+      <button class="pill green" id="ended-ok" type="button"><span class="ico" data-icon="thumb"></span><span>OK</span></button>
+    </section>
+
+    <section data-s="gone">
+      <div class="art" id="gone-art"></div>
+      <p class="say" id="gone-text"></p>
+      <p class="small" id="gone-small"></p>
+    </section>
+
+    <div id="lost" hidden><span class="ico" data-icon="seek"></span><span data-t="seeking"></span></div>
+    <div id="pops" aria-hidden="true"></div>
+  </div>
+</div>
+<div id="turn" aria-hidden="true"><span class="ico" data-icon="turn"></span></div>
+<audio id="ringer" loop playsinline preload="auto"></audio>
+<noscript>Please turn on JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+"""Pinned, resumable, checksummed model downloads. Standard library only."""
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import ssl
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import EngineError
+
+KEEP_FREE = 5_000_000_000  # never fill the disk beyond this
+CHUNK = 1 << 20
+RETRIES = 8
+
+
+@dataclass(frozen=True)
+class RemoteFile:
+    path: str
+    size: int
+    sha256: str
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    folder: str
+    repo: str
+    revision: str
+    files: tuple
+
+    @property
+    def size(self):
+        return sum(f.size for f in self.files)
+
+
+HARU = ModelSpec("haru-4b-8bit", "nano16/Haru-4B-mlx-8bit", "6a51b3878088c3bd2371c5035d42011bf7bd6a2c", (
+    RemoteFile("config.json", 2735, ""),
+    RemoteFile("quant.json", 61, ""),
+    RemoteFile("tokenizer.json", 19989325, "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523"),
+    RemoteFile("model.safetensors", 6598478024, "5c3da2f1ea5790b0970482f8b2874d707506362b9d3a040c7312630d7f3ff064"),
+))
+
+WHISPER = ModelSpec("whisper-turbo-4bit", "mlx-community/whisper-large-v3-turbo-4bit",
+                    "0f058d38170d183f9fdee07908f5b515d91793a8", (
+    RemoteFile("config.json", 341, ""),
+    RemoteFile("multilingual.tiktoken", 816730, ""),
+    RemoteFile("model.safetensors", 463462982, "e2d6146b49644c13ed7467060d3c43c402bbdfca1f01f1c21f6fbeda23b6567e"),
+))
+MODELS = (HARU, WHISPER)
+
+
+def _context():
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def missing_bytes(spec, models_dir):
+    total = 0
+    for item in spec.files:
+        target = Path(models_dir) / spec.folder / item.path
+        if not (target.exists() and target.stat().st_size == item.size):
+            part = target.with_name(target.name + ".part")
+            total += item.size - (part.stat().st_size if part.exists() else 0)
+    return max(0, total)
+
+
+def fetch(spec, models_dir, report):
+    """Bring `spec` into models_dir/folder. report(done_bytes, total_bytes). Returns the folder."""
+    folder = Path(models_dir) / spec.folder
+    folder.mkdir(parents=True, exist_ok=True)
+    missing = missing_bytes(spec, models_dir)
+    if missing:
+        free = shutil.disk_usage(folder).free
+        if free - missing < KEEP_FREE:
+            need = (missing + KEEP_FREE - free) / 1e9
+            raise EngineError("disk_full", f"Not enough free disk space: please free up {need:.1f} GB more.")
+    done = 0
+    for item in spec.files:
+        target = folder / item.path
+        if not (target.exists() and target.stat().st_size == item.size):
+            _fetch_file(spec, item, target, lambda n, base=done: report(base + n, spec.size))
+        done += item.size
+        report(done, spec.size)
+    return folder
+
+
+def _fetch_file(spec, item, target, report):
+    url = f"https://huggingface.co/{spec.repo}/resolve/{spec.revision}/{item.path}"
+    part = target.with_name(target.name + ".part")
+    digest = hashlib.sha256()
+    have = 0
+    if part.exists():
+        with open(part, "rb") as handle:
+            while block := handle.read(CHUNK):
+                digest.update(block)
+                have += len(block)
+    failures = 0
+    while have < item.size:
+        before = have
+        try:
+            request = urllib.request.Request(url, headers={"Range": f"bytes={have}-",
+                                                           "User-Agent": "chaos-collection"})
+            with urllib.request.urlopen(request, timeout=30, context=_context()) as response:
+                if have and response.status != 206:
+                    raise OSError("server does not resume")
+                with open(part, "ab") as handle:
+                    while block := response.read(CHUNK):
+                        handle.write(block)
+                        digest.update(block)
+                        have += len(block)
+                        report(min(have, item.size))
+        except (OSError, urllib.error.URLError) as error:
+            if have > before:
+                failures = 0
+            failures += 1
+            if failures > RETRIES:
+                raise EngineError("download", f"The download stopped: {error}") from error
+            time.sleep(min(20, 2 ** failures))
+    if have != item.size or (item.sha256 and digest.hexdigest() != item.sha256):
+        part.unlink(missing_ok=True)
+        raise EngineError("checksum", f"{item.path} arrived damaged. Please try again.")
+    os.replace(part, target)

@@ -1,0 +1,196 @@
+# CHAOS COLLECTION
+
+A cartoon co-op garbage-crew game for two players on one screen (split screen), or one player plus a robot buddy.
+Drive the garbage truck or walk behind it, feed it every bin, gnome, flamingo and barbecue in the neighbourhood,
+put out the fires you start by accident, and reach the dump without the truck exploding.
+Only the explosion loses. Everything else just makes the neighbours complain.
+
+C++20, raylib 6.0 (fetched by CMake), SDL2 for the controllers. No external assets: every model is built from
+primitives and every sound and tune is synthesized at startup.
+
+## Run it
+
+```
+./run.sh                 # configure + build (Release) + launch
+./run.sh --fullscreen    # extra args go to the game
+```
+
+Needs: Apple clang / a C++20 compiler, CMake >= 3.20, SDL2 (`brew install sdl2`). raylib is downloaded by CMake on the
+first build. Nothing is installed system-wide.
+
+## Controls
+
+The game is made for two Retro-Bit Tribute64 V2 pads (2.4G dongles, N64 layout). Keyboard works for both players at
+once, and pads and keyboard can be mixed.
+
+| Action | N64 pad | P1 keys (WASD) | P2 keys (arrows) |
+|---|---|---|---|
+| Move / steer | Stick | W A S D | Arrows |
+| A: grab, drop, feed the truck (driving: gas) | A | F | . |
+| B: throw (hold to charge), brake / reverse | B | G | / |
+| Z: sprint / dive, handbrake | Z | Left Shift | Right Shift |
+| R: use (extinguisher, slap, wrench at the hood, crusher at the hopper) | R | E | O |
+| L: lift arm (near the hopper or in the cab) | L | Q | U |
+| C-up: honk or taunt | C-up | R | I |
+| C-down: get in / out of the truck | C-down | C | K |
+| C-left / C-right: turn camera (tap C-right in solo: change buddy order) | C-left / C-right | Z / X | J / L |
+| Start: join, pause, take over the robot buddy | Start | Tab | Enter |
+
+Menus: stick or D-pad to move, A to pick, B to go back. In every menu the toy buttons (Z, L, R, C) do something silly.
+
+Stability is the big green bar with the truck's face on it. Collisions, fire, volatile stuff (propane, fireworks,
+chilli) and a truck that has gone hungry for too long drain it. Crush at the right moment, spray fires, whack the
+engine and toss volatile things out to keep it up.
+
+If nobody is in the cab, GARY-9000 (the truck) drives itself from house to house, honks a warning and leaves after a
+countdown. Catch up in time and feed the hopper at every stop.
+
+## Pad setup
+
+A pad it does not know starts the **pad wizard** when it joins: push the stick up, press A, B, Z, L, R, the four C buttons and Start.
+Buttons, axes and hat switches are all accepted, axes with a non-zero rest value are handled, a step can be skipped
+(Esc on the keyboard) and the result is saved per pad. Re-run it any time from the title screen (PAD SETUP).
+Two identical pads (same GUID) are told apart and get separate profiles.
+
+`./build/chaos --pad-debug` prints every attached pad with the raw buttons/axes/hats and what the game makes of them.
+Unplugging a pad pauses the game with a joke; plugging it back in resumes (or hand the seat to the robot buddy from
+the pause menu).
+
+## Practice yard
+
+After a new pad (or the keyboard) is used for the first time, every player gets about a minute in a fenced yard: first the moves
+on foot, then the truck (two players swap). The pad drawing lights up whatever is pressed, a command ticks itself off when it has
+been used, and a button that isn't found for a few seconds pulses. Start skips. Any time again: PRACTICE in the title menu, or
+`./build/chaos --practice` (add `--solo` for one player). Nothing can break there.
+
+## Playing solo with a robot buddy
+
+On the join screen press Z for a robot buddy, or press Start with only one player joined. Solo is one full-screen
+view. The buddy follows you, collects, or drives, and does roughly 40-50 percent of the work. Tap C-right to cycle its
+order (follow / collect / drive). A second player can take over the buddy at any time by pressing Start on a free
+device; the view then splits. If a player leaves or a pad disconnects, the buddy takes over that seat.
+
+## Neighbour rage (and why nobody gets hurt)
+
+Residents love their trash cans. They do not love their precious things (marked with a sparkle and a heart): feed
+one of those to the truck and the owner goes from a long stare, to a red-faced steaming fist-shake, to a full
+rampage after you. A rampager can grab what you carry for a tug of war, climb into the hopper to get their stuff
+back, or ride the back of the truck. Ways out: give the thing back (best), outrun them, taunt with Dave, charm with
+Nana, drop a decoy gnome, or just let the truck drive off. They cool down with time and distance. At most three
+neighbours chase at once; a second angry house starts a small mob.
+
+The whole game is strictly cartoon: no violence, no weapons, no shooting, no blood. Neighbours only throw soft silly
+things (slippers, wet sponges, pancakes, wet laundry, water balloons), the mob carries feather dusters, pool noodles
+and tiny signs, and a hit is a funny tumble after which you pop straight back up. Players cannot hit neighbours or
+animals: the wrench is for the engine only, and the slap is a harmless BOOP between crewmates. Animals are cheeky,
+never harmed. Fire and the big explosion are comic puffs.
+
+## The phone: characters call you
+
+Now and then a character takes out a telephone (or a banana) and rings **your real phone**. Pick up and talk: they ask what to do,
+you answer in your own words, and after you hang up the street looks different. While you talk the whole game stands still
+and makes no sound: the voice comes from the phone, and only from there.
+At most two calls in shift 1 and three in shifts 2 and 3, never in the middle of something exciting. Every answer is a good answer,
+and nothing bad happens if nobody picks up: the character then decides alone, in the silliest way.
+
+**Setting it up** (title screen > PHONE, and once before the first shift; PLAY WITHOUT PHONE skips it)
+
+1. Phone and computer in the same Wi-Fi. Scan the code on the screen with the phone's camera.
+2. The browser shows a warning about the certificate. That is expected: the computer makes its own certificate, and no authority
+   has signed it. iPhone: *Show Details > visit this website > Visit Website*. Android: *Advanced > Proceed*.
+   Only do this for the address you just scanned from your own screen. It is needed once per phone and address.
+3. Tap the green phone and allow the microphone. The voice loads now; the bar shows how far it is. You can start playing meanwhile.
+
+Keep the page open and the phone unlocked: a web page can't ring in the background. The very first time needs the internet (Python
+packages, then the voice model after the phone has connected) and at least 5 GB of free disk space. All of it goes into
+`~/Library/Application Support/ChaosCollection/phone`; delete that folder to get rid of it. Nothing is installed system-wide.
+
+**On the call**: say what you want, or tap a picture on the phone. START (or the red button on the phone) hangs up.
+Everybody speaks English. Settings > PHONE CALLS switches the feature off.
+
+**Privacy**: the voice runs on your computer. What you say travels only between phone and computer in your own network, encrypted; it is
+not recorded, not written to disk and not logged. The page is reachable only with the secret address in the code, which changes with
+every start. The server starts with the PHONE screen and ends with the game.
+
+| Trouble | What helps |
+|---|---|
+| The page does not load | Same Wi-Fi? Guest networks often keep devices apart. If macOS asked whether Python may accept connections, the answer must be *Allow* (System Settings > Network > Firewall > Options). A VPN can block it too. |
+| It does not ring | Page open, phone unlocked, volume up (use the test ring on the page). Two or three calls per shift is all there is. |
+| The warning comes back | The computer got a new address in the network. Accept it again. |
+| "All telephone lines are busy" | Another copy of the game is running. |
+| "The computer is too full" | Less than 5 GB free. |
+| "The telephone was left at home" | This copy of the game has no `phone/` folder next to it. `CC_PHONE_DIR` can point to it. |
+| No phone at hand | `./run.sh --phone-fake` (there is no code to scan in this mode): **P** connects, picks up and hangs up, **1 2 3** decide. |
+
+More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
+
+## Tips
+
+- Kid mode (per player, press L on the character screen) makes everything more forgiving, and so does the Easy difficulty.
+- One weak player can never lose alone. Only the truck exploding ends a shift.
+- Heavy things (sofa, fridge, piano) are painfully slow alone. Two people, or a throw, work better.
+- Feed the truck regularly. A hungry truck gets grumpy, and it is not bluffing.
+- Honk and taunt at the neighbours. It is always a good idea, in a bad way.
+- Medals unlock garage parts. Better medals, sillier trucks.
+
+## Command line
+
+```
+./build/chaos [options]
+  --fullscreen                     --width W --height H     --no-vsync     --no-audio
+                                   (F11 or Alt+Enter toggles fullscreen; windows larger than the screen are fitted to it)
+  --config-dir DIR                 config and pad profiles (default ~/Library/Application Support/ChaosCollection)
+  --pad-debug                      live pad readout (--seconds N to stop by itself)
+  --dump-audio DIR                 render every synthesized sound to WAV files
+  --scene NAME                     title|join|join2|characters|select|garage|settings|wizard|solo|shift|boom|results|chars|
+                                   phoneqr|phonesetup|phoneready|phoneerror|phonering|phonecall|phonesplash|phonefx
+                                   (CC_SIT=0..11 picks the situation, CC_OPT=0..2 the answer, CC_SAY=text other words)|practice|practice1
+  --practice                       straight into the practice yard with the connected pads (else WASD keys); --solo: one player
+  --out DIR --screenshot-at T,T    save screenshots (seconds) from a scene and exit; prints frame-time JSON
+  --quality 0..3                   Low|Medium|High|Ultra (shadows, MSAA, SSAO, bloom, grass density); also in Settings > GRAPHICS.
+                                   Until you pick one yourself the game lowers it (and says so) if it cannot hold 60 fps
+  --render-scale PCT               internal resolution 50..200% of the (Retina) window; also in Settings > RENDER SCALE
+  --hidpi / --no-hidpi             native Retina rendering (default on for the live window)
+  --bots [--bot-seconds N]         windowed: let scripted bots play (and exit after N seconds)
+  --phone-fake                     a pretend phone: P connects, picks up and hangs up, 1 2 3 decide. With --bots or --headless the
+                                   answers come by themselves (seeded); without it headless runs have no calls
+  --headless                       no window; combine with --bots | --idle | --solo | --handover; prints a JSON summary
+        --seed S --shift 1..3 --difficulty 0..2 (easy/normal/hard) --seconds N --chaos X --skill 0..1 --expect win|lose
+```
+
+Headless examples:
+
+```
+./build/chaos --headless --bots --seed 11 --shift 2 --seconds 1200      # two bot players
+./build/chaos --headless --solo --seed 11 --shift 3 --seconds 1200      # one scripted human + robot buddy
+./build/chaos --headless --idle --chaos 0 --seed 5 --shift 1            # nobody plays: autopilot must still finish
+```
+
+The JSON contains win/lose, houses served, items fed and the robot buddy's share, damage by cause, minimum
+stability and the comedy metrics (funny beats per minute and the longest quiet gap).
+
+## Tests
+
+```
+cd build && ctest        # unit tests, audio dump, and seeded headless soak runs for all three shifts
+```
+
+The soak tests check win rates for bots, solo play and mid-shift handover, that autopilot always finishes, and that no
+run produces NaNs, stuck trucks or players outside the world. The phone is tested without Python or a phone: limits of the director, every
+situation with every answer, the freeze, and the connection to a stand-in server. By hand, with the real server and its stand-in voice:
+`CC_PHONE_SERVER_FAKE=1 CC_PHONE_DIR=$PWD/phone build/chaos_tests --phone-server URLFILE 5`, then open the address in URLFILE.
+
+## Layout
+
+```
+src/core    tuning constants (tuning.hpp), maths, rng, helpers
+src/sim     deterministic 60 Hz simulation (no rendering), AI, autopilot, chaos events, summary
+src/render  toon renderer: models from primitives, scene, particles, HDR targets and post-processing
+src/audio   synthesized sound effects and music
+src/input   SDL2 joysticks, keyboard devices, pad profiles and the capture wizard
+src/ui      HUD, menus drawing helpers, fonts
+src/phone   the line to the phone: child process, messages, calls (phone/ holds the server and the page)
+src/app     app loop, menus, config, headless runner, tools
+tests       unit tests and soak scripts
+docs        DESIGN.md, PHONE.md
+```

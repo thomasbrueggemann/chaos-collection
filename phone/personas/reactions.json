@@ -1,0 +1,74 @@
+{
+ "stuck_in_bin": {
+  "choices": "An ambulance, pulling, or a straw?",
+  "ambulance": "An ambulance! Great! I hope the doctor likes bananas!",
+  "pull": "Yes, pull! Pull my legs, but please don't tickle my feet!",
+  "straw": "A straw! Lovely! Then I will stay here and drink banana juice!"
+ },
+ "truck_fire": {
+  "choices": "The duck brigade, a marshmallow, or my birthday?",
+  "ducks": "The ducks are coming! Quack quack, splash splash!",
+  "marshmallow": "A marshmallow! Finally somebody understands a hot truck!",
+  "birthday": "It is my birthday! I am a truck and a cake!"
+ },
+ "gnome_missing": {
+  "choices": "Bring it home, the new boss, or a hundred gnomes?",
+  "home": "Home again! I will give him a big kiss on the nose!",
+  "boss": "The new boss! I hope he likes very small chairs!",
+  "hundred": "A hundred gnomes! Where will they all brush their teeth?"
+ },
+ "goose_trouble": {
+  "choices": "A goose parade, some bread, or a goose queen?",
+  "parade": "A goose parade! Left foot, right foot, honk!",
+  "bread": "Bread for the geese! Now she is smiling at me!",
+  "queen": "Queen Goose! She wants a throne and a very big pond!"
+ },
+ "wobbly_truck": {
+  "choices": "Sticky tape, balloons, or a big hug?",
+  "tape": "Sticky tape! I fix everything with tape, even my sandwich!",
+  "balloons": "Balloons! Hold on tight, or the truck will fly away!",
+  "hug": "A big hug! Oh, now I want a hug too!"
+ },
+ "gary_sad": {
+  "choices": "A holiday, a song, or something nice?",
+  "holiday": "A holiday! I will pack my sunglasses and my spare tyre!",
+  "sing": "I will sing! Please put bananas in your ears!",
+  "nice": "Thank you! Now my engine is all warm and fuzzy!"
+ },
+ "grandma_pancakes": {
+  "choices": "Pancakes, knitting, or a lullaby?",
+  "pancakes": "Pancakes! I will make a tower as high as the house!",
+  "knit": "Knitting! The truck gets a big warm hat!",
+  "lullaby": "A lullaby! But do not fall asleep in the garbage!"
+ },
+ "rubber_ducks": {
+  "choices": "Duck hats, a giant duck, or a bubble bath?",
+  "hats": "Duck hats! Everybody will look so fancy! Quack!",
+  "giant": "One giant duck! It is bigger than my house!",
+  "bath": "A bubble bath! I will bring my glitter soap!"
+ },
+ "mystery_button": {
+  "choices": "Confetti, flowers, or socks?",
+  "confetti": "Confetti! It is a party, and the trash is invited!",
+  "flowers": "Flowers! Now the garbage smells like a garden!",
+  "socks": "Socks! So many socks, and all of them are left socks!"
+ },
+ "raccoon_chitter": {
+  "choices": "Yes? No? Or chitter?",
+  "yes": "Yes! Yes! Chitter chitter! Yes!",
+  "no": "No? No! Chitter chitter! No!",
+  "chitter": "Chitter! Chitter chitter chitter! Yes!"
+ },
+ "robot_in_love": {
+  "choices": "Get married, dance, or a moustache?",
+  "marry": "We will get married! The fridge is so cool about it!",
+  "dance": "We will dance! I hope the fridge can do the robot!",
+  "moustache": "A moustache! Now I look like a very fancy robot!"
+ },
+ "mayor_visit": {
+  "choices": "A red carpet, a sheep costume, or crowns?",
+  "carpet": "The red carpet! And nobody eats a sandwich on it!",
+  "sheep": "The truck is a sheep! Everybody say baa!",
+  "crowns": "Crowns for everybody! Even the garbage bags get one!"
+ }
+}

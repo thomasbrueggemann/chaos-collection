@@ -1,0 +1,139 @@
+"""Real-time cartoon voice effects. numpy only, about 1 ms per 133 ms frame."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+RATE = 24000
+
+
+class PitchShifter:
+    """Moves pitch and formants together ("smaller head, squeakier voice") in real time.
+
+    A read head runs through the input at `ratio` speed. Before it runs out of input it
+    jumps back by a whole number of pitch periods, found by correlation, and crossfades.
+    Constant latency of about 50 ms for ratios above 1.
+    """
+    HOP, FADE, MATCH = 300, 120, 300
+    NEAR, FAR = 70, 560  # jump length in samples: 43 to 340 Hz
+
+    def __init__(self, ratio=1.0, vibrato_hz=0.0, vibrato_depth=0.0):
+        self.ratio, self.vibrato_hz, self.vibrato_depth = float(ratio), vibrato_hz, vibrato_depth
+        top = 1 + vibrato_depth
+        self.margin = int(max(ratio * top, 1.0) * (self.HOP + self.FADE)) + self.MATCH + 8
+        self.history = np.zeros(self.margin + 2 * self.FAR + 2 * self.HOP, dtype=np.float32)
+        self.read = float(len(self.history) - self.margin)
+        self.ready = np.zeros(0, dtype=np.float32)
+        self.clock = 0
+        taps = np.arange(-16, 17)
+        cut = min(0.5, 0.5 / max(1.0, ratio * top)) * 0.95
+        fir = 2 * cut * np.sinc(2 * cut * taps) * np.hamming(len(taps))
+        self.fir = (fir / fir.sum()).astype(np.float32)
+        self.tail = np.zeros(len(taps) - 1, dtype=np.float32)
+
+    def _interpolate(self, start, speed, count):
+        at = start + speed * np.arange(count)
+        base = at.astype(np.int64)
+        t = (at - base).astype(np.float32)
+        x = self.history
+        a, b, c, d = x[base - 1], x[base], x[base + 1], x[base + 2]
+        return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+
+    def _best_jump(self, least=0):
+        """Offset (samples, positive = back) where the past looks most like the present."""
+        here = int(self.read)
+        template = self.history[here:here + self.MATCH]
+        sign = 1 if self.ratio >= 1 else -1
+        if sign > 0:
+            region = self.history[here - self.FAR + 1:here - self.NEAR + self.MATCH]
+        else:
+            region = self.history[here + self.NEAR:here + self.FAR - 1 + self.MATCH]
+        scores = np.correlate(region, template, "valid")
+        energy = np.convolve(region ** 2, np.ones(self.MATCH, dtype=np.float32), "valid")
+        scores = scores / np.sqrt(energy + 1e-4)
+        if sign > 0 and least > self.NEAR:
+            scores[self.FAR - int(least):] = -np.inf  # a shorter jump would run out of input
+        best = int(np.argmax(scores))
+        return (self.FAR - 1 - best) if sign > 0 else -(self.NEAR + best)
+
+    def process(self, audio):
+        audio = np.asarray(audio, dtype=np.float32)
+        if abs(self.ratio - 1) < 0.005 and not self.vibrato_depth:
+            return audio
+        joined = np.concatenate([self.tail, audio])
+        self.tail = joined[-len(self.tail):]
+        fresh = np.convolve(joined, self.fir, "valid")
+        self.history = np.concatenate([self.history, fresh])
+        end = len(self.history)
+        out = [self.ready]
+        have = len(self.ready)
+        fade = np.linspace(0, 1, self.FADE, dtype=np.float32)
+        while have < len(audio):
+            speed = self.ratio
+            if self.vibrato_depth:
+                speed *= 1 + self.vibrato_depth * math.sin(2 * math.pi * self.vibrato_hz * self.clock / RATE)
+            jump = 0
+            if self.ratio >= 1:
+                short = self.read + self.margin - (end - (len(audio) - have))
+                if short > 0:
+                    jump = self._best_jump(min(short + 1, self.FAR - 1))
+            elif end - (len(audio) - have) - self.read > self.margin + self.FAR:
+                jump = self._best_jump()
+            block = self._interpolate(self.read - jump, speed, self.HOP)
+            if jump:
+                old = self._interpolate(self.read, speed, self.FADE)
+                block[:self.FADE] = old * (1 - fade) + block[:self.FADE] * fade
+            self.read += speed * self.HOP - jump
+            self.clock += self.HOP
+            out.append(block)
+            have += self.HOP
+        joined = np.concatenate(out)
+        self.ready = joined[len(audio):]
+        drop = min(int(self.read) - self.FAR - 4, end - self.margin - 2 * self.FAR)
+        if drop > 0:
+            self.history = self.history[drop:]
+            self.read -= drop
+        return joined[:len(audio)]
+
+
+class VoiceEffect:
+    """One character's sound. `settings` comes from phone/personas/voices.json:
+    pitch (semitones), vibrato [Hz, depth], robot (Hz, 0 = off), wobble [Hz, depth], gain."""
+
+    def __init__(self, settings=None):
+        s = settings or {}
+        vibrato = s.get("vibrato") or (0.0, 0.0)
+        self.shift = PitchShifter(2 ** (s.get("pitch", 0) / 12), vibrato[0], vibrato[1])
+        self.robot = float(s.get("robot", 0))
+        self.wobble = s.get("wobble") or (0.0, 0.0)
+        self.gain = float(s.get("gain", 1.0))
+        self.clock = 0
+        self.comb = np.zeros(int(RATE / self.robot) if self.robot else 1, dtype=np.float32)
+        self.level = 0.05
+
+    def process(self, audio):
+        y = self.shift.process(audio)
+        t = (self.clock + np.arange(len(y))) / RATE
+        self.clock += len(y)
+        if self.robot:
+            # A resonating tin can: comb filter at the robot's favourite note, plus a light buzz.
+            size = len(self.comb)
+            padded = np.concatenate([self.comb, y])
+            self.comb = padded[-size:]
+            y = 0.62 * y + 0.5 * padded[:len(y)]
+            y = y * (0.8 + 0.3 * np.sign(np.sin(2 * np.pi * self.robot / 2 * t)) * 0.6)
+        if self.wobble[1]:
+            y = y * (1 - self.wobble[1] * (0.5 + 0.5 * np.sin(2 * np.pi * self.wobble[0] * t)))
+        # Slow automatic level, so that every character is about equally loud.
+        rms = float(np.sqrt(np.mean(y ** 2)) + 1e-9)
+        if rms > 0.01:
+            self.level += 0.12 * (rms - self.level)
+        y = y * self.gain * min(4.0, 0.12 / max(self.level, 0.02))
+        return np.tanh(1.1 * y).astype(np.float32)
+
+
+def mouth_level(audio):
+    """0..1 for the mouth of the character on screen."""
+    rms = float(np.sqrt(np.mean(np.square(audio))) + 1e-9)
+    return round(min(1.0, max(0.0, (20 * math.log10(rms) + 46) / 32)), 3)

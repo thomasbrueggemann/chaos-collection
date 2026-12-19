@@ -1,0 +1,8 @@
+# Voice engine. Installed into the private venv when the phone connects; see phone/engine/real.py.
+mlx==0.32.4
+tokenizers>=0.21,<1
+numpy>=1.26,<3
+scipy>=1.13,<2
+soundfile>=0.13,<1
+huggingface-hub>=0.26,<2
+haru-speech-mlx @ https://github.com/higurashi-ai/Haru/archive/91b2450779f1afdf1a877d7e3ff08c519ab50995.zip#subdirectory=haru_mlx

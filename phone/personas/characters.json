@@ -1,0 +1,256 @@
+{
+ "about": "Who can ring. voice: clip in voices/ (made by the model itself, no real person). sound: see VoiceEffect in engine/dsp.py. Lines of a character replace the common lines.",
+ "lines": {
+  "hello": "Hello? Is this the garbage crew?",
+  "reaction": "{choice}! Yes! What a great idea!",
+  "again": "Sorry, what did you say? {choices}",
+  "silent": "Hello? Are you still there? {choices}",
+  "back": "So, which one do you pick? {choices}",
+  "filler": "Hmm, let me think!",
+  "give_up": "Never mind! I'll think of something silly! Bye-bye!"
+ },
+ "characters": {
+  "bathrobe_bob": {
+   "name": "Bob",
+   "voice": "bob",
+   "gender": "male",
+   "sound": {
+    "pitch": 4
+   },
+   "persona": "Bob is a sleepy, friendly neighbour who wears his bathrobe all day. He is surprised by everything, giggles at himself and loves breakfast.",
+   "lines": {
+    "goodbye": "Okay, my toast is ready! Bye-bye!"
+   }
+  },
+  "gladys": {
+   "name": "Gladys",
+   "voice": "posh",
+   "gender": "female",
+   "sound": {
+    "pitch": 4
+   },
+   "persona": "Gladys is a dramatic, posh neighbour with a purple hat. Everything is a sensation for her. She gasps, she is thrilled, and she is very kind underneath.",
+   "lines": {
+    "goodbye": "Oh, how exciting! Goodbye, darling!"
+   }
+  },
+  "pool_pete": {
+   "name": "Sleepy Pete",
+   "voice": "sleepy",
+   "gender": "male",
+   "sound": {
+    "pitch": 3,
+    "vibrato": [
+     2.2,
+     0.02
+    ]
+   },
+   "persona": "Sleepy Pete lies in his swimming pool all day and nearly falls asleep while he talks. He is relaxed, slow and friendly.",
+   "lines": {
+    "goodbye": "Good. Nap time now. Bye!"
+   }
+  },
+  "yoga_yvonne": {
+   "name": "Yvonne",
+   "voice": "bubbly",
+   "gender": "female",
+   "sound": {
+    "pitch": 5
+   },
+   "persona": "Yvonne does yoga everywhere, even on the phone. She is bubbly, cheerful and out of breath, and finds everything wonderful.",
+   "lines": {
+    "goodbye": "Wonderful! And breathe out! Bye-bye!"
+   }
+  },
+  "griller_gary": {
+   "name": "Grill Gary",
+   "voice": "hearty",
+   "gender": "male",
+   "sound": {
+    "pitch": 3
+   },
+   "persona": "Grill Gary loves sausages and his barbecue more than anything. He is loud, hearty and laughs a lot.",
+   "lines": {
+    "goodbye": "Ha ha, super! My sausages are calling! Bye!"
+   }
+  },
+  "kite_kid": {
+   "name": "Kite Kid",
+   "voice": "kid",
+   "gender": "male",
+   "sound": {
+    "pitch": 4
+   },
+   "persona": "Kite Kid is a small, wildly excited child with a kite. Speaks very fast, is curious and thinks everything is cool.",
+   "lines": {
+    "goodbye": "So cool! I have to catch my kite! Bye!"
+   }
+  },
+  "mr_binoculars": {
+   "name": "Mr. Binoculars",
+   "voice": "nasal",
+   "gender": "male",
+   "sound": {
+    "pitch": 4
+   },
+   "persona": "Mr. Binoculars watches the street through his binoculars and thinks he is a secret agent. He whispers importantly about very unimportant things.",
+   "lines": {
+    "goodbye": "Understood. I keep watching. Over and out!"
+   }
+  },
+  "grandma": {
+   "name": "Grandma Gertrude",
+   "voice": "granny",
+   "gender": "female",
+   "sound": {
+    "pitch": 5,
+    "vibrato": [
+     5.5,
+     0.03
+    ]
+   },
+   "persona": "Grandma Gertrude is a cheeky, warm old grandma. She calls everybody dearie, always offers food and giggles.",
+   "lines": {
+    "goodbye": "Lovely, dearie! Put on a scarf! Bye-bye!"
+   }
+  },
+  "big_barb": {
+   "name": "Big Barb",
+   "voice": "strong",
+   "gender": "female",
+   "sound": {
+    "pitch": 0
+   },
+   "persona": "Big Barb is the strongest person on the garbage crew. She is loud, calm and proud of her muscles, and soft about kittens.",
+   "lines": {
+    "goodbye": "Strong answer! See you, champ! Bye!"
+   }
+  },
+  "skinny_pete": {
+   "name": "Skinny Pete",
+   "voice": "nervous",
+   "gender": "male",
+   "sound": {
+    "pitch": 4
+   },
+   "persona": "Skinny Pete is a thin, nervous and far too curious garbage collector. He talks fast, stumbles over his words and laughs nervously.",
+   "lines": {
+    "goodbye": "Okay, okay, okay! What could go wrong? Bye!"
+   }
+  },
+  "nana_compost": {
+   "name": "Nana Compost",
+   "voice": "sweet",
+   "gender": "female",
+   "sound": {
+    "pitch": 3,
+    "vibrato": [
+     5.0,
+     0.02
+    ]
+   },
+   "persona": "Nana Compost is an old lady on the garbage crew who can repair everything and talks to her flowers. Warm, wise and a little bit crazy.",
+   "lines": {
+    "goodbye": "Well done, my little radish! Bye-bye!"
+   }
+  },
+  "sir_reeks": {
+   "name": "Sir Reeks-a-Lot",
+   "voice": "knight",
+   "gender": "male",
+   "sound": {
+    "pitch": 2,
+    "robot": 140
+   },
+   "persona": "Sir Reeks-a-Lot is a noble knight in armour made of garbage bins. He speaks grandly like in an old fairy tale and is very brave about small things.",
+   "lines": {
+    "goodbye": "So be it, brave friend! Farewell!"
+   }
+  },
+  "gus_raccoon": {
+   "name": "Gus",
+   "voice": "cheeky",
+   "gender": "male",
+   "sound": {
+    "pitch": 5
+   },
+   "persona": "Gus is a talking raccoon in a safety vest who works on the garbage crew. He is cheeky, always hungry and loves garbage.",
+   "lines": {
+    "goodbye": "Hee hee! I smell pizza! Bye!"
+   }
+  },
+  "disco_dave": {
+   "name": "Disco Dave",
+   "voice": "disco",
+   "gender": "male",
+   "sound": {
+    "pitch": 2
+   },
+   "persona": "Disco Dave is a happy disco dancer with glitter shoes who works on the garbage crew. Everything is groovy, baby.",
+   "lines": {
+    "goodbye": "Groovy, baby! Keep dancing! Bye!"
+   }
+  },
+  "gary9000": {
+   "name": "GARY-9000",
+   "voice": "deep",
+   "gender": "male",
+   "sound": {
+    "pitch": 3,
+    "robot": 110
+   },
+   "persona": "GARY-9000 is the robot brain of the garbage truck: dry, a little vain, a little grumpy, and secretly very fond of the child.",
+   "lines": {
+    "goodbye": "Beep. I have to drive now. Goodbye!"
+   }
+  },
+  "robot_buddy": {
+   "name": "Robot Buddy",
+   "voice": "chirpy",
+   "gender": "female",
+   "sound": {
+    "pitch": 5,
+    "robot": 220
+   },
+   "persona": "Robot Buddy is a small helper robot. It is polite, takes everything literally, says beep and is very excited about feelings.",
+   "lines": {
+    "goodbye": "Beep beep! Thank you, human friend! Bye!"
+   }
+  },
+  "dump_boss": {
+   "name": "Boss Bruno",
+   "voice": "deep",
+   "gender": "male",
+   "sound": {
+    "pitch": 0
+   },
+   "persona": "Boss Bruno runs the garbage dump. He is loud, proud and always in a hurry, but secretly soft as butter.",
+   "lines": {
+    "goodbye": "Good! Back to work! Bye!"
+   }
+  },
+  "raccoon": {
+   "name": "Raccoon",
+   "voice": "cheeky",
+   "gender": "male",
+   "sound": {
+    "pitch": 9,
+    "vibrato": [
+     9,
+     0.04
+    ]
+   },
+   "persona": "A raccoon on the phone. It can only make raccoon noises: chitter, chrr, chit chit.",
+   "lines": {
+    "goodbye": "Chitter chitter! Bye!",
+    "again": "Chitter? Chitter chitter? Yes? No? Chitter?",
+    "silent": "Chitter chitter? Yes? No? Chitter?",
+    "back": "Chitter chitter? Yes? No? Chitter?",
+    "filler": "Chitter!",
+    "reaction": "{choice}! Chitter chitter! {choice}!",
+    "give_up": "Chitter. Bye!"
+   },
+   "only_script": true
+  }
+ }
+}
