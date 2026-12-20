@@ -25,6 +25,8 @@ struct Args {
   float botSeconds = 0;        // windowed bot run length (exit by itself)
   bool phoneFake = false;      // pretend phone: P picks up, 1-3 choose (bots and headless runs answer by themselves)
   std::string keys;            // hidden runs: a file with scripted keyboard and mouse input (see tests/menus/)
+  float bench = 0;             // --bench SECONDS: measure a scene picture by picture in a hidden window
+  bool benchPaced = false;     // ... at 60 pictures per second with the sound card running (silently)
   bool practice = false;       // straight into the practice yard
   bool help = false;
   int kid = 0;

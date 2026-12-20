@@ -144,6 +144,9 @@ class Gfx {
   // hooks for later graphics passes
   std::function<void(Gfx&, Camera3D, const Target&)> shadowPassHook;
   std::function<void(Gfx&, const Target&, Rectangle dst)> postHook;
+  // a stand-in for the window (benchmarks at sizes this display does not have): lw x lh units drawn into pw x ph pixels
+  void setScreen(int lw, int lh, int pw, int ph);
+  void toScreen();                     // what follows goes to the window, or to its stand-in
   // targets
   Target makeTarget(int w, int h, bool hdr, int samples = 0);
   void freeTarget(Target& t);
@@ -158,6 +161,7 @@ class Gfx {
   float fadeSpheres[8][4] = {}; int nFadeSpheres = 0;   // whole objects (xyz centre, w radius) that dither away completely
 
  private:
+  Target out_; int outW_ = 0, outH_ = 0;
   static constexpr int INST_W = 2048, INST_H = 128;   // 65536 instances per view
   unsigned instTex_[4] = {0, 0, 0, 0};
   int instIdx_ = 0;

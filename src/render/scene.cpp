@@ -5,6 +5,7 @@
 #include "render/secrets_props.hpp"
 #include "render/wonders_props.hpp"
 #include "render/phone_fx.hpp"
+#include "core/prof.hpp"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -803,11 +804,11 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   // 3D pass
   Gfx& gg = g_;
   double tb = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
-  buildMs = tb - tStart;
+  buildMs = tb - tStart; prof::cur[prof::Build] += buildMs;
   if (gg.shadowPassHook) gg.shadowPassHook(gg, cam, t);
   gg.shadowPass(game.pl[std::clamp(viewPlayer, 0, 1)].pos * 0.f + cam.target, c.camFwd, t.w, t.h);
   auto NOW = []() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
-  double c0 = NOW();
+  double c0 = NOW(); prof::cur[prof::Shadow] += c0 - tb;
   BeginTextureMode(t.rt());
   double c1 = NOW();
   const Color sky = mixcol(m.skyHorizon, m.skyTop, 0.0f);
@@ -828,7 +829,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   gg.resolve(t);
   gpuMark("resolve");
   double c4 = NOW();
-  stage[0] += c1 - c0; stage[1] += c2 - c1; stage[2] += c3 - c2; stage[3] += c4 - c3; stageN++;
+  stage[0] += c1 - c0; stage[1] += c2 - c1; stage[2] += c3 - c2; stage[3] += c4 - c3; stageN++; prof::cur[prof::World] += c4 - c0;
 }
 
 void Scene::renderStage(const Target& t, const Camera3D& cam, const std::function<void(DrawCtx&)>& fn, Color skyTop, Color skyBot, const std::function<void(int, int)>& skyFx) {

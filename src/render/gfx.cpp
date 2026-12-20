@@ -784,6 +784,15 @@ void Gfx::resolve(const Target& t) {
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
+void Gfx::setScreen(int lw, int lh, int pw, int ph) { outW_ = lw; outH_ = lh; out_ = makeTarget(pw, ph, false, 0); }
+
+void Gfx::toScreen() {
+  if (!out_.fbo) return;
+  rlDrawRenderBatchActive();
+  rlEnableFramebuffer(out_.fbo); rlViewport(0, 0, out_.w, out_.h);
+  rlMatrixMode(RL_PROJECTION); rlLoadIdentity(); rlOrtho(0, outW_, outH_, 0, 0.0, 1.0); rlMatrixMode(RL_MODELVIEW); rlLoadIdentity();
+}
+
 void Gfx::blurPass(Target& src, Target& dst, V2 dir) {
   BeginTextureMode(dst.rt());
   BeginShaderMode(blurShader_);
@@ -830,6 +839,7 @@ void Gfx::drawTargetToScreen(const Target& t, Rectangle dst, float flash, float 
     blurPass(B.eighth, B.eighthB, V2{2.5f, 0}); blurPass(B.eighthB, B.eighth, V2{0, 2.5f});
   }
   gpuMark("bloom");
+  toScreen();
   float vig = L.vignette;
   float bl = doBloom ? L.bloom : 0.f;
   float ss = (quality.ssao ? 1.f : 0.f) * 0.85f;

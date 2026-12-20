@@ -2,6 +2,7 @@
 #include <set>
 // The windowed application: screens, input routing, the fixed-step loop, rendering of viewports.
 #include "app/args.hpp"
+#include "app/bench.hpp"
 #include "app/config.hpp"
 #include "audio/audio.hpp"
 #include "input/input.hpp"
@@ -84,6 +85,7 @@ class App {
   float pixelScale() const;
   int W = 1280, H = 720;
   bool quit = false;
+  Bench bench;
   int winBackW = 0, winBackH = 0;
   double aqSum = 0; int aqN = 0;
   void autoQuality(double ms);

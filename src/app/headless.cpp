@@ -22,6 +22,8 @@ Args parseArgs(int argc, char** argv) {
     else if (s == "--phone-fake") a.phoneFake = true;
     else if (s == "--practice") a.practice = true;
     else if (s == "--keys") a.keys = next();
+    else if (s == "--bench") a.bench = (float)std::atof(next("30").c_str());
+    else if (s == "--bench-paced") a.benchPaced = true;
     else if (s == "--no-audio") a.noAudio = true;
     else if (s == "--fullscreen") a.fullscreen = true;
     else if (s == "--seed") a.seed = (uint64_t)std::atoll(next("1").c_str());

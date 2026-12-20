@@ -3,6 +3,7 @@
 #include "app/guide.hpp"
 #include "app/window.hpp"
 #include "render/gfx.hpp"
+#include "core/prof.hpp"
 #include "rlgl.h"
 #include <algorithm>
 #include <chrono>
@@ -21,6 +22,7 @@ static double nowMs() { return std::chrono::duration<double, std::milli>(std::ch
 static Color C(int r, int g, int b, int a = 255) { return Color{(unsigned char)r, (unsigned char)g, (unsigned char)b, (unsigned char)a}; }
 
 float App::pixelScale() const {
+  if (args.bench > 0) return args.hidpi == 1 ? 2.f : 1.f;
   float dpi = GetWindowScaleDPI().x;
   if (dpi < 1.f) dpi = 1.f;
   return dpi * (float)cfg.renderScale / 100.f;
@@ -62,7 +64,7 @@ void App::toggleFullscreen() {
 }
 
 bool App::init() {
-  bool shots = !args.outDir.empty();
+  bool shots = !args.outDir.empty() || args.bench > 0;
   std::string dir = args.configDir.empty() ? defaultConfigDir() : args.configDir;
   if (!shots || !args.configDir.empty()) mkdir(dir.c_str(), 0755);
   // hidden runs and bots never touch the player's own settings: without a folder of their own they start fresh and save nothing
@@ -74,15 +76,17 @@ bool App::init() {
   if (args.quality >= 0) cfg.quality = std::clamp(args.quality, 0, 3);
   if (args.renderScale > 0) cfg.renderScale = std::clamp(args.renderScale, 50, 200);
   unsigned flags = FLAG_WINDOW_RESIZABLE;
-  bool hidpi = args.hidpi < 0 ? !shots : args.hidpi == 1;
+  if (args.bench > 0) { args.vsyncOff = true; cfg.qualityAuto = false; }
+  bool hidpi = args.bench > 0 ? false : args.hidpi < 0 ? !shots : args.hidpi == 1;
   if (hidpi) flags |= FLAG_WINDOW_HIGHDPI;
   if (!args.vsyncOff && !shots) flags |= FLAG_VSYNC_HINT;
   if (shots) flags |= FLAG_WINDOW_HIDDEN;
   SetConfigFlags(flags);
-  openWindow(args.width, args.height, "CHAOS COLLECTION", !shots, flags);   // never asks the OS for a window it cannot place (see window.hpp)
+  openWindow(args.bench > 0 ? 1280 : args.width, args.bench > 0 ? 720 : args.height, "CHAOS COLLECTION", !shots, flags);   // never asks the OS for a window it cannot place (see window.hpp)
   if (!IsWindowReady()) return false;
   SetExitKey(0);
   W = GetScreenWidth(); H = GetScreenHeight();
+  if (args.bench > 0) { W = args.width; H = args.height; }
   if (args.vsyncOff || shots) SetTargetFPS(0);
   if (args.fullscreen) toggleFullscreen();
   ui::initFont();
@@ -95,12 +99,13 @@ bool App::init() {
     if (const char* e = std::getenv("CC_Q_TUFTS")) q.tufts = std::atoi(e);
     if (const char* e = std::getenv("CC_Q_LIGHTS")) q.maxLights = std::atoi(e);
     gfx.setQuality(q); }
+  if (args.bench > 0) gfx.setScreen(W, H, (int)(W * pixelScale()), (int)(H * pixelScale()));   // a picture of any size, also one larger than this display
   scene = std::make_unique<Scene>(gfx);
   input.useKeyboard = true;
   input.init(&cfg);
-  bool audioOk = audio.init(!args.noAudio && !shots);
+  bool audioOk = audio.init(!args.noAudio && (!shots || args.benchPaced));
   (void)audioOk;
-  audio.master = cfg.master; audio.musicVol = cfg.music; audio.sfxVol = cfg.sfx; audio.musicOn = cfg.musicOn;
+  audio.master = args.bench > 0 ? 0.f : cfg.master; audio.musicVol = cfg.music; audio.sfxVol = cfg.sfx; audio.musicOn = cfg.musicOn;
   audio.applyVolumes();
   // stage game for title/garage truck drawing
   GameCfg gc; gc.seed = 3; gc.shift = 1; gc.style = cfg.style;
@@ -178,22 +183,23 @@ int App::run() {
   auto t0 = std::chrono::steady_clock::now();
   double sumMs = 0, maxMs = 0; long frames = 0; std::vector<float> frameMs;
   std::vector<float> shots = args.shots;
-  bool scripted = !args.outDir.empty();
+  bool scripted = !args.outDir.empty() || args.bench > 0;
   float scriptClock = 0;
   size_t nextShot = 0;
   float botExit = args.botSeconds;
   while (!quit && !WindowShouldClose()) {
     auto f0 = std::chrono::steady_clock::now();
     float dt = scripted ? 1.f / 60.f : std::min(GetFrameTime(), 0.1f);
-    W = GetScreenWidth(); H = GetScreenHeight();
+    if (args.bench > 0) bench.begin(); else { W = GetScreenWidth(); H = GetScreenHeight(); }
     if (!scripted && (IsKeyPressed(KEY_F11) || ((IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT)) && IsKeyPressed(KEY_ENTER)))) { toggleFullscreen(); W = GetScreenWidth(); H = GetScreenHeight(); }
     timeS += dt;
     if (!args.keys.empty()) scriptFrame(dt);
     focusFrame(dt);
     input.poll();
     frame(dt);
+    if (args.bench > 0) { bench.end(game.t, gfx.drawCalls, gfx.instances, args.benchPaced); if ((scriptClock += dt) >= args.bench) quit = true; }
     // screenshots at scene times
-    if (scripted) {
+    else if (scripted) {
       scriptClock += dt;
       float tnow = (screen == Screen::Play && !shotByScreenT) ? game.t - sceneT0 : screenT;
       if (nextShot < shots.size() && tnow >= shots[nextShot]) {
@@ -214,7 +220,8 @@ int App::run() {
     if (frames == 45) if (const char* lp = std::getenv("CC_LIVESHOT")) { Image img = LoadImageFromScreen(); ExportImage(img, lp); UnloadImage(img); }   // dev: grab the live window (checks window fitting)
   }
   double total = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-  if ((args.botSeconds > 0 || scripted) && frames > 21)
+  if (args.bench > 0) bench.report(args.scene + " shift " + std::to_string(args.shift), (int)(W * pixelScale()), (int)(H * pixelScale()));
+  else if ((args.botSeconds > 0 || scripted) && frames > 21)
   {
     std::sort(frameMs.begin(), frameMs.end());
     double p99 = frameMs.empty() ? 0 : frameMs[(size_t)(frameMs.size() * 0.99)];
@@ -249,7 +256,7 @@ void App::frame(float dt) {
     case Screen::Wizard: wizardFrame(dt); break;
     case Screen::Phone: phoneFrame(dt); break;
   }
-  audio.update(dt);
+  { prof::Scope p(prof::Sound); audio.update(dt); }
 }
 
 // ---------------------------------------------------------------- play
@@ -257,7 +264,7 @@ void App::startShift(int shift) {
   GameCfg gc;
   gc.night = nextNight; nextNight = 0;                       // goals: a night shift (endless extra shifts after the third)
   gc.seed = args.seed != 1 ? args.seed : (uint64_t)(GetTime() * 1000.0) % 100000 + 7;
-  if (!args.outDir.empty()) gc.seed = args.seed;
+  if (!args.outDir.empty() || args.bench > 0) gc.seed = args.seed;
   gc.shift = shift; gc.difficulty = cfg.difficulty; gc.chaos = args.chaos; gc.style = cfg.style;
   gc.solo = buddyMode; gc.secretsFound = cfg.secretMask();
   // shift twists: from the second shift of a session on (and always on a night shift), never the same as last time; --twist N forces one
@@ -396,7 +403,8 @@ void App::playFrame(float dt) {
   if (desk.frozen()) {
     scene->update(game, 0.f);          // nothing moves while somebody is on the phone
   } else if (!paused) {
-    stepSim(dt);
+    { prof::Scope p(prof::Sim); stepSim(dt); }
+    prof::Scope p(prof::Fx);
     secretsSync();
     scene->consume(game, game.events);
     presentEvents(dt);
@@ -410,11 +418,12 @@ void App::playFrame(float dt) {
   audioFrame(dt);
   double pt1 = nowMs();
   BeginDrawing();
+  gfx.toScreen();
   ClearBackground(C(20, 15, 40));
   if (desk.closeup()) drawCallScene(dt); else { drawPlay(desk.frozen() ? 0.f : dt); drawPhoneOverlay(dt); }
   if (paused) drawPause();
   double pt2 = nowMs();
-  endDrawing();
+  { prof::Scope p(prof::Swap); endDrawing(); }
   gpuMark("frame");
   double pt3 = nowMs();
   g_prof.v[0] += pt1 - pt0; g_prof.v[1] += pt2 - pt1; g_prof.v[2] += pt3 - pt2; g_prof.n++;
@@ -527,13 +536,15 @@ void App::drawPlayInner(float dt) {
     scene->render(game, tgt[v], cam, viewPl[v]);
     double q1 = nowMs();
     float damage = game.tr.panic ? 0.6f : clampf(1.f - game.tr.stab / 40.f, 0.f, 0.5f);
-    gfx.drawTargetToScreen(tgt[v], r, scene->flash, damage, 0.f, v);
+    { prof::Scope p(prof::Post); gfx.drawTargetToScreen(tgt[v], r, scene->flash, damage, 0.f, v); }
+    prof::Scope ph(prof::Hud);
     ui::setGlyphs(glyphsFor(input.find(game.pl[viewPl[v]].dev)));   // every half shows the buttons of its own player
     ui::drawView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     ui::drawClearView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     rlDrawRenderBatchActive(); gpuMark("hud");
     g_prof.v[3] += q1 - q0; g_prof.v[5] += scene->buildMs;  g_prof.v[4] += nowMs() - q1;
   }
+  prof::Scope ph(prof::Hud);
   if (n == 2) drawDivider(rv[0], rv[1]);
   if (practiceOn) { drawPractice(rv, n, viewPl); return; }
   shareGlyphs();
