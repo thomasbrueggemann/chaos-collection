@@ -36,7 +36,7 @@ for (const rate of [48000, 44100, 24000, 16000]) {
       const o = [new Float32Array(128)];
       p.process([], [o]); out.push(...o[0]);
     }
-    const r = quality(out.slice(Math.round(rate * 0.2), Math.round(rate * 1.2)), f, rate);
+    const r = quality(out.slice(Math.round(rate * 0.5), Math.round(rate * 1.5)), f, rate);
     check(p.dry === 0 && r.snr > 38 && Math.abs(r.amplitude - 0.488) < 0.03, `speaker    ${rate} Hz, ${f} Hz tone: ran dry ${p.dry}x, ${r.snr.toFixed(0)} dB clean, level ${r.amplitude.toFixed(3)}`);
   }
 }
@@ -55,6 +55,19 @@ for (const rate of [48000, 44100, 24000, 16000]) {
     if (t > 10 && t < 39) late += p.dry - before;
   }
   check(late <= 2, `stuttering line: ran dry ${late}x in 29 s after settling, safety margin ${(p.margin * 1000).toFixed(0)} ms`);
+}
+// home Wi-Fi: every few seconds nothing arrives for 200 ms, then everything at once
+{
+  const { playback } = load(48000);
+  const p = new playback();
+  let dry = 0;
+  for (let t = 0, n = 0; t < 39; t += 128 / 48000) {
+    const stalled = t % 3 > 1 && t % 3 < 1.2;
+    while (!stalled && n < 300 && n * 3200 / 24000 <= t) { p.port.onmessage({ data: new Int16Array(3200).buffer }); n++; }
+    p.process([], [[new Float32Array(128)]]);
+    dry = p.dry;
+  }
+  check(dry === 0, `pauses of 200 ms in the Wi-Fi: ran dry ${dry}x`);
 }
 // a pile of audio must shrink by itself
 {

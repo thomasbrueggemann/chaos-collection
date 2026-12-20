@@ -1,14 +1,9 @@
-"""Haru as an actor: listens all the time, speaks only lines that have been checked.
+"""Haru as an actor: speaks only lines that have been checked.
 
-Haru's input at every 133 ms frame is the sum of its own last text token, its own last sound
-(a latent) and the caller's sound. That allows three things used here:
-
-- `Take`: writing our words into the text stream makes the character say them in its own
-  voice. A take is made faster than real time, on a copy of the conversation, and kept as
-  tokens and latents (a `Clip`). Takes that come out wrong are never heard.
-- `Take` without words: Haru answers freely to what it has heard, one short sentence.
-- `Live`: the conversation itself. It plays clips by feeding their tokens and latents, so
-  Haru knows exactly what it has said and goes on listening meanwhile (full duplex).
+Haru's input at every 133 ms frame is the sum of its own last text token, its own last sound (a latent) and the
+caller's sound. Writing our words into the text stream makes the character say them in its own voice. A `Take` is
+made faster than real time, on a copy of the state after the character's card and voice, and kept as tokens and
+latents (a `Clip`). Takes that come out wrong are never heard.
 
 Built on haru_mlx (Apache-2.0). Everything runs on the thread that loaded the model.
 """
@@ -26,7 +21,6 @@ from haru_mlx.models.haru import HaruModel
 from haru_mlx.prompt import build_prompt, silence_latent
 from tokenizers import Tokenizer
 
-from .safety import unwanted
 
 FRAME = 3200
 QUIET = 0.004         # rms below this counts as silence
@@ -98,6 +92,7 @@ class Clip:
     text: str = ""
     errors: float = 0.0     # word errors of a transcription of the sound
     sound: object = None    # finished 24 kHz int16 samples instead of latents (animals)
+    ready: object = None    # the finished sound as it goes out: float32, whole frames
 
     def sentence_starts(self):
         """Frames at which a new sentence begins, where one can stop without cutting anything off."""
@@ -209,42 +204,6 @@ class Take:
     def so_far(self):
         return self._clip(" ".join(text for text, _, _ in self.phrases))
 
-    def answer(self, longest=14):
-        """Generator. Haru's own reply: one sentence, or None if it came to no good end."""
-        ids, text, voiced, quiet, waited, done = [], "", 0, 0, 0, False
-        token = self.eop
-        for _ in range(60):
-            rms = self._frame(token)
-            yield
-            voiced, quiet = (voiced + 1, 0) if rms >= QUIET else (voiced, quiet + 1)
-            if done:
-                waited += 1
-                if quiet >= 1 and waited >= 2 and voiced >= 0.45 * len(text) / LETTERS_PER_FRAME:
-                    text = text.strip()
-                    self.phrases.append((text, 0, len(self.frames)))
-                    return self._clip(text)
-                if waited > len(text) / LETTERS_PER_FRAME + 8:
-                    return None
-                token = self.pad
-                continue
-            if quiet >= 9:
-                return None
-            scores = self._scores()
-            if not ids or token == self.eop:
-                scores[self.silent_ids] = -mx.inf
-            gumbel = mx.random.gumbel(scores.shape, key=self._random())
-            best = mx.argpartition(-scores, kth=24)[:25]
-            token = int(best[mx.argmax(scores[best] / self.temperature + gumbel[best])])
-            if token in (self.pad, self.eop):
-                continue
-            ids.append(token)
-            text = self.model.tokenizer.decode(ids, skip_special_tokens=False)
-            if unwanted(text) or len(text.split()) > longest:
-                return None
-            done = text.rstrip()[-1:] in ("?", "!", ".") and len(text.split()) >= 2 \
-                and not re.search(r"\b(Mr|Mrs|Dr)\.$", text.strip())
-        return None
-
     def _clip(self, text):
         """Cut long pauses and find out when each word is heard."""
         keep, quiet = [], 3
@@ -270,30 +229,6 @@ class Take:
             if index in kept:
                 tokens.append(late.pop(0) if late else self.pad)
         return Clip(tokens, np.stack([self.frames[i][1] for i in keep]), words, text)
-
-
-class Live:
-    """The conversation the caller is in. One `step` per 133 ms."""
-
-    def __init__(self, model, state):
-        from haru_mlx.models.vibevoice_codec import CodecStream
-        self.model, self.state = model, state
-        self.codec = CodecStream(model.codec)
-        self.silence = silence_latent(model.codec)[None, None]
-        self.pad = model.config.pad_token_id
-        self.key = mx.random.key(1)
-
-    def step(self, microphone, token=None, latent=None):
-        """Plays one frame (or silence) and hears one. Returns 3200 samples."""
-        model = self.model
-        self.key, key = mx.random.split(self.key)
-        self.codec.feed(mx.array(microphone))
-        user = model.codec.sample(self.codec.pop(), key)
-        now = self.silence if latent is None else mx.array(latent)[None, None]
-        audio = self.codec.decode(now)[0]
-        advance(model, self.state, self.pad if token is None else token, now, user)
-        mx.eval(audio, self.state.arrays(), self.codec.arrays())
-        return np.clip(np.array(audio, dtype=np.float32), -1, 1) if latent is not None else np.zeros(FRAME, dtype=np.float32)
 
 
 class Chooser:

@@ -22,11 +22,16 @@ const CAST = {
   kite:     { body: '#78c8eb', top: 'shirt', c: '#ffdc28', girth: 0.9, eyes: [44, 37], hat: 'spikes', hatC: '#ffaa28', glove: '#78c8eb' },
   binoc:    { body: '#f0b4c8', top: 'shirt', c: '#78a050', girth: 0.84, eyes: [33, 40], hat: 'cap', hatC: '#3c6e46', glove: '#f0b4c8', extra: 'strap' },
   boss:     { body: '#d98a5a', top: 'suit', c: '#3d4a78', girth: 1.26, eyes: [33, 38], hat: 'hard', hatC: '#ffd728', glove: '#d98a5a', extra: 'moustache' },
+  donut:    { body: '#96684c', top: 'suit', c: '#3a5ccd', girth: 1.16, eyes: [38, 33], hat: 'cap', hatC: '#263e8c', bobble: '#ff82b9', glove: '#fafaff' },
+  zelda:    { body: '#f6d0ac', top: 'vest', c: '#5caa54', girth: 0.95, eyes: [39, 35], hat: 'curls', hatC: '#e2602e', glove: '#f6d0ac' },
+  flash:    { body: '#fad696', top: 'suit', c: '#b08a5a', girth: 0.78, eyes: [44, 38], hat: 'bucket', hatC: '#a07a4c', glove: '#fafafa' },
+  harry:    { body: '#f4b08c', top: 'apron', c: '#e84238', girth: 1.26, eyes: [34, 38], hat: 'chef', hatC: '#fafafa', glove: '#f4b08c' },
   raccoon:  { body: '#8e8e9e', top: 'none', c: '#8e8e9e', girth: 0.96, eyes: [40, 33], hat: 'none', glove: '#4b4b5c', extra: 'coon' },
   gary:     { robot: 'truck' },
   buddy:    { robot: 'bot' },
 };
 const ALIAS = [
+  [/donut|police/, 'donut'], [/zelda|zoo/, 'zelda'], [/flash|news/, 'flash'], [/hungry|harry/, 'harry'],
   [/grill|bbq/, 'griller'], [/gary|9000|truck/, 'gary'], [/buddy|robot/, 'buddy'], [/boss|dump_?b|mayor/, 'boss'], [/gus/, 'gus'],
   [/raccoon|racoon/, 'raccoon'], [/grandma|granny|oma/, 'grandma'], [/nana|compost/, 'nana'], [/barb/, 'barb'],
   [/pool/, 'pool'], [/pete|moss/, 'pete'], [/reek|knight/, 'reeks'], [/dave|disco/, 'dave'], [/gladys|gnome/, 'gladys'],

@@ -13,7 +13,7 @@ struct Game;
 
 // Who rings. Neighbours share ResKind's order so the look can be derived directly.
 enum class Caller : int { Bob, Gladys, PoolPete, Yvonne, Griller, KiteKid, Binoculars, Grandma,
-  Barb, SkinnyPete, Nana, Reeks, Gus, Dave, Gary, Buddy, Boss, Raccoon, COUNT };
+  Barb, SkinnyPete, Nana, Reeks, Gus, Dave, Gary, Buddy, Boss, Raccoon, Police, Zoo, Reporter, Hungry, COUNT };
 struct CallerDef { const char* id; const char* name; const char* color; };
 const CallerDef& callerDef(Caller c);
 
@@ -22,10 +22,11 @@ const CallerDef& callerDef(Caller c);
 enum class PhFx : int { Bandage, Straw, TugOut, DuckBrigade, Marshmallow, Cake, GnomesHome, GeraldBoss, GnomeArmy,
   Parade, GooseHelpers, GooseKing, Tape, Balloons, GroupHug, Holiday, Karaoke, Love, PancakeRain, Jumper, Lullaby,
   DuckHats, GiantDuck, BubbleBath, Confetti, Flowers, Socks, RaccoonCrew, RaccoonDisco, PizzaRain,
-  Wedding, FridgeDance, Moustaches, RedCarpet, Sheep, Crowns, COUNT };
+  Wedding, FridgeDance, Moustaches, RedCarpet, Sheep, Crowns,
+  AllFine, Police, Penguins, PenguinCrew, PenguinDisco, SuperStar, GateOpen, Magnet, COUNT };
 constexpr int PHFX_COUNT = (int)PhFx::COUNT;
 
-enum class Hat : int { None, Duck, Bobble, Nightcap, Bandage, Crown, Party, Pancake, Hard, Marching, Moustache, Straw };
+enum class Hat : int { None, Duck, Bobble, Nightcap, Bandage, Crown, Party, Pancake, Hard, Marching, Moustache, Straw, Police };
 
 struct CallOption {
   const char* id;
@@ -44,11 +45,12 @@ struct Situation {
   const char* about;       // the fixed part of the facts for the voice model
   std::vector<CallOption> options;
 };
-enum Sit : int { SIT_BIN, SIT_FIRE, SIT_GNOME, SIT_GOOSE, SIT_WOBBLY, SIT_GARY, SIT_PANCAKE, SIT_DUCKS, SIT_BUTTON, SIT_RACCOON, SIT_ROBOT, SIT_MAYOR, SIT_COUNT };
+enum Sit : int { SIT_BIN, SIT_FIRE, SIT_GNOME, SIT_GOOSE, SIT_WOBBLY, SIT_GARY, SIT_PANCAKE, SIT_DUCKS, SIT_BUTTON, SIT_RACCOON, SIT_ROBOT, SIT_MAYOR,
+  SIT_POLICE, SIT_ZOO, SIT_NEWS, SIT_PIZZA, SIT_COUNT };   // SIT_NEWS: answered with a photo of the TV (or by talking)
 const Situation& situation(int i);
 
 // Little helpers and spectators that arrive because of a decision. They never bump into anybody.
-enum class ExKind : int { Medic, Ambulance, Goose, Duckling, DuckEngine, Gnome, Raccoon, Fridge, Sheep, GiantDuck, Person, COUNT };
+enum class ExKind : int { Medic, Ambulance, Goose, Duckling, DuckEngine, Gnome, Raccoon, Fridge, Sheep, GiantDuck, Person, Penguin, PoliceCar, COUNT };
 enum class ExJob : int { Parade, Circle, Fetch, Dance, Drive, Stand, Hug, Leave };
 struct Extra {
   bool alive = true;

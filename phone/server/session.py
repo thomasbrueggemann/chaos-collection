@@ -17,7 +17,7 @@ import time
 
 LANG = "en"                # a fixed field of the protocol
 HARD_LIMIT = 90            # the engine ends calls itself after 75 s; this is for an engine that doesn't
-AFTER_CHOICE = 20          # seconds the character gets to react to a tapped option
+AFTER_CHOICE = 60          # seconds for the reaction and the chat after a tapped option
 LOST_GRACE = 4             # a phone that drops out during a call may come back this fast
 SILENT_LIMIT = 5           # the page talks to us every second during a call
 TAKEOVER_AFTER = 10        # another phone may take over when the first has been gone this long
@@ -54,7 +54,8 @@ def _clean_ring(message):
     except (TypeError, ValueError):
         seconds = 20.0
     return {"id": number, "character": _text(message.get("character"), 64), "name": _text(message.get("name"), 64),
-            "color": color, "situation": _text(message.get("situation"), 64), "options": options, "seconds": seconds}
+            "color": color, "situation": _text(message.get("situation"), 64), "options": options, "seconds": seconds,
+            "photo": message.get("photo") is True}
 
 
 def _clean_context(value):

@@ -129,9 +129,12 @@ packages, then the voice model after the phone has connected) and at least 5 GB 
 `~/Library/Application Support/ChaosCollection/phone`; delete that folder to get rid of it. Nothing is installed system-wide.
 
 **On the call**: say what you want, or tap a picture on the phone. START (or the red button on the phone) hangs up.
+After you have chosen they answer what you say, so chat with them a little. The police may ask whether everything is fine in your
+street: think about it before you say yes. The reporter wants a **photo of your TV**: tap *Take the photo!*, point the phone at one of
+the three pictures and snap. Your photo lands on the front page (and stays on your phone).
 Everybody speaks English. Settings > PHONE CALLS switches the feature off.
 
-**Privacy**: the voice runs on your computer. What you say travels only between phone and computer in your own network, encrypted; it is
+**Privacy**: the voice runs on your computer. Photos never leave the phone. What you say travels only between phone and computer in your own network, encrypted; it is
 not recorded, not written to disk and not logged. The page is reachable only with the secret address in the code, which changes with
 every start. The server starts with the PHONE screen and ends with the game.
 

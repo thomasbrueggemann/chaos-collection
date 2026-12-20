@@ -9,6 +9,7 @@ const eyes = (x, y, r = 11) => `<g ${s(4)}><circle cx="${x}" cy="${y}" r="${r}" 
 export const ICONS = {
   pickup: svg('0 0 100 100', `<path d="${HANDSET}" fill="#fff"/><path d="M62 12 C78 16 88 26 91 40 M60 29 C68 31 73 36 75 43" ${W}/>`),
   hangup: svg('0 0 100 100', `<path d="M8 60 C10 34 90 34 92 60 L90 73 L68 69 L66 55 C56 51 44 51 34 55 L32 69 L10 73Z" fill="#fff"/>`),
+  camera: svg('0 0 100 100', `<path d="M10 30 H30 L38 16 H62 L70 30 H90 V82 H10Z" fill="#fff" ${W}/><circle cx="50" cy="55" r="16" fill="#8fe6ff" ${W}/>`),
   mic: svg('0 0 100 100', `<rect x="35" y="8" width="30" height="52" rx="15" fill="#fff"/><path d="M20 44 C20 84 80 84 80 44 M50 74 V92 M34 92 H66" ${W}/>`),
   micoff: svg('0 0 100 100', `<rect x="35" y="8" width="30" height="52" rx="15" fill="#fff"/><path d="M20 44 C20 84 80 84 80 44 M50 74 V92 M34 92 H66" ${W}/><path d="M14 14 L86 88" stroke="${I}" stroke-width="20" stroke-linecap="round"/><path d="M14 14 L86 88" stroke="#ff5560" stroke-width="10" stroke-linecap="round"/>`),
   sound: svg('0 0 100 100', `<path d="M10 37 H28 L52 16 V84 L28 63 H10Z" fill="#fff"/><path d="M66 34 C75 44 75 56 66 66 M78 22 C95 40 95 60 78 78" ${W}/>`),

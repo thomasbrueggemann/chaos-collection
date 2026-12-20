@@ -50,14 +50,14 @@ async def one_call(engine, call, answers, index=0, button=None, echo=None, over=
     ready_at = time.perf_counter() - picked_up
     session.trace = []
     if broken:      # after so many beats the voice model fails
-        step, beats = session.session.step, []
+        step, beats = session._speak, []
 
-        def breaks(*args):
+        def breaks():
             beats.append(1)
             if len(beats) > broken:
                 raise RuntimeError("test")
-            return step(*args)
-        session.session.step = breaks
+            return step()
+        session._speak = breaks
     state = {"over": False, "character": [], "child": [], "said": "", "quiet": 0.0, "answered_at": None, "decision": None,
              "decided_at": None, "first_sound": None, "opening_done": None, "events": [], "words": [],
              "answers": [], "marks": {"child_start": [], "child_end": [], "audio": [], "decision": None, "ready": ready_at, "picked_up": picked_up}}

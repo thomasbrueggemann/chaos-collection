@@ -69,6 +69,18 @@ void decisionIcon(PhFx f, float cx, float cy, float r, float t) {
     case PhFx::RedCarpet: P.t(-0.2f, -0.6f, 0.2f, -0.6f, -0.85f, 0.9f, red); P.t(0.2f, -0.6f, 0.85f, 0.9f, -0.85f, 0.9f, red); P.l(-0.2f, -0.6f, -0.85f, 0.9f, 0.07f, gold); P.l(0.2f, -0.6f, 0.85f, 0.9f, 0.07f, gold); for (int s = -1; s <= 1; s += 2) { P.l(s * 0.75f, -0.3f, s * 0.75f, 0.45f, 0.1f, gold); P.o(s * 0.75f, -0.38f, 0.13f, gold); } P.truck(0, -0.5f, 0.42f, C(110, 205, 110)); break;
     case PhFx::Sheep: for (int i = 0; i < 9; i++) P.o(std::cos(i * 0.7f) * 0.52f, 0.05f + std::sin(i * 0.7f) * 0.4f, 0.32f, wh); P.e(0.f, 0.15f, 0.34f, 0.42f, C(70, 60, 70)); P.eyes(0, 0.05f, 0.12f, 0.15f); P.o(0, -0.28f, 0.26f, wh); P.e(-0.45f, 0.02f, 0.2f, 0.1f, C(70, 60, 70)); P.e(0.45f, 0.02f, 0.2f, 0.1f, C(70, 60, 70)); break;
     case PhFx::Crowns: P.crown(0, 0.05f, 0.85f); break;
+    case PhFx::AllFine: P.o(0, 0.05f, 0.78f, C(255, 215, 80)); P.eyes(0, -0.16f, 0.16f, 0.28f); P.o(0.02f, 0.4f, 0.13f, ink); P.note(0.62f, -0.6f + w, 0.36f, wh); P.note(0.88f, -0.2f - w, 0.28f, wh); break;
+    case PhFx::Police: P.b(0, 0.3f, 1.7f, 0.5f, C(60, 108, 230), 0.5f); P.b(-0.05f, -0.04f, 1.0f, 0.5f, wh, 0.5f); P.o(-0.48f, 0.58f, 0.2f, ink); P.o(0.48f, 0.58f, 0.2f, ink); P.eyes(0.2f, 0.f, 0.14f, 0.2f); P.b(-0.2f, -0.4f, 0.26f, 0.2f, std::sin(t * 12.f) > 0 ? red : C(120, 150, 255), 0.4f); P.b(0.08f, -0.4f, 0.26f, 0.2f, std::sin(t * 12.f) > 0 ? C(120, 150, 255) : red, 0.4f); break;
+    case PhFx::Penguins: case PhFx::PenguinCrew: case PhFx::PenguinDisco: {
+      for (int s = -1; s <= 1; s += 2) { P.e(s * 0.2f, 0.86f, 0.22f, 0.1f, C(255, 160, 40)); P.l(s * 0.45f, 0.1f, s * 0.78f, f == PhFx::PenguinDisco ? -0.45f + w * s : 0.5f + w * s, 0.2f, C(40, 46, 70)); }
+      P.e(0, 0.1f, 0.56f, 0.78f, C(40, 46, 70)); P.e(0, 0.28f, 0.4f, 0.54f, wh); P.eyes(0, -0.28f, 0.15f, 0.2f); P.t(-0.14f, -0.12f, 0.14f, -0.12f, 0, 0.1f, C(255, 160, 40));
+      if (f == PhFx::Penguins) { P.b(0, -0.72f, 0.5f, 0.22f, red); P.b(0, -0.62f, 0.62f, 0.08f, gold); }
+      if (f == PhFx::PenguinCrew) { P.b(0, 0.42f, 0.62f, 0.5f, C(90, 190, 110), 0.15f); P.b(0, 0.16f, 0.74f, 0.12f, C(60, 140, 80), 0.4f); }
+      if (f == PhFx::PenguinDisco) { P.note(-0.85f, -0.5f + w, 0.4f, pink); P.note(0.75f, -0.75f - w, 0.4f, gold); }
+      break; }
+    case PhFx::SuperStar: for (int i = 0; i < 5; i++) { float a = -PI_F * 0.5f + i * TAU_F / 5.f; P.t(std::cos(a - 0.63f) * 0.42f, std::sin(a - 0.63f) * 0.42f, std::cos(a + 0.63f) * 0.42f, std::sin(a + 0.63f) * 0.42f, std::cos(a) * 1.f, std::sin(a) * 1.f, gold); } P.o(0, 0, 0.44f, gold); P.eyes(0, -0.06f, 0.13f, 0.17f); break;
+    case PhFx::GateOpen: P.b(0, 0.15f, 1.5f, 1.3f, C(60, 80, 70), 0.1f); P.b(0, 0.25f, 0.9f, 1.1f, C(170, 255, 180)); P.b(-0.62f, 0.2f, 0.2f, 1.3f, wh); P.b(0.62f, 0.2f, 0.2f, 1.3f, wh); P.eyes(0, -0.5f, 0.17f, 0.3f); P.l(-0.22f, 0.3f, -0.04f, 0.52f, 0.13f, C(40, 150, 70)); P.l(-0.04f, 0.52f, 0.28f, 0.06f, 0.13f, C(40, 150, 70)); break;
+    case PhFx::Magnet: P.o(0, -0.1f, 0.78f, gold); P.o(0, -0.1f, 0.36f, C(20, 70, 245)); P.b(0, 0.3f, 0.72f, 0.8f, C(20, 70, 245)); for (int s = -1; s <= 1; s += 2) { P.b(s * 0.57f, 0.2f, 0.42f, 0.6f, gold); P.b(s * 0.57f, 0.62f, 0.42f, 0.3f, wh); P.l(s * 0.57f, 0.88f, s * (0.5f + w), 1.02f, 0.06f, gold); } break;
     default: break;
   }
 }

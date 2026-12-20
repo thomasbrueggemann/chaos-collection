@@ -82,11 +82,12 @@ class Capture extends AudioWorkletProcessor {
 }
 
 // Plays what arrives. `margin` is the reserve kept between arriving and playing: it is also the delay this adds. It
-// grows a little when the Wi-Fi stutters (never above MOST, about 100 ms) and shrinks again later. If the line still
+// grows when the Wi-Fi stutters (never above MOST) and shrinks again later. A phone on home Wi-Fi
+// regularly gets nothing for 100 to 200 ms, so a quarter of a second is the least; nobody notices that in a chat. If the line still
 // runs dry, the sound fades out and in over a few milliseconds instead of being cut. Too much waiting audio is
 // removed where nobody hears it: from silence between words first, then by a very slow, tiny speed-up (2 %, which
 // takes half a second to reach, so that no pitch step can be heard on a cartoon voice).
-const MOST = 0.11, LEAST = 0.05, FADE = 0.006, SKIP = 0.02;
+const MOST = 0.5, LEAST = 0.25, FADE = 0.006, SKIP = 0.02;
 
 class Playback extends AudioWorkletProcessor {
   constructor() {
@@ -143,7 +144,7 @@ class Playback extends AudioWorkletProcessor {
         if (left < 1) {                         // ran dry (the sound has faded out by now): start again with more reserve
           this.playing = false;
           this.dry++;
-          this.margin = Math.min(MOST, this.margin + 0.02);
+          this.margin = Math.min(MOST, this.margin + 0.08);
           this.fade = 0;
         } else {
           // gets quieter by itself when the end of what is there comes close

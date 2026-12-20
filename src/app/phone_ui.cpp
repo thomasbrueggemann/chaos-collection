@@ -260,17 +260,21 @@ void App::drawCallScene(float dt) {
     if (more) for (int i = 0; i < 3; i++) DrawCircleV(Vector2{bx + (46 + 26 * i) * u, by + 26 * u + (L.size() - (waiting ? 0.5f : -0.1f)) * fs * 1.22f - std::max(0.f, std::sin(t * 9.f - i * 0.9f)) * 7 * u}, 7 * u, C(150, 120, 190));
   }
   // what can be decided, as pictures
+  const bool photo = desk.sit == SIT_NEWS;   // three big pictures in plain colours: the phone's camera has to tell them apart from across the room
+  static const Color frame[3] = {{235, 20, 30, 255}, {0, 170, 50, 255}, {20, 70, 245, 255}};
   int n = (int)S.options.size(); float cw = 286 * u, ch = 222 * u, gap = 24 * u, x0 = 40 * u, y0 = H - ch - 46 * u;
+  if (photo) { ch = 470 * u; gap = 34 * u; cw = std::min(590 * u, (W - 4 * gap) / 3.f); x0 = (W - 3 * cw - 2 * gap) * 0.5f; y0 = H - ch - 110 * u; }
   for (int i = 0; i < n; i++) {
     float p = ui::easeOutBack(sat((desk.lookT - 0.9f - i * 0.18f) * 2.6f)); float x = x0 + i * (cw + gap), y = y0 + (1 - p) * (ch + 80 * u) + std::sin(t * 2.2f + i) * 5 * u;
     DrawRectangleRounded(Rectangle{x + 8 * u, y + 11 * u, cw, ch}, 0.16f, 8, C(20, 15, 40, 120)); DrawRectangleRounded(Rectangle{x - 6 * u, y - 6 * u, cw + 12 * u, ch + 12 * u}, 0.18f, 8, INK); DrawRectangleRounded(Rectangle{x, y, cw, ch}, 0.16f, 8, C(62, 44, 110));
     DrawRectangleRounded(Rectangle{x, y + ch - 66 * u, cw, 66 * u}, 0.4f, 8, C(255, 248, 225)); DrawRectangle((int)x, (int)(y + ch - 66 * u), (int)cw, (int)(24 * u), C(255, 248, 225));
-    ui::decisionIcon(S.options[i].fx, x + cw / 2, y + (ch - 66 * u) / 2 + 2 * u, 74 * u, t + i);
+    if (photo && i < 3) DrawRectangleRec(Rectangle{x + 10 * u, y + 10 * u, cw - 20 * u, ch - 80 * u}, frame[i]);
+    ui::decisionIcon(S.options[i].fx, x + cw / 2, y + (ch - 66 * u) / 2 + 2 * u, photo ? 118 * u : 74 * u, t + i);
     fitText(S.options[i].label, x + cw / 2, y + ch - 56 * u, 40 * u, cw - 24 * u, C(60, 35, 90), ui::Center);
     if (desk.fake() && !desk.fake()->cfg.automatic) keyCap(i == 0 ? "1" : (i == 1 ? "2" : "3"), x + 30 * u, y + 28 * u, 52 * u, 0);
   }
   const bool keys = desk.fake() && !desk.fake()->cfg.automatic;
-  const char* tip = keys ? "1 2 3 choose   P hangs up" : "Talk into your phone!"; float tw = ui::textWidth(tip, 34 * u) + 90 * u, hx = W - tw - 34 * u, hy = H - 92 * u; float pu = 0.5f + 0.5f * std::sin(t * 4.f);
+  const char* tip = keys ? "1 2 3 choose   P hangs up" : photo ? "Take a photo of one picture with your phone!"  : "Talk into your phone!"; float tw = ui::textWidth(tip, 34 * u) + 90 * u, hx = W - tw - 34 * u, hy = H - 92 * u; float pu = 0.5f + 0.5f * std::sin(t * 4.f);
   DrawRectangleRounded(Rectangle{hx - 5 * u, hy - 5 * u, tw + 10 * u, 68 * u}, 0.6f, 8, INK); DrawRectangleRounded(Rectangle{hx, hy, tw, 58 * u}, 0.6f, 8, C(60 + (int)(40 * pu), 200, 110)); ui::icon(ui::Icon::Phone, hx + 36 * u, hy + 29 * u, 22 * u, WHITE, t); ui::text(tip, hx + 66 * u, hy + 10 * u, 34 * u, WHITE, ui::Left, INK, 3 * u);
   // comic iris: open on the way in, shut on the way out
   float full = std::sqrt((float)W * W + (float)H * H) * 0.62f, hole = full;
@@ -339,7 +343,7 @@ bool App::phoneScene(const std::string& sc) {
   fc.connected = true; desk.startFake(fc); desk.update(&game, 0.f); desk.update(&game, 0.f);
   game.phoneEnable(0); game.phone.calls = 99;                // only the call asked for
   if (!game.phoneRing(sit)) std::fprintf(stderr, "could not ring\n");
-  if (int who = env("CC_CALLER", -1); who >= 0) game.phone.caller = (Caller)std::min(who, 17);   // anybody can be looked at
+  if (int who = env("CC_CALLER", -1); who >= 0) game.phone.caller = (Caller)std::min(who, (int)Caller::COUNT - 1);   // anybody can be looked at
   if (env("CC_OVER", sc == "phonering" || sc == "phonefx") && !env("CC_PLAYCAM", 0)) {
     V3 spot{}; bool at = env("CC_AT", sc == "phonering") && game.phoneAnchorPos(spot) && distXZ(spot, game.tr.pos) > 2.f;   // look at the caller, or at the truck
     camOverride = [this, spot, at, a0 = (float)env("CC_ANG", 35)]() {

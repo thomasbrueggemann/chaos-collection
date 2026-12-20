@@ -71,7 +71,7 @@ class Page:
 
 
 class Browser:
-    def __init__(self, *flags, accept_certificate=True, allow_mic=True, sound=None):
+    def __init__(self, *flags, accept_certificate=True, allow_mic=True, sound=None, film=None):
         self.flags = list(flags)
         if accept_certificate:
             self.flags.append("--ignore-certificate-errors")
@@ -79,6 +79,8 @@ class Browser:
             self.flags.append("--use-fake-ui-for-media-stream")
         if sound:
             self.flags.append(f"--use-file-for-fake-audio-capture={sound}")
+        if film:
+            self.flags.append(f"--use-file-for-fake-video-capture={film}")
 
     async def __aenter__(self):
         self.profile = tempfile.mkdtemp(prefix="chaos-phone-chrome-")

@@ -3,6 +3,7 @@ import { draw, CREW } from './faces.js';
 import { ICONS, TOYS, TRUCK, FLAG, SPLAT, ALLOW, battery } from './icons.js';
 import { WORDS } from './words.js';
 import { Line } from './line.js';
+import { Camera } from './camera.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -123,16 +124,59 @@ function paintOptions() {
     b.onclick = () => { if (call && !call.picked) { toy('pickup'); picked(o.id); line.json({ t: 'choose', id: call.id, option: o.id }); } };
     return b;
   }));
+  $('snap-open').hidden = !call.photo || !!call.picked;
+  body.classList.toggle('snap', !$('snap-open').hidden);
   if (call.picked) picked(call.picked);
 }
 function picked(id) {
   if (!call) return;
   call.picked = id;
+  $('snap-open').hidden = true;
+  body.classList.remove('snap');
+  closeFinder();
   $('options').classList.add('done');
   for (const b of $('options').children) b.classList.toggle('picked', b.dataset.id === id);
 }
 
+// ---------------------------------------------------------------- the photo of the TV
+let camera = null, photo = null;
+async function openFinder() {
+  if (camera || !call || call.picked) return;
+  const option = (k) => (call && call.options[k]) || null;
+  const mine = camera = new Camera($('finder-view'), (k) => {
+    $('finder').dataset.sees = k;
+    $('finder-icon').textContent = option(k) ? option(k).icon : '';
+    $('finder-hint').textContent = word(k < 0 ? 'snapAim' : 'snapGot');
+  });
+  $('finder').dataset.sees = -1; $('finder-icon').textContent = ''; $('finder-hint').textContent = word('snapAim');
+  $('finder').hidden = false;
+  try { await mine.start(); } catch {
+    if (camera === mine) closeFinder();
+    $('snap-open').hidden = true;
+    body.classList.remove('snap');
+    $('bubble').textContent = word('snapNo');
+  }
+}
+function closeFinder() {
+  $('finder').hidden = true;
+  if (camera) { camera.stop(); camera = null; }
+}
+function shoot() {
+  if (!camera || !call || call.picked) return;
+  const option = call.options[camera.seen];
+  toy('pickup');
+  if (!option) { $('finder-hint').textContent = word('snapNone'); $('finder').classList.remove('no'); void $('finder').offsetWidth; $('finder').classList.add('no'); return; }
+  photo = { id: call.id, picture: camera.snap() };
+  navigator.vibrate && navigator.vibrate(40);
+  line.json({ t: 'choose', id: call.id, option: option.id });
+  picked(option.id);
+}
+$('snap-open').onclick = openFinder;
+$('finder-close').onclick = closeFinder;
+$('shutter').onclick = shoot;
+
 function incoming(message) {
+  photo = null; $('paper-photo').replaceChildren();
   call = { ...message, state: 'ringing' };
   body.style.setProperty('--caller', message.color);
   $('ring-name').textContent = message.name;
@@ -179,6 +223,7 @@ function closeAudio() {
 
 function ended(why) {
   if (!call) return;
+  closeFinder();
   closeAudio();
   const was = call;
   call = null;
@@ -216,7 +261,7 @@ const HANDLERS = {
   welcome(m) {
     ready = m.ready; setup = m.setup; trouble = m.error;
     paintSetup();
-    if (call && (!m.call || m.call.id !== call.id)) { closeAudio(); call = null; }
+    if (call && (!m.call || m.call.id !== call.id)) { closeFinder(); closeAudio(); call = null; }
     if (m.call && !call) {
       incoming(m.call);
       if (m.call.state === 'live' && armed) pickUp(m.call.elapsed);
@@ -240,14 +285,15 @@ const HANDLERS = {
   outcome(m) {
     if (call || !armed || !['ended', 'idle'].includes(state)) return;
     $('paper-text').textContent = m.text || word('noNews');
+    if (photo && photo.id === m.id) $('paper-photo').replaceChildren(photo.picture);      // their own picture on the front page
     $('paper').hidden = $('ended-ok').hidden = false;
     show('ended');
     toy('yay');
     clearTimeout(after);
-    after = setTimeout(settle, 9000);
+    after = setTimeout(settle, photo && photo.id === m.id ? 20000 : 9000);
   },
   busy() { goodbye('busy', 'busySmall', 'seek'); line.live && line.live.close(); },
-  bye() { line.stop(); closeAudio(); call = null; goodbye('gone', 'goneSmall', 'phone'); },
+  bye() { line.stop(); closeFinder(); closeAudio(); call = null; goodbye('gone', 'goneSmall', 'phone'); },
 };
 function goodbye(text, small, art) {
   $('gone-text').textContent = word(text);

@@ -36,7 +36,7 @@ static std::string callMessage(const char* type, const Game& g, int id, int sit,
   const Situation& S = situation(sit); const CallerDef& C = callerDef(who);
   auto list = [](const auto& v) { std::string s = "["; for (size_t k = 0; k < v.size(); k++) s += (k ? "," : "") + jsonQuote(v[k]); return s + "]"; };
   std::string j = std::string("{\"t\":\"") + type + "\",\"id\":" + std::to_string(id) + ",\"character\":" + jsonQuote(C.id) + ",\"name\":" + jsonQuote(C.name) +
-    ",\"color\":" + jsonQuote(C.color) + ",\"situation\":" + jsonQuote(S.id) + ",\"opening\":" + english(callOpening(sit, who)) + ",\"options\":[";
+    (sit == SIT_NEWS ? ",\"photo\":true" : "") + ",\"color\":" + jsonQuote(C.color) + ",\"situation\":" + jsonQuote(S.id) + ",\"opening\":" + english(callOpening(sit, who)) + ",\"options\":[";
   for (size_t i = 0; i < S.options.size(); i++) {
     const CallOption& o = S.options[i];
     j += (i ? "," : "") + std::string("{\"id\":") + jsonQuote(o.id) + ",\"icon\":" + jsonQuote(o.emoji) + ",\"label\":" + english(o.label) +
@@ -156,7 +156,7 @@ void PhoneDesk::update(Game* g, float dt) {
   else if (phase == PhonePhase::Splash && phaseT > SPLASH) { setPhase(PhonePhase::None); g->phoneResolve(option); }
   if (phase == PhonePhase::Talk || phase == PhonePhase::In) {
     if (hangT > 0) { hangT -= dt; if (hangT <= 0) finish(g, -1, false); }
-    else if (lookT > 100.f) finish(g, -1, false);             // whatever went wrong: the game always comes back
+    else if (lookT > 120.f) finish(g, -1, false);             // whatever went wrong: the game always comes back
   }
   bool want = link && ready && connected;
   if (want && !g->phone.on) g->phoneEnable(g->phone.used);

@@ -7,6 +7,8 @@
   "silent": "Hello? Are you still there? {choices}",
   "back": "So, which one do you pick? {choices}",
   "filler": "Hmm, let me think!",
+  "filler2": "Ha ha ha! Oh my!",
+  "filler3": "Oh! Wait, wait!",
   "give_up": "Never mind! I'll think of something silly! Bye-bye!"
  },
  "characters": {
@@ -229,6 +231,10 @@
     "goodbye": "Good! Back to work! Bye!"
    }
   },
+  "officer_donut": {"name": "Officer Donut", "voice": "strong", "gender": "female", "sound": {"pitch": 3}, "persona": "Officer Donut is a big, jolly police officer who loves donuts more than anything. She tries to sound strict, but she always ends up laughing. She sweeps streets with a broom.", "lines": {"goodbye": "Okay! My donut is waiting! Bye-bye!"}},
+  "zelda_zoo": {"name": "Zelda from the Zoo", "voice": "sweet", "gender": "female", "sound": {"pitch": 6}, "persona": "Zelda is a zoo keeper who loses her animals every day and loves all of them. She is warm, messy and giggles a lot.", "lines": {"goodbye": "Thank you, sweetie! Mind the fish! Bye!"}},
+  "flash_news": {"name": "Flash from the News", "voice": "cheeky", "gender": "male", "sound": {"pitch": 3}, "persona": "Flash is a wildly excited newspaper reporter. Everything is the biggest news ever for him. He talks fast and loves photos.", "lines": {"goodbye": "What a story! Read the news! Bye!"}},
+  "hungry_harry": {"name": "Hungry Harry", "voice": "knight", "gender": "male", "sound": {"pitch": 4}, "persona": "Hungry Harry is always hungry and thinks about food in every sentence. He is polite, jolly and a little bit confused.", "lines": {"goodbye": "My tummy says thank you! Bye-bye!"}},
   "raccoon": {
    "name": "Raccoon",
    "voice": "cheeky",
@@ -247,6 +253,8 @@
     "silent": "Chitter chitter? Yes? No? Chitter?",
     "back": "Chitter chitter? Yes? No? Chitter?",
     "filler": "Chitter!",
+    "filler2": "Chitter!",
+    "filler3": "Chitter!",
     "reaction": "{choice}! Chitter chitter! {choice}!",
     "give_up": "Chitter. Bye!"
    },

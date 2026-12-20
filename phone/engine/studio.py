@@ -70,12 +70,13 @@ def check(model, whisper, clip, sound):
     return heard.text
 
 
-def make(model, whisper, state, text, sound, tries=6, seed=0, log=None):
+def make(model, whisper, state, text, sound, tries=6, seed=0, log=None, whole=False, good=0.0):
     """Generator. Builds the line sentence by sentence: each is tried until Whisper understands the
-    line so far, and the best try is kept. Returns a Clip or None."""
+    line so far, and the best try is kept. Returns a Clip or None. whole: all sentences in one go, which is quicker.
+    good: no more tries once so few words are misheard."""
     from .steering import Take
     take, best = Take(model, state, seed), None
-    for sentence in re.findall(r"[^.!?]+[.!?]*", text):
+    for sentence in [text] if whole else re.findall(r"[^.!?]+[.!?]*", text):
         if not sentence.strip():
             continue
         before, best, after = take.mark(), None, None
@@ -92,7 +93,7 @@ def make(model, whisper, state, text, sound, tries=6, seed=0, log=None):
             if best is None or clip.errors < best.errors:
                 best, after = clip, take.mark()
             tries_left = attempt + 1 < tries
-            if best.errors == 0 or not tries_left:
+            if best.errors <= good or not tries_left:
                 break
         if best is None:
             return None

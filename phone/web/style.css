@@ -178,3 +178,25 @@ body[data-state=ring] .pair .go { width: calc(33 * var(--u)); height: calc(33 * 
 @keyframes pop { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-18deg); } 25% { transform: translate(-50%, -90%) scale(1.25) rotate(7deg); } 70% { opacity: 1; } 100% { transform: translate(-50%, -190%) scale(1) rotate(-4deg); opacity: 0; } }
 @keyframes splat { 0% { transform: translate(-50%, -50%) scale(.1); } 8% { transform: translate(-50%, -50%) scale(1.15, .9); } 14%, 45% { transform: translate(-50%, -50%); opacity: 1; } 100% { transform: translate(-50%, 60%) scaleY(1.5); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rays, .halo::before, .halo::after, body[data-state=ring] .halo .face { animation: none; } }
+
+/* the camera for the Crazy News */
+[hidden] { display: none !important; }
+#snap-open { flex: none; animation: nudge 1.1s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: scale(1.06) rotate(-1.5deg); } }
+#finder { position: absolute; inset: 0; z-index: 20; background: #000; display: grid; place-items: center; overflow: hidden; }
+#finder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#finder-frame { position: relative; width: 62%; aspect-ratio: 1; border: 9px dashed #fff; border-radius: 34px; display: grid; place-items: center; transition: border-color .15s, transform .15s; filter: drop-shadow(0 0 0 #000) drop-shadow(0 4px 6px #0009); }
+#finder-icon { font-size: calc(24 * var(--u)); font-weight: 400; font-family: "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif; }
+#finder:not([data-sees="-1"]) #finder-frame { border-style: solid; border-color: var(--yellow); transform: scale(1.05); }
+#finder-hint { position: absolute; top: calc(12 * var(--u)); left: 6%; right: 6%; text-align: center; font-size: calc(6.5 * var(--u)); line-height: 1.15; color: #fff; text-shadow: 0 3px 0 var(--ink), 0 0 12px #000; }
+#shutter { position: absolute; bottom: calc(10 * var(--u)); left: 50%; width: calc(23 * var(--u)); height: calc(23 * var(--u)); margin-left: calc(-11.5 * var(--u)); border-radius: 50%; background: #ff4b5c; border: 8px solid #fff; box-shadow: 0 0 0 5px var(--ink); }
+#shutter:active { transform: scale(.88); }
+#finder-close { position: absolute; bottom: calc(15 * var(--u)); right: 7%; width: calc(13 * var(--u)); height: calc(13 * var(--u)); border-radius: 50%; border: 5px solid var(--ink); background: var(--cream); font-size: calc(6 * var(--u)); color: var(--ink); }
+#finder.no #finder-frame { animation: shakeno .35s; }
+@keyframes shakeno { 25% { transform: translateX(-14px); } 75% { transform: translateX(14px); } }
+#paper-photo:empty { display: none; }
+#paper-photo canvas { display: block; width: 100%; border: 4px solid var(--ink); margin-bottom: 8px; filter: contrast(1.15) saturate(1.25); }
+.snap [data-s=call] .portrait { overflow: hidden; }
+.snap .option { padding: 4px 4px 5px; }
+.snap .option b { font-size: calc(9 * var(--u)); }
+.snap .option span { min-height: 1.2em; }

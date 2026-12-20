@@ -118,7 +118,7 @@ class Web:
             "Referrer-Policy": "no-referrer",
             "X-Frame-Options": "DENY",
             "Cross-Origin-Resource-Policy": "same-origin",
-            "Permissions-Policy": "microphone=(self), screen-wake-lock=(self), camera=(), geolocation=()",
+            "Permissions-Policy": "microphone=(self), screen-wake-lock=(self), camera=(self), geolocation=()",
             "Server": "phone",
         })
         if "\n" not in host and " " not in host and ";" not in host:

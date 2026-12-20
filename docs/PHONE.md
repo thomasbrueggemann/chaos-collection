@@ -70,7 +70,7 @@ Server -> game:
 - `{"t":"answered","id":n}` ; `{"t":"missed","id":n}` (not picked up or declined) ; `{"t":"mouth","v":f}` (about 15/s) ; `{"t":"say","text":str}`
 - `{"t":"result","id":n,"option":id|null,"confidence":f,"by":"voice"|"button"|"none"}` after the call has ended; exactly one per answered call
 Game -> server:
-- `{"t":"ring","id":n,"character":id,"name":str,"color":"#rrggbb","situation":id,"opening":{"en":..,"de":..},"options":[{"id":..,"icon":emoji,"label":{"en":..,"de":..},"hints":{"en":[..],"de":[..]}}],"facts":str,"ring_seconds":20}`
+- `{"t":"ring","id":n,"character":id,"name":str,"color":"#rrggbb","situation":id,"opening":{"en":..,"de":..},"options":[{"id":..,"icon":emoji,"label":{"en":..,"de":..},"hints":{"en":[..],"de":[..]}}],"facts":str,"ring_seconds":20,"photo":true}` (`photo` only for calls that ask for a picture of the TV, see "Calls you can talk with (v0.6)")
 - `{"t":"cancel","id":n}` (stop ringing or end the call) ; `{"t":"outcome","id":n,"text":{"en":..,"de":..}}` (short news shown on the phone) ; `{"t":"lang","lang":..}` ; `{"t":"quit"}`
 Unknown fields and messages are ignored. Lost phone during a call: result with `option:null`, `by:"none"`.
 
@@ -146,7 +146,7 @@ Measured on the prepared lines of every character; a person still has to listen.
   `"sound": {"formant": 0.6}` in `characters.json` = formants follow 60 % of the pitch change. Off by default (`VoiceEffect.FORMANT = 1.0`),
   because it changes how the characters sound, which only a listener can judge. Costs about 0.2 ms per frame and 16 ms delay.
 - **Phone buffer** (`web/worklet.js`): a gap used to be cut off hard (a click) and the speed toggled by 4 % (a pitch step); now it fades out
-  and in over 6 ms, the reserve (= added delay) is 50 to 110 ms and shrinks by jumping over silence, plus at most 2 % speed, approached slowly.
+  and in over 6 ms, the reserve (= added delay; 250 to 500 ms since v0.6, see below) was 50 to 110 ms and shrinks by jumping over silence, plus at most 2 % speed, approached slowly.
 - Effect time per frame: 0.3 to 0.7 ms (limit 10 ms). Finished animal sounds (raccoon) are stored after the effect and were not touched.
 
 ## Quicker answers (v0.4 polish of the live call)
@@ -176,3 +176,26 @@ through a loudspeaker). A person still has to listen; these numbers say how long
 `measure_decisions.py --draft` runs the 88 answers of the decision test through the draft path as well: 81 right, 7 asked again, 0 wrong, both with
 and without drafts. The words Whisper writes differ in a few places (the sketch ends 0.25 s earlier in silence) and one answer was taken with 0.75
 instead of 0.97 certainty, the decision itself was the same each time.
+
+## Calls you can talk with (v0.6)
+**Smooth voices.** The frames always left the Mac evenly, but home Wi-Fi regularly holds sound back for 100 to 200 ms, more than the phone's
+old reserve of 50 to 110 ms. The reserve is now 250 to 500 ms (`web/worklet.js`; test: pauses of 200 ms, never dry). Nothing is generated live
+any more either: every sentence is finished and checked by Whisper before a word of it is heard. The character therefore no longer reacts in
+the middle of its own sentence; microphone to loudspeaker is about 550 ms in all, next to the pause every reply has anyway.
+
+**A little conversation.** `engine/writer.py` (Qwen3.5-4B, 4 bit, local) writes the replies, `engine/real.py` runs the call:
+opening, question, reaction to the choice, then a question about what the child said, at most two more exchanges, goodbye. What the child says before
+choosing is answered too, then the question comes back. While a reply is being made (2 to 4 s) there is a little sound of surprise (`filler`,
+`filler2`, `filler3`); if the child goes on talking meanwhile, the newest thing is answered. `tidy` throws away lines that are too long, break
+the safety list or talk about the task; a line Whisper does not understand is never played. Without the writer's model, or if it fails, the call
+runs on the recorded script. Soft end 45 s, chat end 50 s, hard end 73 s, the server's own limit 90 s.
+Read real ones with `"$VENV/bin/python" phone/tests/engine/chat.py`.
+
+**Callers since v0.6.** `police_check` (Officer Donut: "Do you need our help?" No, all is fine: nothing happens. Help: a police car and six officers with
+brooms sweep the street), `penguin_escape` (march, helpers, disco), `wrong_number` (pizza, trash truck, sock pizza) and `news_photo`.
+"We don't need help" is a no: `Matcher._refused`.
+
+**A photo of the TV.** With `photo:true` the phone offers its camera (`web/camera.js`). The TV shows a big red, green and blue picture; the phone looks
+at the middle of its view and sends the choice of that colour exactly like a tap (`choose`), so options must be in the order red, green, blue.
+The picture itself never leaves the phone: it is shown on the front page after the call and gone with the next one. Without a camera, tapping and speaking
+work as ever. Tested in Chrome with films of tilted, blurred, yellowish pictures of the game (`tests/server/film`).

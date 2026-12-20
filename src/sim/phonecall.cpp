@@ -25,6 +25,14 @@ void heal(Game& g, float amt) { g.tr.stab = std::min(tune::STAB_MAX, g.tr.stab +
 
 float groundSpeed(ExKind k) { return k == ExKind::Duckling ? 6.f : 7.f; }
 
+// what a helper may carry away: bins for the animals, everything that lies about for the police
+bool mayFetch(const Extra& e, const Item& it) {
+  if (!it.alive || it.st != IState::Rest || it.pinned >= 0 || it.fire > 0 || it.junk || it.pTaken || it.id == ItemId::BinEmpty) return false;
+  const int f = itemDef(it.id).flags;
+  if (e.k == ExKind::Person) return !(f & (F_FIXED | F_TOOL | F_PRECIOUS | F_HEAVY)) || (f & F_BIN);
+  return f & F_BIN;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- director
@@ -89,6 +97,10 @@ bool Game::phoneFits(int sit, Caller& who, AnchorK& ak, int& anchor, int only) c
       for (const Player& p : pl) if (p.joined && p.ctl == Ctl::Buddy && (p.st == PState::Walk || p.st == PState::Cab)) { who = Caller::Buddy; ak = AnchorK::Player; anchor = p.idx; return true; }
       return false;
     case SIT_MAYOR: return housesServed * 5 >= nHouses * 2 && visitor(Caller::Boss);
+    case SIT_POLICE: return t > 50.f && visitor(Caller::Police);
+    case SIT_ZOO: return t > 50.f && visitor(Caller::Zoo);
+    case SIT_NEWS: return t > 50.f && !goals.open && visitor(Caller::Reporter);
+    case SIT_PIZZA: return !phone.has(PhFx::PizzaRain) && visitor(Caller::Hungry);
     default: return false;
   }
 }
@@ -130,7 +142,7 @@ void Game::phonePlan(float in, bool steady) {
         case SIT_WOBBLY: if (!steady && tr.stab < 55.f) w[i] = 3.f; break;
         case SIT_GARY: if (then > 92.f && tr.fire < 0.02f) { who[i] = Caller::Gary; w[i] = 1.f; } break;
         case SIT_RACCOON: break;                                   // paused until its new voice is in (the old one can sound rude)
-        default: if (phoneFits(i, who[i], ak, an)) w[i] = i == SIT_MAYOR ? 2.f : (i == SIT_ROBOT ? 3.f : 1.f); break;
+        default: if (phoneFits(i, who[i], ak, an)) w[i] = i == SIT_MAYOR ? 2.f : i == SIT_ROBOT || i == SIT_POLICE || i == SIT_NEWS ? 3.f : 1.f; break;
       }
       tot += w[i];
     }
@@ -152,7 +164,8 @@ bool Game::phoneRing(int sit, const CallPlan* plan) {
     // scripted scenes and tests may ring at any time: fall back to a visitor, or to whoever fits by nature
     if (sit == SIT_FIRE || sit == SIT_GARY) { who = Caller::Gary; ak = AnchorK::Truck; an = 0; }
     else {
-      static const Caller def[SIT_COUNT] = {Caller::Bob, Caller::Gary, Caller::Gladys, Caller::KiteKid, Caller::Boss, Caller::Gary, Caller::Grandma, Caller::Dave, Caller::SkinnyPete, Caller::Raccoon, Caller::Buddy, Caller::Boss};
+      static const Caller def[SIT_COUNT] = {Caller::Bob, Caller::Gary, Caller::Gladys, Caller::KiteKid, Caller::Boss, Caller::Gary, Caller::Grandma, Caller::Dave, Caller::SkinnyPete, Caller::Raccoon, Caller::Buddy, Caller::Boss,
+        Caller::Police, Caller::Zoo, Caller::Reporter, Caller::Hungry};
       who = def[std::clamp(sit, 0, SIT_COUNT - 1)]; ak = AnchorK::Extra; an = -1;
       if (sit == SIT_BIN || sit == SIT_GNOME) {
         int b = -1; float bd = 1e9f;
@@ -316,6 +329,24 @@ void Game::phoneApply(PhFx f) {
     case PhFx::RedCarpet: everybodyDance(*this, 6.f); crowd(ExKind::Person, ExJob::Parade, 8, 8.f, 60.f, ExJob::Leave); sfx(Sfx::Cheer, tp, 1.f, 1.f); fx(FxKind::Glitter, up, 40); pop("BRAVO! BRAVO!", up, Color{255, 90, 90, 255}, 1.9f); P.trail.clear(); break;
     case PhFx::Sheep: crowd(ExKind::Sheep, ExJob::Parade, 8, 8.f, 1e9f, ExJob::Leave); sfx(Sfx::HornMoo, tp, 1.7f, 1.f); pop("BAAA. (I'm a truck.)", up, Color{255, 255, 250, 255}, 1.8f); break;
     case PhFx::Crowns: hats(Hat::Crown); fx(FxKind::Glitter, up, 40); fx(FxKind::Coin, up, 12); pop("YOUR MAJESTIES!", up, YEL, 1.9f); break;
+    case PhFx::AllFine: sfx(Sfx::Whistle, tp, 1.1f, 0.9f); pop("NOTHING TO SEE HERE!", up, SKY, 1.6f); break;      // and nothing happens, as promised
+    case PhFx::Police: {
+      int a = addExtra(ExKind::PoliceCar, ExJob::Drive, tp + back * 26.f + rt * -4.6f, 0); P.ex[a].life = 58.f;
+      crowd(ExKind::Person, ExJob::Fetch, 6, 15.f, 55.f, ExJob::Dance);
+      for (Extra& e : P.ex) if (e.alive && e.k == ExKind::Person && e.job == ExJob::Fetch) { e.quota = 4; e.who = (int)Caller::Police; }
+      calmEverybody(*this); heal(*this, 6.f); tr.fire = 0; tr.heat = 0;
+      for (Item& it : items) if (it.alive && it.fire > 0 && distXZ(it.pos, tp) < 40.f) { it.fire = 0; fx(FxKind::Foam, it.pos + v3(0, 1, 0), 8); }
+      sfx(Sfx::Alarm, tp, 1.3f, 0.8f); pop("WEE-OO! WEE-OO! BROOMS OUT!", up, SKY, 1.8f);
+      break; }
+    case PhFx::Penguins: crowd(ExKind::Penguin, ExJob::Parade, 14, 8.f, 1e9f, ExJob::Leave); everybodyDance(*this, 6.f); sfx(Sfx::Squeak, tp, 0.8f, 1.f); pop("WADDLE WADDLE!", up, SKY, 1.8f); break;
+    case PhFx::PenguinCrew:
+      crowd(ExKind::Penguin, ExJob::Fetch, 6, 7.f, 70.f, ExJob::Parade);
+      for (Extra& e : P.ex) if (e.alive && e.k == ExKind::Penguin && e.job == ExJob::Fetch) e.quota = 2;
+      sfx(Sfx::Squeak, tp, 0.8f, 1.f); pop("WILL WORK FOR FISH!", up, SKY, 1.7f); break;
+    case PhFx::PenguinDisco: { for (int i = 0; i < 8; i++) { int e = addExtra(ExKind::Penguin, ExJob::Dance, tp + rotY(v3(0, 0, 6.f), i * 0.8f), i); P.ex[e].life = 1e9f; } everybodyDance(*this, 20.f, 60.f); tr.fx[(int)TFx::Party] = 12.f; polkaT = std::max(polkaT, 25.f); pop("FLIPPERS UP!", up, SKY, 1.9f); break; }
+    case PhFx::SuperStar: goals.golden = std::max(goals.golden, 60.f); crowd(ExKind::Person, ExJob::Circle, 5, 8.f, 25.f, ExJob::Leave); everybodyDance(*this, 8.f); sfx(Sfx::Cheer, tp, 1.f, 1.f); fx(FxKind::Glitter, up, 40); pop("SUPERSTAR! DOUBLE POINTS!", up, YEL, 1.9f); break;
+    case PhFx::GateOpen: goals.open = true; sfx(Sfx::Cheer, tp, 1.2f, 0.9f); fx(FxKind::Confetti, up, 30); pop("THE GATE IS OPEN TODAY!", up, MINT, 1.9f); break;
+    case PhFx::Magnet: sfx(Sfx::SlideUp, tp, 0.6f, 1.f); fx(FxKind::Glitter, up, 24); doShake(0.3f); pop("BZZZZT! COME HERE, TRASH!", up, SKY, 1.9f); break;
     default: break;
   }
   if (P.ex.size() > 90) P.ex.resize(90);
@@ -402,13 +433,15 @@ void Game::phoneExtras(float dt) {
           int best = -1; float bd = 34.f;
           for (int k = 0; k < (int)items.size(); k++) {
             const Item& it = items[k];
-            if (!it.alive || it.st != IState::Rest || it.pinned >= 0 || it.fire > 0 || it.junk || !(itemDef(it.id).flags & F_BIN) || it.id == ItemId::BinEmpty) continue;
+            if (!mayFetch(e, it)) continue;
             if (distXZ(it.pos, tr.pos) > 34.f) continue;
             float d = distXZ(it.pos, e.pos); if (d < bd) { bd = d; best = k; }
           }
           if (best < 0) { walk(e, lead - fw * (2.f + e.slot * 1.4f), 8.f, 0.3f); break; }
           walk(e, items[best].pos, 6.5f, 0.2f);
-          if (distXZ(e.pos, items[best].pos) < 1.0f) { e.item = best; items[best].st = IState::Stolen; items[best].h1 = -1; sfx(e.k == ExKind::Goose ? Sfx::GooseHonk : Sfx::Chitter, e.pos, 1.3f, 0.6f); pop(e.k == ExKind::Goose ? "HONK! (mine!)" : "CHIT! (got it!)", e.pos + v3(0, 2, 0), YEL, 0.9f); }
+          if (distXZ(e.pos, items[best].pos) < 1.0f) { e.item = best; items[best].st = IState::Stolen; items[best].h1 = -1; sfx(e.k == ExKind::Goose ? Sfx::GooseHonk : e.k == ExKind::Raccoon ? Sfx::Chitter : Sfx::Squeak, e.pos, 1.3f, 0.6f);
+            static const char* cop[] = {"SWEEP SWEEP!", "YOU ARE UNDER A BROOM!", "FREEZE, BANANA!", "GOT YOU, STINKY!"};
+            pop(e.k == ExKind::Goose ? "HONK! (mine!)" : e.k == ExKind::Raccoon ? "CHIT! (got it!)" : e.k == ExKind::Penguin ? "NOOT! (fish?)" : cop[P.rng.i(4)], e.pos + v3(0, 2, 0), YEL, 0.9f); }
         } else {
           Item& it = items[e.item];
           if (!it.alive || it.st != IState::Stolen) { e.item = -1; break; }
@@ -423,7 +456,7 @@ void Game::phoneExtras(float dt) {
         break; }
       case ExJob::Leave: {
         V3 away = e.deco ? fw : (rt * (e.slot % 2 ? 1.f : -1.f) - fw * 0.6f);
-        bool car = e.k == ExKind::Ambulance || e.k == ExKind::DuckEngine;
+        bool car = e.k == ExKind::Ambulance || e.k == ExKind::DuckEngine || e.k == ExKind::PoliceCar;
         if (car) away = fw;
         e.pos = e.pos + away * ((car ? 15.f : 6.5f) * dt); e.yaw = lerpAngle(e.yaw, yawFromDir(away.x, away.z), dampT(6.f, dt)); e.spd = 6.f;
         break; }
@@ -483,6 +516,17 @@ void Game::phoneUpdate(float dt) {
     if (P.has(PhFx::PancakeRain) || P.has(PhFx::PizzaRain)) { if (P.rng.chance(0.35f)) { sfx(Sfx::Splat, tr.pos, 1.4f, 0.35f); tr.chew = 1.f; tr.mouth = 1.f; score += 1; pop("NOM!", hopperMouth() + v3(0, 1.5f, 0), Color{240, 190, 100, 255}, 0.9f); } }
     if (P.has(PhFx::GooseKing) && P.rng.chance(0.15f)) { sfx(Sfx::GooseHonk, tr.pos, 0.7f, 0.6f); pop("HONK. (splendid)", up + v3(0, 1, 0), YEL, 1.f); }
     if (P.has(PhFx::Sheep) && P.rng.chance(0.15f)) { sfx(Sfx::HornMoo, tr.pos, 1.8f, 0.5f); pop("baaa", up, Color{255, 255, 250, 255}, 1.f); }
+    if (P.has(PhFx::Magnet) && P.age(PhFx::Magnet) < 45.f && tr.jamT <= 0 && tr.fill < 0.7f && tr.rumble < 0.55f && !tr.exploded) {   // two things at a time hop in
+      const V3 to = hopperMouth(); int n = 0;
+      for (int k = 0; k < (int)items.size() && n < 2; k++) {
+        Item& it = items[k];
+        if (!it.alive || it.st != IState::Rest || it.pinned >= 0 || it.junk || it.fire > 0 || it.pTaken || it.id == ItemId::BinEmpty) continue;
+        if (itemDef(it.id).flags & (F_FIXED | F_TOOL | F_PRECIOUS) || distXZ(it.pos, tr.pos) > 22.f) continue;
+        const float T = 1.0f; const V3 d = to - it.pos;
+        it.vel = V3{d.x / T, (d.y + 0.5f * gravity() * T * T) / T, d.z / T}; it.st = IState::Fly; it.forceFeed = true; it.feedTarget = to; it.thrownBy = -1; it.thrownT = 1.2f; it.airT = 0;
+        fx(FxKind::Star, it.pos + v3(0, 1, 0), 4); sfx(Sfx::SlideUp, it.pos, 1.3f, 0.5f); n++;
+      }
+    }
     if (P.has(PhFx::BubbleBath)) fx(FxKind::Bubble, tr.pos + v3(P.rng.range(-5.f, 5.f), 0.5f, P.rng.range(-7.f, 7.f)), 5);
     if (P.has(PhFx::Lullaby) && P.rng.chance(0.3f)) fx(FxKind::Zzz, up, 2);
     if (P.has(PhFx::Love) && P.rng.chance(0.4f)) fx(FxKind::Heart, up, 2);

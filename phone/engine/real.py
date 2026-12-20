@@ -1,13 +1,16 @@
-"""The real engine: Haru-4B (full duplex speech model) plays the character, Whisper and a
-word matcher listen for the decision, dsp.py makes it squeak.
+"""The real engine: Haru-4B gives the character its voice, Whisper and a word matcher listen, a small
+language model (writer.py) thinks up what the character answers, dsp.py makes it squeak.
 
-Everything the caller hears has been spoken by Haru before and checked by Whisper: the script
-(question, reactions, goodbye) long before the call, see studio.py; answers to other things the
-caller says in the gaps of the running call, a moment before they are heard. So the words on the
-screen are the words in the ear. Haru listens all the time, also while the character speaks.
+A call: opening and question -> the caller's choice -> a scripted reaction, at once -> the chat: the character says
+something about what the caller has really said and asks something silly back, once or twice -> goodbye.
 
-Thread model: one worker thread owns everything MLX. During a call it runs a 133 ms beat;
-speech recognition and answers are cut into small steps that fill the gaps between two beats.
+Everything the caller hears has been spoken by Haru before and checked by Whisper: the script (question, reactions,
+goodbye) long before the call, see studio.py; the writer's lines in the gaps of the running call, sentence by
+sentence, a moment before they are heard. So the words on the screen are the words in the ear. Without the writer's
+model, or if it finds nothing good to say, the script goes on alone.
+
+Thread model: one worker thread owns everything MLX. During a call it runs a 133 ms beat that only moves finished
+sound; recognition, writing and speaking are cut into small steps that fill the time between two beats.
 
 Privacy: audio and text stay in memory. Nothing here writes or logs them.
 """
@@ -17,15 +20,17 @@ import asyncio
 import gc
 import json
 import queue
+import re
 import threading
 import time
 from concurrent.futures import Future
+from dataclasses import replace
 from pathlib import Path
 
 from . import EngineError
 from .decision import Match, Matcher, english, without, words
-from .download import MODELS, HARU, WHISPER, fetch, missing_bytes
-from .studio import Shelf, check, finish, make, render_steps
+from .download import MODELS, HARU, WHISPER, WRITER, fetch, missing_bytes
+from .studio import Shelf, finish, make, render_steps
 
 RATE = 24000
 FRAME = 3200
@@ -33,15 +38,20 @@ BEAT = FRAME / RATE
 PERSONAS = Path(__file__).resolve().parent.parent / "personas"
 
 STUCK = 6.0              # seconds without any sound from the engine: something hangs
-SOFT_END = 45.0          # from here on the character says goodbye
+SOFT_END = 45.0          # from here on an undecided caller is let go
+CHAT_END = 50.0          # from here on no new question in the chat
 HARD_END = 73.0
 LISTEN_SECONDS = 12      # what Whisper is given, padded with silence; 6 s is faster but mishears more
 CHOOSER_SURE = 0.95      # below this the language model is only guessing
 ANSWER_PATIENCE = 6.0    # seconds of silence before asking again
 TALKED_OVER = 2.2        # ... if the caller spoke over the question and was not understood (it is waiting for a reaction)
 PAUSE = 2                # beats between two lines
-ANSWER_LIMIT = 4.5       # seconds an answer may take to think up
-FREE_ANSWERS = 0         # per call; off, because too many of them made no sense (measure_answers.py)
+LATE = 0.04              # seconds a beat may be late before the timekeeper sends it
+WRITE_LIMIT = 6.0        # seconds the writer and the voice may take for a reply, once the character is silent
+ANSWERS = 2              # replies to remarks that were no choice, per call
+EXCHANGES = 2            # how often the chat after the choice goes back and forth
+CHAT_PATIENCE = 4.5      # seconds of silence in the chat until the character says goodbye
+CLEAR = 0.25             # word errors up to which a freshly spoken sentence may be heard
 OWN_WORDS = 0.6          # over its own voice at least this share of the words must be somebody else's
 AUDIBLE = 0.012          # loudness (RMS) of somebody speaking into the phone
 NO_ECHO = 0.004           # loudness (RMS) at the microphone below which the character isn't heard there
@@ -98,7 +108,8 @@ class HaruEngine:
         self._active = None
         self._planned = None        # (key, LiveCall, future): the next call, read in before it rings
         self._preparing = None
-        self.haru = self.whisper = None
+        self.haru = self.whisper = self.writer = None
+        self.sounds = {}            # (character, text) -> finished sound
         self.references = {}
         self.shelf = Shelf(PERSONAS / "lines", self.models_dir.parent / "lines")
         self.reactions = json.loads((PERSONAS / "reactions.json").read_text(encoding="utf-8"))
@@ -149,20 +160,25 @@ class HaruEngine:
         self.haru = load_haru(self.models_dir / HARU.folder)
         self._progress("load", 0.8, "")
         self.whisper = Whisper.load(self.models_dir / WHISPER.folder)
+        if missing_bytes(WRITER, self.models_dir) == 0:
+            from .writer import Writer
+            try:
+                self.writer = Writer.load(self.models_dir / WRITER.folder)
+            except Exception:       # the script alone is a call, too
+                self.writer = None
         self._progress("load", 1.0, "")
 
     def _warm_up(self):
         """One short silent call compiles every Metal kernel, so that the first real call doesn't stutter."""
         import numpy as np
-        from .steering import Take
         self._progress("warmup", 0.0, "")
         options = [{"id": "a", "label": "Duck"}, {"id": "b", "label": "Goose"}]
         call = LiveCall(self, {"character": "grandma", "opening": "Hello! Duck or goose?", "options": options}, None)
         call.prefill()
         self._progress("warmup", 0.3, "")
-        for _ in range(8):
-            call.session.step(np.zeros(FRAME, dtype=np.float32))
-        finish(Take(self.haru, call.session.state, 1).answer())
+        finish(make(self.haru, self.whisper, call.base, "Hello, hello!", call.sound, 1))
+        if self.writer is not None:
+            finish(self.writer.steps([("user", "Hello!")]))
         self._progress("warmup", 0.7, "")
         # Loads scipy, which would otherwise happen in the first call.
         from .listen import EchoCanceller, Listener
@@ -258,6 +274,9 @@ class LiveCall:
         self.name = call.get("name") or self.role["name"]
         self.sound = dict(self.role.get("sound") or {})
         self.facts = str(call.get("facts") or "")
+        context = call.get("context")
+        self.patience = 14.0 if call.get("photo") is True else ANSWER_PATIENCE      # finding the camera takes a while
+        self.news = [str(f) for f in (context.get("facts") if isinstance(context, dict) else None) or []][:5]
         self.options = [o for o in call.get("options", []) if o.get("id")]
         self.labels = {o["id"]: english(o.get("label")).strip() or o["id"] for o in self.options}
         self.matcher = Matcher(self.options)
@@ -293,7 +312,7 @@ class LiveCall:
         texts = {"opening": self.opening or lines["hello"]}
         for option, label in self.labels.items():
             texts["reaction:" + option] = own.get(option) or lines["reaction"].format(choice=label.rstrip("!?. "))
-        for key in ("goodbye", "again", "silent", "back", "filler", "give_up"):
+        for key in ("goodbye", "again", "silent", "back", "filler", "filler2", "filler3", "give_up"):
             texts[key] = lines[key].format(choices=choices)
         return texts
 
@@ -352,13 +371,26 @@ class LiveCall:
 
     def prefill(self):
         """Read the card and the voice. Worker thread."""
-        from .dsp import VoiceEffect
-        from .steering import Chooser, Live, read_prompt
-        self.effect = VoiceEffect(dict(self.sound))
+        from .steering import Chooser, read_prompt
         self.base = read_prompt(self.engine.haru, self.card(), self.engine.reference(self.role["voice"]))
-        self.session = Live(self.engine.haru, self.base.copy())
         options = [(o["id"], self.labels[o["id"]].rstrip("!?. "), english(o.get("hints"), [])[:4]) for o in self.options]
         self.chooser = Chooser(self.engine.haru, self.opening, options)
+        self.chatty = self.engine.writer is not None and not self.only_script
+        if self.chatty:
+            finish(self.engine.writer.learn(self.brief()))
+
+    def brief(self):
+        """What the writer knows about this call."""
+        choices = "; ".join(self.labels[o["id"]].rstrip("!?. ") for o in self.options)
+        news = " ".join(self.news)
+        return (f"You are {self.name}, a funny cartoon character in a silly garbage truck game. {self.role['persona']}\n"
+                f"You are on the phone with a child of about six. You asked: \"{self.opening}\" The choices are: {choices}. "
+                f"{self.facts}" + (f" What has happened in the game: {news}" if news else "") +
+                "\nRules: React to what the child just said and use one of the child's own words. Be silly, warm and surprising. "
+                "Never repeat a line. Speak only your own words out loud, as I or me: short simple sentences, 14 words at most in all. "
+                "No emoji, no quotes, nothing scary or rude. Never ask for names, age or places.\n"
+                "Good examples: \"A dinosaur! Does he like donuts?\" \"Purple socks? Those are the fastest ones!\" "
+                "\"Ha, your cat may drive! Can she honk?\"")
 
     def get_ready(self):
         self.prefill()
@@ -366,17 +398,39 @@ class LiveCall:
         for key, text in self.texts.items():
             clip = self.engine.shelf.get(self.role["voice"], text)
             if clip is not None:
-                self.clips[key] = clip
-        missing = [key for key in self.texts if key not in self.clips]
+                self.clips[key] = replace(clip, ready=None)     # the shelf is shared: others speak higher
+        for spare in ("filler2", "filler3"):      # nice to have
+            self.clips.setdefault(spare, self.clips.get("filler"))
+        missing = [key for key in self.texts if self.clips.get(key) is None]
         if missing == ["opening"]:      # the game has a new question: there is just time to learn it
             started = time.perf_counter()
             for _ in self._make("opening", 2):
                 if time.perf_counter() - started > 9:       # the server waits 15 s in all
                     break
-            missing = [key for key in self.texts if key not in self.clips]
+            missing = [key for key in self.texts if self.clips.get(key) is None]
         if missing:
             self.release()
             raise EngineError("lines", "This caller has no prepared lines; run python -m engine.studio")
+        finish(self._sound_of(self.clips["opening"]))
+
+    def _sound_of(self, clip):
+        """Generator. The finished sound of a line, whole frames; kept, because the same lines come again."""
+        import numpy as np
+        from .dsp import VoiceEffect
+        if clip.ready is not None:
+            return
+        key = (self.role["voice"], json.dumps(self.sound, sort_keys=True), clip.text)
+        sound = self.engine.sounds.get(key)
+        if sound is None:
+            if clip.sound is not None:
+                sound = clip.sound.astype(np.float32) / 32768
+            else:
+                sound = yield from render_steps(self.engine.haru, clip, VoiceEffect(dict(self.sound)))
+            sound = np.clip(np.pad(sound, (0, -len(sound) % FRAME)), -1, 1)
+            while len(self.engine.sounds) > 400:
+                self.engine.sounds.pop(next(iter(self.engine.sounds)))
+            self.engine.sounds[key] = sound
+        clip.ready = sound
 
     def _make(self, key, tries=4):
         clip = yield from make(self.engine.haru, self.engine.whisper, self.base, self.texts[key], self.sound, tries)
@@ -388,7 +442,7 @@ class LiveCall:
     def release(self):
         """Give the memory back. Worker thread."""
         import mlx.core as mx
-        self.session = self.chooser = self.base = self.effect = None
+        self.chooser = self.base = None
         gc.collect()
         mx.clear_cache()
 
@@ -430,60 +484,98 @@ class LiveCall:
         self.said = []              # (beat, word) as heard by the caller
         self.asked_again = self.answers = 0
         self.asked_with = None
-        self.job = self.work = None  # recognition / thinking up an answer: generators for the gaps
-        self.farewells = {}
-        self.work = self._make_farewells()
+        self.job = self.work = None  # recognition / preparing sound and replies: generators for the gaps
+        self.work = self._render_script()
         self.reply_to = None        # something to react to that was no choice
-        self.thinking_until = None
+        self.heard_text = ""        # what the caller said last
+        self.talk = [("You", self.texts["opening"])]        # the call so far, for the writer
+        self.writing = False        # a reply is being written and spoken
+        self.write_until = None     # when it is too late for it
+        self.answering = False      # ... to a remark that was no choice
+        self.exchanges, self.fillers = 0, 0
+        self.filled = None          # what the child had said when a filler was last heard
+        self.asked_back = False     # the character has asked something in the chat
+        self.chat_text = None       # the caller's answer to that
         self.last_activity, self.last_word_at = 0.0, 0
+        self.kept = 0               # beats the timekeeper had to send
         self.leaks = []             # energy at the microphone for every beat with the character's voice
         self.asked_at = None        # beat at which the question itself began
         self.over_own_voice = False # what is being recognised was said while the character talked
         self.draft = None           # recognition begun before the caller has finished
         self.talked_over = False    # the caller spoke over the question: nobody has answered it yet
-        begin = self.started = time.perf_counter()
-        beat = 0
+        self.begin = self.started = time.perf_counter()
+        self.beating = threading.RLock()    # held while a beat goes out
+        self.gone = []                      # beats that went out and have not been listened to yet
+        keeper, self.keeping = threading.Thread(target=self._keep_time, name="haru-time", daemon=True), True
         try:
             self._put(t="mouth", v=0.0)
             self._say("opening")
+            keeper.start()
             while not self._closing:
-                beat += 1
-                due = begin + beat * BEAT
-                self._fill_gap(due)
-                now = time.perf_counter()
-                if now > due + 1.0:         # the Mac was asleep or badly overloaded: start the beat afresh
-                    begin = now - beat * BEAT
-                microphone = self._take_mic()
-                self.seconds = now - self.started
-                played = self._speak_and_listen(microphone)
-                self.beat_seconds.append(time.perf_counter() - now)
-                self.late.append(time.perf_counter() - due)
-                try:
-                    self._hear(microphone, played)
-                except Exception as problem:
-                    self.troubles.append(problem)
+                self._fill_gap()
+                if self.clip is None and self.waiting and self.waiting[0].ready is None:    # wanted before its turn came in the gaps
+                    finish(self._sound_of(self.waiting[0]))
+                with self.beating:
+                    if time.perf_counter() >= self._due():
+                        self._beat()
+                    gone, self.gone = self.gone, []
+                self.seconds = time.perf_counter() - self.started
+                for microphone, played in gone:
+                    try:
+                        self._hear(microphone, played)
+                    except Exception as problem:
+                        self.troubles.append(problem)
                 if self._direct():
                     break
         except Exception as error:
             self.error = error      # tests look here
+            self._stop_keeping(keeper)
             self._farewell()
         finally:
+            self._stop_keeping(keeper)
             self.seconds = time.perf_counter() - self.started
             self._put(t="mouth", v=0.0)
             self._put(t="end")
             self.job = self.work = None
             self.release()
 
-    def _make_farewells(self):
-        """Generator run in the first gaps: the sound of the two goodbyes, so that they need nothing but
-        this list if the voice breaks down in the middle of the call."""
-        from .dsp import VoiceEffect
-        for key in ("give_up", "goodbye"):
-            clip = self.clips[key]
-            if clip.sound is not None:
-                self.farewells[key] = clip.sound.astype("float32") / 32768
-            else:
-                self.farewells[key] = yield from render_steps(self.engine.haru, clip, VoiceEffect(dict(self.sound)))
+    def _due(self):
+        return self.begin + (len(self.beat_seconds) + 1) * BEAT
+
+    def _beat(self):
+        """133 ms go out, and as much comes in. `beating` is held."""
+        now = time.perf_counter()
+        if now > self._due() + 1.0:         # the Mac was asleep: start the beat afresh
+            self.begin = now - (len(self.beat_seconds) + 1) * BEAT
+        late = now - self._due()
+        self.gone.append((self._take_mic(), self._speak()))
+        self.beat_seconds.append(time.perf_counter() - now)
+        self.late.append(late)
+
+    def _keep_time(self):
+        """A thread of its own. One piece of work for the GPU can take seconds when the Mac is busy with other things;
+        what is said is finished sound, so it goes on meanwhile."""
+        try:
+            while self.keeping:
+                with self.beating:
+                    if self.keeping and time.perf_counter() > self._due() + LATE:
+                        self._beat()
+                        self.kept += 1
+                time.sleep(0.01)
+        except Exception as problem:
+            self.troubles.append(problem)
+
+    def _stop_keeping(self, keeper):
+        self.keeping = False
+        if keeper.is_alive():
+            keeper.join()
+
+    def _render_script(self):
+        """Generator for the first gaps: the sound of every line that may come, the likely ones first. The two goodbyes
+        are among them, so that they need nothing more if the voice breaks down in the middle of the call."""
+        rest = [key for key in self.clips if key.startswith("reaction:")]
+        for key in [*rest, "give_up", "goodbye", "filler", "filler2", "filler3", "again", "back", "silent"]:
+            yield from self._sound_of(self.clips[key])
 
     def _farewell(self):
         """Something broke. The caller says goodbye all the same, and the call ends in good order: the
@@ -491,7 +583,7 @@ class LiveCall:
         import numpy as np
         key = "goodbye" if self.option else "give_up"
         self._put(t="wrapup")
-        sound = self.farewells.get(key)
+        sound = self.clips[key].ready
         if sound is None or self.phase == "goodbye":
             return
         due = time.perf_counter()
@@ -511,9 +603,9 @@ class LiveCall:
             due += BEAT
             time.sleep(max(0.0, due - time.perf_counter()))
 
-    def _fill_gap(self, due):
+    def _fill_gap(self):
         while not self._closing:
-            left = due - time.perf_counter()
+            left = self._due() - time.perf_counter()
             if left <= 0:
                 return
             if self.job is not None and left > 0.018:
@@ -530,7 +622,7 @@ class LiveCall:
                 except StopIteration:
                     self.work = None
                 except Exception as problem:
-                    self.work = None
+                    self.work, self.writing = None, False
                     self.troubles.append(problem)
             else:
                 time.sleep(min(left, 0.004))
@@ -540,35 +632,31 @@ class LiveCall:
     def _say(self, key):
         """Put a line of the script after what is being said."""
         self.waiting.append(self.clips[key])
+        self.talk.append(("You", self.texts[key]))
 
     def _stop_talking(self):
         """Drop what hasn't begun, finish the sentence that has."""
-        self.waiting.clear()
-        self.interrupt = self.clip is not None
+        with self.beating:
+            self.waiting.clear()
+            self.interrupt = self.clip is not None
 
     @property
     def silent(self):
         return self.clip is None and not self.waiting
 
-    def _speak_and_listen(self, microphone):
-        """One beat: 133 ms of the current line go out (or silence), 133 ms of the caller come in."""
+    def _speak(self):
+        """One beat: 133 ms of the current line go out (or silence)."""
         import numpy as np
         from .dsp import mouth_level
-        if self.clip is not None and (self.place >= len(self.clip.tokens)
+        if self.clip is not None and (self.place >= len(self.clip.ready) // FRAME
                                       or self.interrupt and self.place in self.clip.sentence_starts()):
             self.clip, self.interrupt, self.pause = None, False, PAUSE
-        if self.clip is None and self.waiting and self.pause <= 0:
+        if self.clip is None and self.waiting and self.pause <= 0 and self.waiting[0].ready is not None:
             self.clip, self.place = self.waiting.pop(0), 0
         self.pause -= self.clip is None
-        ear = self.canceller.ahead(microphone)
-        if self.clip is None:
-            audio = self.effect.process(self.session.step(ear))
-        else:
-            if self.clip.sound is not None:
-                self.session.step(ear)
-                audio = self.clip.sound[self.place * FRAME:(self.place + 1) * FRAME].astype(np.float32) / 32768
-            else:
-                audio = self.effect.process(self.session.step(ear, self.clip.tokens[self.place], self.clip.latents[self.place]))
+        audio = np.zeros(FRAME, dtype=np.float32)
+        if self.clip is not None:
+            audio = self.clip.ready[self.place * FRAME:(self.place + 1) * FRAME]
             if self.asked_at is None and (self.phase != "opening" or self.place >= max(self.clip.sentence_starts(), default=0)):
                 self.asked_at = len(self.beat_seconds)
             for start, word in self.clip.words:
@@ -577,7 +665,6 @@ class LiveCall:
                     self.said.append((len(self.beat_seconds), word))
             self.place += 1
             self.last_activity, self.last_word_at = self.seconds, len(self.beat_seconds)
-        audio = np.clip(audio, -1, 1)
         self._put(t="audio", pcm=(audio * 32767).astype("<i2").tobytes())
         self._put(t="mouth", v=mouth_level(audio))
         return audio
@@ -620,7 +707,23 @@ class LiveCall:
                                 and not self.canceller.sounds_like_echo(beats))
             return      # over its own voice, before the question was asked: nobody can have chosen yet
         self.over_own_voice = own is not None
-        self.job = self._understand(utterance, own, draft)
+        self.job = self._catch(utterance, own) if self.phase in ("reaction", "chat") and (self.asked_back or self.exchanges) \
+            else self._understand(utterance, own, draft)
+
+    def _catch(self, audio, own):
+        """Generator run in the gaps: what the caller says in the chat. No choices any more: "red" is a colour, not the carpet."""
+        from .listen import lowered
+        for semitones in (-3, -1):
+            heard = yield from self.engine.whisper.steps(lowered(audio, semitones), prompt="", max_tokens=40, seconds=LISTEN_SECONDS)
+            if self.trace is not None:
+                self.trace.append(("chat", round(self.seconds, 2), heard.text, round(heard.logprob, 2), round(heard.no_speech, 3)))
+            said = words(heard.text)
+            if heard.no_speech > 0.6 or heard.logprob < -1.2 or not said:
+                continue
+            if own is not None and len(without(said, own)) <= OWN_WORDS * len(said):
+                return
+            self.chat_text = heard.text.strip()
+            return
 
     def _sketch(self, utterance):
         """Start recognising before the caller is certainly done: the first try needs most of a third of a
@@ -634,7 +737,7 @@ class LiveCall:
             if draft is not None and self.job is draft.gen:
                 self.job = None
             self.draft = None
-        elif draft is None and self.job is None and self.phase != "goodbye" and not self._mostly_echo(2):
+        elif draft is None and self.job is None and self.phase in ("opening", "question") and not self._mostly_echo(2):
             from .listen import lowered
             self.draft = Draft(self.engine.whisper.steps(lowered(sketch, FIRST_TRY[0]), prompt=self.vocabulary, max_tokens=32,
                                                          seconds=LISTEN_SECONDS))
@@ -706,6 +809,7 @@ class LiveCall:
             match = Match(likely, 0.7, "sounds like it")    # "duck hands" can only be the duck hats
         if match is None:
             return
+        self.heard_text = text.strip()
         option, confidence, reason = match.option, match.confidence, match.reason
         chance = None
         if option is None and own is None and reason in ("unclear", "several"):
@@ -720,6 +824,8 @@ class LiveCall:
                 self._decide(option, confidence, "voice")
         elif self.option is None and self.phase == "question" and not in_between:
             self.reply_to = reason
+        elif self.option is not None and self.phase == "reaction" and self.chatty and own is None:
+            self.chat_text = self.heard_text            # not another choice: the child just tells something
 
     # ----------------------------------------------------------- directing
 
@@ -727,30 +833,71 @@ class LiveCall:
         self.option, self.confidence, self.decided_by = option, confidence, by
         self._put(t="decision", option=option, confidence=confidence)
         if self.phase != "goodbye":
-            if self.thinking_until is not None:
-                self.work = None
-            self.phase, self.reply_to, self.thinking_until = "reaction", None, None
+            self.phase, self.reply_to = "reaction", None
             self._stop_talking()
+            self.answering = False
+            if self.writing:
+                self._drop_reply()
+            self.talk.append(("Child", self.heard_text if by == "voice" else self.labels[option]))
             self._say("reaction:" + option)
+            if self.chatty:
+                self._write("The child has chosen and you have just answered that. Do not say the choice again. Now ask the child one short "
+                            "silly question that a small child can answer at once, about what the child said. 10 words at most.", True)
 
     def _goodbye(self, line):
         self.phase = "goodbye"
         self._put(t="wrapup")
         self._say(line)
 
-    def _answer(self):
-        """Generator run in the gaps: Haru's own answer to what it has just heard, if it's a good one."""
-        from .steering import Take
-        for seed in range(2):
-            clip = yield from Take(self.engine.haru, self.session.state, len(self.beat_seconds) + seed).answer()
-            if clip is not None:
-                heard = yield from check(self.engine.haru, self.engine.whisper, clip, self.sound)
-                if self.trace is not None:
-                    self.trace.append(("answer", round(self.seconds, 2), clip.text, heard, round(clip.errors, 2)))
-                if clip.errors <= 0.2 and self.thinking_until is not None:
+    def _write(self, task, question=None):
+        self.writing, self.write_until = True, None
+        self.work = self._reply(task, question)
+
+    def _drop_reply(self):
+        self.writing, self.write_until, self.work = False, None, None
+
+    def _reply(self, task, question):
+        """Generator run in the gaps: the writer's line about what the caller said, spoken in one go."""
+        from .writer import tidy
+        so_far = "\n".join(f"{who}: {text}" for who, text in self.talk[-7:])
+        line = None
+        for seed in range(3):
+            raw = yield from self.engine.writer.steps([("user", f"The call so far:\n{so_far}\n\nYour turn. {task}")],
+                                                      len(self.beat_seconds) + seed)
+            line = tidy(raw, question=question)
+            if self.trace is not None:
+                self.trace.append(("wrote", round(self.seconds, 2), raw, line))
+            if line is not None and line not in [text for _, text in self.talk]:
+                break
+            line = None
+        if line is not None:
+            clip = yield from make(self.engine.haru, self.engine.whisper, self.base, line, self.sound, 3, seed=len(self.beat_seconds),
+                                   whole=True, good=CLEAR)
+            if self.trace is not None:
+                self.trace.append(("made", round(self.seconds, 2), line, clip and round(clip.errors, 2)))
+            if clip is not None and clip.errors <= CLEAR:
+                yield from self._sound_of(clip)
+                if self.writing:            # otherwise too late, or something else is being said
                     self.waiting.append(clip)
-                    break
-        self.thinking_until = None if self.thinking_until is None else 0.0
+                    self.talk.append(("You", clip.text))
+                    self.asked_back |= bool(question) and clip.text.endswith("?")
+        self.writing = False
+
+    def _filler(self):
+        """A little sound of surprise at once, so that nobody waits in silence for the reply."""
+        self.fillers += 1
+        self.waiting.append(self.clips[("filler2", "filler3", "filler")[(self.fillers - 1) % 3]])
+
+    def _waiting_for_reply(self, now):
+        """True while the reply is being made. It must come within a few seconds after the character has fallen silent."""
+        if not self.writing:
+            return False
+        if self.silent:
+            self.write_until = self.write_until or now + WRITE_LIMIT
+            if now > self.write_until:
+                self._drop_reply()
+                return False
+        return True
 
     def _direct(self):
         """Once per beat: move the conversation along. True when the call is over."""
@@ -764,26 +911,53 @@ class LiveCall:
         if self.phase == "goodbye":
             return self.silent and self.pause <= 0
         if self.phase == "reaction":
-            if self.silent and not self.listener.talking and (self.job is None or self.over_own_voice):
+            if self.chat_text is not None and self.writing and self.silent and not self.listener.talking and self.job is None:
+                self._drop_reply()          # the child went on talking: answer the newest thing
+                self.phase = "chat"
+                return False
+            if self._waiting_for_reply(now) or not self.silent or self.listener.talking or self.job is not None and not self.over_own_voice:
+                return False
+            if self.asked_back or self.chat_text is not None:
+                self.phase = "chat"
+            else:
+                self._goodbye("goodbye")
+            return False
+        if self.phase == "chat":
+            if self.chat_text is not None and not self.listener.talking and self.job is None:
+                self.talk.append(("Child", self.chat_text))
+                self.chat_text, self.asked_back = None, False
+                self.exchanges += 1
+                more = self.exchanges < EXCHANGES and now < CHAT_END
+                if self.exchanges > EXCHANGES + 1:
+                    self._goodbye("goodbye")
+                    return False
+                if not self.fillers or self.talk[-2:-1] != [("Child", self.filled)]:      # not two in a row
+                    self._filler()
+                self.filled = self.talk[-1][1]
+                self._write("Say one very short silly thing about what the child just said, then ask the child one new short silly question. 12 words at most in all."
+                            if more else "Say one last funny short sentence about what the child just said. Do not ask anything.", more)
+                self.phase = "reaction"
+            elif not self.listener.talking and self.job is None and now - self.last_activity > CHAT_PATIENCE:
                 self._goodbye("goodbye")
             return False
         if self.phase == "opening":
             if self.silent:
                 self.phase = "question"
             return False
-        if self.thinking_until is not None:
-            if now > self.thinking_until:       # the answer is ready, or it took too long
-                self.thinking_until = self.work = None
+        if self.answering:
+            if not self._waiting_for_reply(now) and self.silent:        # the reply has been said (or will not come): back to the question
+                self.answering = False
                 self._say("back")
             return False
         if self.reply_to is not None and not self.listener.talking and self.job is None:
             reason, self.reply_to = self.reply_to, None
             self._stop_talking()
-            if reason != "several" and not self.only_script and self.answers < FREE_ANSWERS and now < SOFT_END - 12:
+            self.talk.append(("Child", self.heard_text))
+            if reason != "several" and self.chatty and self.answers < ANSWERS and now < SOFT_END - 12:
                 self.answers += 1
-                self.thinking_until = now + ANSWER_LIMIT
-                self.work = self._answer()
-                self._say("filler")
+                self._filler()
+                self._write("The child has not chosen yet. Answer what the child just said in one short sentence. Do not ask anything.", False)
+                self.answering = True
             else:
                 self._ask_again("back" if reason == "undecided" else "again")
         elif not self.silent or self.listener.talking or self.job is not None:
@@ -793,7 +967,7 @@ class LiveCall:
         elif self.talked_over and now - self.last_activity > TALKED_OVER:
             self.talked_over = False
             self._ask_again("again", counts=False)      # "Sorry, what did you say?" at once, not after a long silence
-        elif now - self.last_activity > ANSWER_PATIENCE:
+        elif now - self.last_activity > self.patience:
             self.talked_over = False
             self._ask_again("silent")
         return False

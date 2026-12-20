@@ -1,6 +1,7 @@
 """The course of a call with stand-ins for the models (no GPU, a few seconds):
 "$VENV/bin/python" -m unittest phone/tests/engine/test_call_flow.py"""
 import asyncio
+import time
 import sys
 import unittest
 from pathlib import Path
@@ -11,18 +12,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import engine.real as real  # noqa: E402
-from engine.dsp import VoiceEffect  # noqa: E402
 from engine.steering import Clip  # noqa: E402
 from game_situations import load  # noqa: E402
-
-
-class SilentSession:
-    """Plays any frame as a tone."""
-    state = None
-
-    def step(self, microphone, token=None, latent=None):
-        assert microphone.shape == (real.FRAME,)
-        return np.zeros(real.FRAME, dtype=np.float32) if latent is None else 0.1 * np.sin(np.arange(real.FRAME, dtype=np.float32) * 0.05)
 
 
 class Ear:
@@ -45,28 +36,35 @@ def chooser_steps(_):
 
 def clip(text):
     words = text.split()
-    return Clip([0] * len(words), np.zeros((len(words), 64), dtype=np.float32), [(float(i), w) for i, w in enumerate(words)], text)
+    made = Clip([0] * len(words), np.zeros((len(words), 64), dtype=np.float32), [(float(i), w) for i, w in enumerate(words)], text)
+    made.ready = 0.1 * np.sin(np.arange(len(words) * real.FRAME, dtype=np.float32) * 0.05)
+    return made
+
+
+def make(haru, whisper, base, text, *_, **__):
+    """The voice: says every sentence right the first time, except those about spinach."""
+    yield
+    found = clip(text)
+    found.errors = 1.0 if "spinach" in text else 0.0
+    return found
 
 
 class ActorCall(real.LiveCall):
-    drafts = 0
+    drafts, replies = 0, ()
 
     def get_ready(self):
         self.card()     # the text must at least be buildable
-        self.effect, self.session = VoiceEffect(self.role["sound"]), SilentSession()
-        self.chooser = SimpleNamespace(steps=chooser_steps)
+        self.brief()
+        self.base, self.chooser = None, SimpleNamespace(steps=chooser_steps)
         self.clips = {k: clip(t) for k, t in self.texts.items()}
+        self.chatty = bool(self.replies)
+        self.asked = []
 
-    def _answer(self):
-        yield
-        if self.reply:
-            self.waiting.append(clip(self.reply))
-        self.thinking_until = 0.0
-
-    def _make_farewells(self):
-        yield
-        for key in ("give_up", "goodbye"):
-            self.farewells[key] = np.full(5 * real.FRAME, 0.1, dtype=np.float32)
+        def steps(talk, seed=0):
+            self.asked.append(talk[-1][1])
+            yield
+            return self.replies.pop(0) if self.replies else ""
+        self.engine.writer = SimpleNamespace(steps=steps)
 
     def _sketch(self, utterance):
         before = self.draft
@@ -81,15 +79,20 @@ class ActorCall(real.LiveCall):
             self.engine.whisper.next_sound()
         yield from super()._understand(audio, own, draft)
 
+    def _catch(self, audio, own):
+        self.engine.whisper.next_sound()
+        yield from super()._catch(audio, own)
+
     def release(self):
         pass
 
 
-async def run(situation, heard=("",), speak_at=(), button_at=None, reply="", level=0.001, speech=0.15):
+async def run(situation, heard=("",), speak_at=(), button_at=None, replies=(), level=0.001, speech=0.15):
     engine = real.HaruEngine("/nowhere/models", lambda *a: None)
     engine.whisper = Ear(heard)
     call = ActorCall(engine, load()[situation], asyncio.get_running_loop())
-    call.reply = reply
+    call.replies = list(replies)
+    call.trace = []
     engine._active = call
     await engine._worker.run(call.get_ready)
     events, frames = [], 0
@@ -108,12 +111,19 @@ async def run(situation, heard=("",), speak_at=(), button_at=None, reply="", lev
 
 
 class Flow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):        # the real engine does this in its warm-up: loading scipy takes a second
+        from engine.listen import EchoCanceller
+        for _ in range(6):
+            EchoCanceller().push(np.ones(real.FRAME, dtype=np.float32) * 0.1, np.ones(real.FRAME, dtype=np.float32) * 0.1)
+        import scipy.linalg, scipy.signal  # noqa: E401, F401
+
     def setUp(self):
-        self.saved = real.BEAT, real.ANSWER_PATIENCE, real.FREE_ANSWERS
-        real.BEAT, real.FREE_ANSWERS = 0.02, 2
+        self.saved = real.BEAT, real.ANSWER_PATIENCE, real.CHAT_PATIENCE, real.make
+        real.BEAT, real.CHAT_PATIENCE, real.make = 0.02, 0.6, make
 
     def tearDown(self):
-        real.BEAT, real.ANSWER_PATIENCE, real.FREE_ANSWERS = self.saved
+        real.BEAT, real.ANSWER_PATIENCE, real.CHAT_PATIENCE, real.make = self.saved
 
     def said(self, events):
         return "".join(e["text"] for e in events if e["t"] == "say").strip()
@@ -147,10 +157,68 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.said(events), " ".join(call.texts[k] for k in ("opening", "silent", "again", "give_up")))
 
     def test_small_talk_is_answered_then_back_to_the_question(self):
-        for reply in ("I am a goose.", ""):
-            events, result, call = asyncio.run(run("goose_trouble", ["Who are you?", "the queen"], speak_at=[45, 110], reply=reply))
-            middle = [call.texts["filler"], reply, call.texts["back"]]
+        for reply in ("I am a goose.", "You gun!"):        # the second one nobody may hear
+            events, result, call = asyncio.run(run("goose_trouble", ["Who are you?", "the queen"], speak_at=[45, 110], replies=[reply] * 3))
+            middle = [call.texts["filler2"], reply if "goose" in reply else "", call.texts["back"]]
             self.assertIn(" ".join(t for t in middle if t), self.said(events))
+            self.assertIn("Who are you?", call.asked[0])
+            self.assertEqual(result["option"], "queen")
+
+    def test_a_chat_after_the_choice(self):
+        replies = ["A straw! Is it green?", "Pink is fast. Can it fly?", "Bye, pink bird."]
+        events, result, call = asyncio.run(run("stuck_in_bin", ["the straw please", "it is pink", "yes in the sky", "pull"],
+                                               speak_at=[40, 85, 130], replies=replies))
+        self.assertEqual(result["option"], "straw")             # "pull" and the like change nothing any more
+        self.assertEqual(self.said(events), " ".join([call.texts["opening"], call.texts["reaction:straw"], "A straw! Is it green?",
+                         call.texts["filler2"], "Pink is fast. Can it fly?", call.texts["filler3"], "Bye, pink bird.", call.texts["goodbye"]]))
+        self.assertIn("Child: it is pink", call.asked[1])
+        self.assertEqual([e["t"] for e in events].count("decision"), 1)
+
+    def test_talking_on_while_the_reply_is_made(self):
+        """The newest thing the child says is the one that gets answered, with one sound of surprise for both."""
+        def slow_make(*args, **more):
+            for _ in range(120):
+                yield
+                time.sleep(0.01)
+            return (yield from make(*args, **more))
+        from unittest import mock
+        with mock.patch.object(real, "make", slow_make), mock.patch.object(real, "CHAT_PATIENCE", 5):
+            events, result, call = asyncio.run(run("stuck_in_bin", ["the straw please", "it is pink", "no it is blue"], speak_at=[40, 180, 206],
+                                                   replies=["A straw! Is it green?", "Pink is fun. Can it fly?", "Blue is cool."]))
+        self.assertIn("Child: no it is blue", call.asked[-1])
+        self.assertIn("Blue is cool.", self.said(events))
+        self.assertNotIn("Pink is fun", self.said(events))
+
+    def test_the_voice_goes_on_while_the_model_is_stuck(self):
+        def stuck_make(*args, **more):
+            time.sleep(0.5)             # one piece of work, 25 beats long
+            return (yield from make(*args, **more))
+        from unittest import mock
+        with mock.patch.object(real, "make", stuck_make), mock.patch.object(real, "LATE", 0.005):
+            events, result, call = asyncio.run(run("stuck_in_bin", ["the straw please"], speak_at=[40], replies=["A straw! Is it green?"]))
+        self.assertGreater(call.kept, 15)
+        self.assertLess(max(call.late[5:]), 0.1)
+        self.assertEqual(call.troubles, [])
+        self.assertIn("A straw! Is it green?", self.said(events))
+
+    def test_silence_in_the_chat_ends_it_kindly(self):
+        events, result, call = asyncio.run(run("stuck_in_bin", ["the straw please"], speak_at=[40], replies=["A straw! Is it green?"]))
+        self.assertTrue(self.said(events).endswith("Is it green? " + call.texts["goodbye"]), self.said(events))
+
+    def test_a_writer_that_hangs_or_fails_costs_nothing(self):
+        def broken(*_):
+            yield
+            raise RuntimeError("no")
+
+        def slow(*_):
+            while True:
+                yield
+        from unittest import mock
+        for steps in (broken, slow):
+            with mock.patch.object(ActorCall, "_reply", steps), mock.patch.object(real, "WRITE_LIMIT", 0.3):
+                events, result, call = asyncio.run(run("stuck_in_bin", ["the straw please"], speak_at=[40], replies=["x"]))
+            self.assertEqual(result["option"], "straw")
+            self.assertEqual(self.said(events), " ".join(call.texts[k] for k in ("opening", "reaction:straw", "goodbye")))
 
     def test_talking_over_the_opening_is_followed_by_a_quick_ask(self):
         saved = real.TALKED_OVER
@@ -186,20 +254,20 @@ class Flow(unittest.TestCase):
 
     def test_a_breakdown_ends_with_a_goodbye(self):
         from unittest import mock
-        step, beats = SilentSession.step, []
+        step, beats = ActorCall._speak, []
 
-        def breaks(session, *args):
+        def breaks(call):
             beats.append(1)
             if len(beats) > 12:
                 raise RuntimeError("the GPU is gone")
-            return step(session, *args)
+            return step(call)
         for button in (None, 14):       # a button pressed during the goodbye still counts
             beats.clear()
-            with mock.patch.object(SilentSession, "step", breaks):
+            with mock.patch.object(ActorCall, "_speak", breaks):
                 events, result, call = asyncio.run(run("stuck_in_bin", button_at=button))
             self.assertIsInstance(call.error, RuntimeError)
             self.assertEqual([e["t"] for e in events if e["t"] in ("wrapup", "end")], ["wrapup", "end"])
-            self.assertTrue(self.said(events).endswith(" ".join(call.texts["give_up"].split()[:5])), self.said(events))
+            self.assertTrue(self.said(events).endswith(call.texts["give_up"]), self.said(events))
             self.assertEqual(result["option"], "pull" if button else None)
             loud = [e for e in events if e["t"] == "audio" and np.abs(np.frombuffer(e["pcm"], "<i2")).max() > 3000]
             self.assertGreaterEqual(len(loud), 5)
@@ -207,14 +275,14 @@ class Flow(unittest.TestCase):
     def test_a_hanging_voice_ends_the_call(self):
         from unittest import mock
         import time
-        step, beats = SilentSession.step, []
+        step, beats = ActorCall._speak, []
 
-        def hangs(session, *args):
+        def hangs(call):
             beats.append(1)
             if len(beats) == 8:
                 time.sleep(1.5)
-            return step(session, *args)
-        with mock.patch.object(real, "STUCK", 0.4), mock.patch.object(SilentSession, "step", hangs):
+            return step(call)
+        with mock.patch.object(real, "STUCK", 0.4), mock.patch.object(ActorCall, "_speak", hangs):
             events, result, _ = asyncio.run(run("stuck_in_bin"))
         self.assertEqual((events[-1]["t"], result["option"]), ("end", None))
 

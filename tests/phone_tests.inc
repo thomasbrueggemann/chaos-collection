@@ -37,7 +37,7 @@ static void testPhoneTexts() {
     ids.push_back(S.id);
     CHECK(std::string(S.opening).size() > 20); CHECK(std::string(S.opening).find('?') != std::string::npos); CHECK(std::string(S.alone).size() > 8);
     for (const CallOption& o : S.options) {
-      CHECK(!fx[(int)o.fx]); fx[(int)o.fx] = true;                       // every decision does something of its own
+      if (s != SIT_PIZZA) { CHECK(!fx[(int)o.fx]); fx[(int)o.fx] = true; }   // every decision does something of its own (the wrong number borrows)
       CHECK(o.hints.size() >= 3); CHECK(std::string(o.label).size() <= 20);
       CHECK(*o.label && *o.splash && *o.news);
     }
@@ -145,6 +145,16 @@ static void testPhoneEveryOption() {
   }
 }
 
+// What the new callers promise: the police sweep or nothing happens, the magnet feeds the truck, the gate opens.
+static void testPhoneNewCalls() {
+  auto after = [](int sit, int opt, float secs) { Game g = phoneGame(1, 321); stepN(g, 45.f); g.phoneEnable(0); g.phone.calls = 99; CHECK(g.phoneRing(sit)); g.phoneAnswer(); g.phoneResolve(opt); stepN(g, secs); return g; };
+  { Game g = after(SIT_POLICE, 0, 5.f); for (const Extra& e : g.phone.ex) CHECK(!e.alive || e.k == ExKind::Person); }
+  { Game g = after(SIT_POLICE, 1, 50.f); int got = 0; bool car = false; for (const Extra& e : g.phone.ex) { got += e.fetched; car |= e.k == ExKind::PoliceCar; } CHECK(car); CHECK(got >= 4); std::printf("police swept %d things in 50 s\n", got); }
+  { Game a = after(SIT_NEWS, 2, 40.f), b = after(SIT_NEWS, 0, 40.f); CHECK(a.st.itemsFed > b.st.itemsFed); std::printf("magnet: %d things fed, without: %d\n", a.st.itemsFed, b.st.itemsFed); }
+  { Game g = after(SIT_NEWS, 1, 1.f); CHECK(g.goals.open && !g.goals.grudge); }
+  { Game g = after(SIT_NEWS, 0, 1.f); CHECK(!g.goals.on || g.goals.golden > 50.f); CHECK(ringMessage(g, 1).find("\"photo\":true") != std::string::npos || g.phone.sit != SIT_NEWS); }
+}
+
 static void testPhoneFreeze() {
   Game g = phoneGame(2, 5); stepN(g, 50.f);
   PhoneDesk d; FakeCfg fc; fc.connected = true; d.startFake(fc);
@@ -246,7 +256,7 @@ static void testPhoneSilence() {
   au.shutdown();
 }
 
-static void testPhone() { testPhoneSilence(); testJson(); testPhoneTexts(); testPhoneFreeze(); testPhoneDeterminism(); testPhoneEveryOption(); testPhoneRules(); testPhonePlans(); testPhoneFreeText(); testRealLink(); }
+static void testPhone() { testPhoneSilence(); testJson(); testPhoneTexts(); testPhoneFreeze(); testPhoneDeterminism(); testPhoneEveryOption(); testPhoneNewCalls(); testPhoneRules(); testPhonePlans(); testPhoneFreeText(); testRealLink(); }
 
 // chaos_tests --phone-server URLFILE CALLS: the real phone/start.sh (CC_PHONE_SERVER_FAKE=1 for the stand-in voice) and the real
 // game simulation. Whoever opens the address in URLFILE plays the phone; every call has to change the world.

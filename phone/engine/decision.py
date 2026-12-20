@@ -209,6 +209,16 @@ class Matcher:
             scores[option] = best + min(0.4, max(0.0, total - 0.25 * best))
         return scores
 
+    def _refused(self, tokens, refusal):
+        """"We don't need help", "no pizza": a no right in front of what another option is about."""
+        for at, token in enumerate(tokens):
+            if token in self.negate | {"no"}:
+                for word in tokens[at + 1:at + 3]:
+                    for option, table in self.keywords.items():
+                        if option != refusal and word not in self.stop and max((similarity(word, w) * v for w, v in table.items()), default=0) >= 0.5:
+                            return True
+        return False
+
     def _clauses(self, text):
         marked = re.sub(r"[,.!?;:]|\b(but|instead|rather|no wait|wait)\b", " | ", normalize(text))
         result = []
@@ -231,6 +241,9 @@ class Matcher:
         if len(tokens) > 3 and len(set(tokens)) <= len(tokens) // 4:
             tokens = list(dict.fromkeys(tokens))  # "no no no no"
         if self.yes_no_options:
+            refusal = next((o for o in self.ids if self.no & set(self.keywords[o])), None)
+            if refusal and any(self._refused(clause, refusal) for clause in clauses):
+                return Match(refusal, 0.85, "refused")
             return self._plain(self._scores([t for c in clauses for t in c]), "word")
         wanted, rejected = {}, set()
         for clause in clauses:

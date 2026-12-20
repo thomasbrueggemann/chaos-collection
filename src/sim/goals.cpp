@@ -587,7 +587,7 @@ void Game::goalsUpdate(float dt) {
   G.hungryT = soon ? 7.f : (full || G.open ? 0.f : std::max(0.f, G.hungryT - dt));
   if (G.kp == Kick::None) {
     float near = sat(1.f - (distXZ(tr.pos, G.gatePos) - 40.f) / 80.f);
-    float want = full ? 1.f : -0.9f * near;
+    float want = full || (G.open && !G.grudge) ? 1.f : -0.9f * near;
     G.gateMood = approach(G.gateMood, want, 2.f * dt);
     G.gateWow = std::max(0.f, G.gateWow - dt);
     G.bootExt = std::max(0.f, G.bootExt - dt * 2.f);

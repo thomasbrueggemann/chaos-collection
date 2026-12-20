@@ -399,6 +399,11 @@ void drawHat(Gfx& g, const Xf& H, float hs, float top, Hat hat, float time, Colo
       put(P_DOME, 0, t * 0.5f, 0, 0.5f, 0.42f, 0.5f, tint); put(P_CYL, 0, t * 0.5f, 0.05f, 0.56f, 0.035f, 0.62f, tint); put(P_BOX, 0, t * 0.5f + 0.16f, 0, 0.08f, 0.34f, 0.46f, mul(tint, 1.12f));
       put(P_SPHERE, 0, t * 0.5f + 0.12f, 0.22f, 0.15f, 0.13f, 0.05f, C3(250, 250, 250)); put(P_BOX, 0, t * 0.5f + 0.12f, 0.245f, 0.07f, 0.05f, 0.01f, C3(70, 160, 90));
       break;
+    case Hat::Police: {   // a flat peaked cap with a donut where the badge should be
+      put(P_CYL, 0, t + 0.0f, 0, 0.42f, 0.1f, 0.42f, C3(24, 34, 74)); put(P_SPHERE, 0, t + 0.1f, 0, 0.6f, 0.17f, 0.58f, C3(38, 62, 140));
+      put(P_SPHERE, 0, t - 0.03f, 0.2f, 0.36f, 0.04f, 0.22f, C3(20, 22, 34)); put(P_TORUS, 0, t + 0.09f, 0.27f, 0.14f, 0.1f, 0.14f, C3(255, 205, 60), PI_F * 0.5f);
+      break;
+    }
     case Hat::Marching:
       put(P_CYL, 0, t + 0.09f, 0, 0.36f, 0.34f, 0.36f, C3(220, 45, 60)); put(P_CYL, 0, t - 0.07f, 0, 0.385f, 0.06f, 0.385f, C3(255, 210, 60)); put(P_CYL, 0, t + 0.26f, 0, 0.4f, 0.05f, 0.4f, C3(255, 210, 60));
       put(P_SPHERE, 0, t - 0.06f, 0.18f, 0.34f, 0.035f, 0.2f, C3(30, 28, 36)); put(P_SPHERE, 0, t + 0.13f, 0.17f, 0.12f, 0.12f, 0.05f, C3(255, 210, 60)); put(P_SPHERE, 0, t + 0.38f, 0.12f, 0.1f, 0.26f, 0.1f, C3(250, 250, 255), 0.1f, std::sin(time * 8.f) * 0.12f);

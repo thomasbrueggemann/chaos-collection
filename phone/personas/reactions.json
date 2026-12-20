@@ -70,5 +70,28 @@
   "carpet": "The red carpet! And nobody eats a sandwich on it!",
   "sheep": "A sheep costume! Our truck will look so fluffy!",
   "crowns": "Crowns for everybody! Even the garbage bags get one!"
+ },
+ "police_check": {
+  "choices": "Is everything fine, or do you need help?",
+  "fine": "Everything is fine? Good! Then I can eat my donut!",
+  "help": "We are coming! With brooms! Nobody move, especially the bananas!"
+ },
+ "penguin_escape": {
+  "choices": "A march, help with the trash, or a disco?",
+  "march": "A penguin march! Left foot, right foot, waddle waddle!",
+  "trash": "They will help you! But please pay them with fish!",
+  "disco": "A penguin disco! Now I know where my glitter went!"
+ },
+ "news_photo": {
+  "choices": "The red star, the green gate, or the blue magnet?",
+  "star": "The red star! Click! Your truck is on the front page!",
+  "gate": "The green gate! That gate will smile at you today!",
+  "magnet": "The blue magnet! Watch out, the trash can fly now!"
+ },
+ "wrong_number": {
+  "choices": "A pizza, a trash truck, or a sock pizza?",
+  "pizza": "Pizza! With extra cheese, please! And one more pizza!",
+  "truck": "A trash truck? Oops! Wrong number! I will send my raccoons!",
+  "socks": "Sock pizza! Is that with stinky cheese? Yummy!"
  }
 }

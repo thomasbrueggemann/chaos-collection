@@ -747,5 +747,259 @@
   ],
   "facts": "An important visitor is coming. Bruno is nervous and whispers like in a spy film.",
   "ring_seconds": 20
+ },
+ "police_check": {
+  "t": "ring",
+  "id": 13,
+  "character": "officer_donut",
+  "name": "Officer Donut",
+  "color": "#ffffff",
+  "situation": "police_check",
+  "opening": {
+   "en": "Hello, hello! Officer Donut here, from the police! People say something wild is going on in your street! Do you need our help?"
+  },
+  "options": [
+   {
+    "id": "fine",
+    "icon": "👍",
+    "label": {
+     "en": "All is fine!"
+    },
+    "hints": {
+     "en": [
+      "fine",
+      "everything is fine",
+      "all good",
+      "everything is good",
+      "all is fine",
+      "no",
+      "nope",
+      "no thanks",
+      "nothing",
+      "quiet",
+      "go away"
+     ]
+    }
+   },
+   {
+    "id": "help",
+    "icon": "🚓",
+    "label": {
+     "en": "Help us!"
+    },
+    "hints": {
+     "en": [
+      "help",
+      "we need help",
+      "help us",
+      "yes",
+      "yeah",
+      "come",
+      "wild",
+      "chaos",
+      "broom",
+      "police"
+     ]
+    }
+   }
+  ],
+  "facts": "Officer Donut got funny reports about flying trash and a hungry garbage truck. Nobody is in trouble and nobody gets arrested. The police would come with brooms and tidy up.",
+  "ring_seconds": 20
+ },
+ "penguin_escape": {
+  "t": "ring",
+  "id": 14,
+  "character": "zelda_zoo",
+  "name": "Zelda from the Zoo",
+  "color": "#ffffff",
+  "situation": "penguin_escape",
+  "opening": {
+   "en": "Zelda here, from the zoo! My penguins ran away, and they are in your street! Shall they march, help you with the trash, or have a disco?"
+  },
+  "options": [
+   {
+    "id": "march",
+    "icon": "🐧",
+    "label": {
+     "en": "March!"
+    },
+    "hints": {
+     "en": [
+      "march",
+      "parade",
+      "walk",
+      "waddle",
+      "line"
+     ]
+    }
+   },
+   {
+    "id": "trash",
+    "icon": "🗑️",
+    "label": {
+     "en": "Help with trash!"
+    },
+    "hints": {
+     "en": [
+      "trash",
+      "help",
+      "carry",
+      "work",
+      "garbage",
+      "bins"
+     ]
+    }
+   },
+   {
+    "id": "disco",
+    "icon": "🕺",
+    "label": {
+     "en": "Disco!"
+    },
+    "hints": {
+     "en": [
+      "disco",
+      "dance",
+      "party",
+      "music"
+     ]
+    }
+   }
+  ],
+  "facts": "The penguins ran away because they wanted to see a garbage truck. They are polite, they waddle and they smell of fish.",
+  "ring_seconds": 20
+ },
+ "news_photo": {
+  "t": "ring",
+  "id": 15,
+  "character": "flash_news",
+  "name": "Flash from the News",
+  "color": "#ffffff",
+  "situation": "news_photo",
+  "opening": {
+   "en": "Flash here, from the Crazy News! I need a photo of your TV! Will you snap the red star, the green gate, or the blue magnet?"
+  },
+  "options": [
+   {
+    "id": "star",
+    "icon": "⭐",
+    "label": {
+     "en": "Red star!"
+    },
+    "hints": {
+     "en": [
+      "star",
+      "red",
+      "red star",
+      "superstar",
+      "famous"
+     ]
+    }
+   },
+   {
+    "id": "gate",
+    "icon": "🚪",
+    "label": {
+     "en": "Green gate!"
+    },
+    "hints": {
+     "en": [
+      "gate",
+      "green",
+      "green gate",
+      "door",
+      "open"
+     ]
+    }
+   },
+   {
+    "id": "magnet",
+    "icon": "🧲",
+    "label": {
+     "en": "Blue magnet!"
+    },
+    "hints": {
+     "en": [
+      "magnet",
+      "blue",
+      "blue magnet",
+      "fly",
+      "pull"
+     ]
+    }
+   }
+  ],
+  "facts": "Flash needs a picture for the front page. There are three pictures on the TV, the child takes a photo of one of them with the phone. What is on the front page comes true.",
+  "ring_seconds": 20,
+  "photo": true
+ },
+ "wrong_number": {
+  "t": "ring",
+  "id": 16,
+  "character": "hungry_harry",
+  "name": "Hungry Harry",
+  "color": "#ffffff",
+  "situation": "wrong_number",
+  "opening": {
+   "en": "Hello, pizza place? Hungry Harry here! I want a pizza as big as a truck! Can you bring one? Or are you not the pizza place?"
+  },
+  "options": [
+   {
+    "id": "pizza",
+    "icon": "🍕",
+    "label": {
+     "en": "Yes, pizza!"
+    },
+    "hints": {
+     "en": [
+      "yes",
+      "yeah",
+      "pizza",
+      "okay",
+      "sure",
+      "cheese",
+      "yes pizza",
+      "we bring one"
+     ]
+    }
+   },
+   {
+    "id": "truck",
+    "icon": "🚛",
+    "label": {
+     "en": "No, trash truck!"
+    },
+    "hints": {
+     "en": [
+      "no",
+      "nope",
+      "truck",
+      "garbage",
+      "trash",
+      "wrong number",
+      "not the pizza place",
+      "garbage truck"
+     ]
+    }
+   },
+   {
+    "id": "socks",
+    "icon": "🧦",
+    "label": {
+     "en": "Sock pizza!"
+    },
+    "hints": {
+     "en": [
+      "sock",
+      "socks",
+      "sock pizza",
+      "stinky",
+      "smelly"
+     ]
+    }
+   }
+  ],
+  "facts": "Harry dialled the wrong number. He wants a pizza, but the child works on a garbage truck. Harry is very hungry and finds everything delicious.",
+  "ring_seconds": 20
  }
 }

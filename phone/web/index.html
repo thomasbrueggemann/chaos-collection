@@ -91,6 +91,14 @@
       <div class="portrait" id="call-face"></div>
       <p id="bubble" aria-live="off"></p>
       <div id="options"></div>
+      <button class="pill green" id="snap-open" type="button" hidden><span class="ico" data-icon="camera"></span><span data-t="snapOpen"></span></button>
+      <div id="finder" hidden>
+        <video id="finder-view" playsinline muted></video>
+        <div id="finder-frame" aria-hidden="true"><b id="finder-icon"></b></div>
+        <p id="finder-hint"></p>
+        <button id="shutter" type="button" aria-label="Photo"></button>
+        <button id="finder-close" type="button" aria-label="Close">✕</button>
+      </div>
       <div class="pair low">
         <button id="mic" type="button"><span class="ico" data-icon="mic"></span><span id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
         <button class="big stop" id="hangup" type="button"><span class="ico" data-icon="hangup"></span></button>
@@ -101,7 +109,7 @@
       <h2 class="title" id="ended-title"></h2>
       <div class="portrait" id="ended-face"></div>
       <div id="ended-pick"></div>
-      <div id="paper"><b data-t="news"></b><p id="paper-text"></p></div>
+      <div id="paper"><b data-t="news"></b><div id="paper-photo"></div><p id="paper-text"></p></div>
       <button class="pill green" id="ended-ok" type="button"><span class="ico" data-icon="thumb"></span><span>OK</span></button>
     </section>
 

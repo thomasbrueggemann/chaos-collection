@@ -19,6 +19,13 @@ PERSONAS = Path(__file__).resolve().parents[2] / "personas"
 
 
 class Decisions(unittest.TestCase):
+    def test_the_police_understands_no(self):
+        from game_situations import load
+        matcher = Matcher(load()["police_check"]["options"])
+        for text, option in (("no everything is fine", "fine"), ("yes everything is fine", "fine"), ("we don't need help", "fine"), ("no help needed", "fine"),
+                             ("there is no chaos here", "fine"), ("yes", "help"), ("no we need help", "help"), ("yes please help us", "help")):
+            self.assertEqual(matcher.match(text).option, option, text)
+
     def test_written_answers(self):
         """With perfect hearing the matcher never picks a wrong option and settles most answers alone."""
         situations = load()

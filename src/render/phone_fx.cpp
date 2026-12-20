@@ -63,6 +63,27 @@ static void fridge(Gfx& g, const Xf& f, float t, bool bride, float dance) {
     for (int i = 0; i < 4; i++) q.sph(std::sin(t * 3.f + i) * 0.05f, 1.95f - i * 0.42f, -0.5f - i * 0.2f, 1.05f + i * 0.1f, 0.6f, 0.2f, C(255, 255, 255));
   }
 }
+static void penguin(Gfx& g, const Xf& f, float t, float walk) {   // a polite little gentleman, about 1 m tall
+  M m{g, f, 0, Mode::Soft}; Color k = C(40, 46, 70), w = C(252, 252, 255), o = C(255, 160, 40);
+  m.sph(0, 0.5f, 0, 0.62f, 0.86f, 0.58f, k); m.sph(0, 0.46f, 0.1f, 0.48f, 0.7f, 0.46f, w);
+  m.sph(0, 0.98f, 0.02f, 0.5f, 0.46f, 0.48f, k); for (int s = -1; s <= 1; s += 2) m.sph(s * 0.1f, 0.96f, 0.13f, 0.22f, 0.28f, 0.28f, w);
+  m.sph(0, 0.92f, 0.32f, 0.13f, 0.08f, 0.26f, o); m.eyes(0, 1.03f, 0.24f, 0.07f, 0.09f, 0, 0);
+  for (int s = -1; s <= 1; s += 2) { m.sph(s * 0.16f, 0.05f, 0.14f + std::sin(t * 12.f) * 0.1f * walk * s, 0.24f, 0.1f, 0.34f, o);
+    g.add(P_CAPSULE, between(f.apply(V3{s * 0.27f, 0.72f, 0}), f.apply(V3{s * (0.5f + 0.06f * std::sin(t * 12.f)), 0.42f + 0.1f * std::sin(t * 12.f + s), 0.04f}), 0.14f), k, Mode::Soft); }
+  m.rbox(0, 0.72f, 0.27f, 0.2f, 0.1f, 0.08f, 0.03f, C(232, 60, 62)); m.sph(0, 0.72f, 0.32f, 0.07f, C(180, 35, 45));     // bow tie
+}
+static void policeCar(DrawCtx& c, const Extra& e) {   // small, round, very important, with a donut on the roof
+  Gfx& g = c.g; float t = c.time; shadowBlob(c, e.pos, 3.4f);
+  Xf f = Xf::T(e.pos) * Xf::RY(e.yaw) * Xf::T(0, std::fabs(std::sin(t * 11.f)) * 0.06f * sat(e.spd * 0.3f), 0) * Xf::RZ(std::sin(t * 8.f) * 0.025f); M m{g, f, 0, Mode::Toon};
+  Color b = C(58, 104, 226), w = C(250, 252, 255);
+  m.rboxm(MAT_GLOSS, 0, 0.78f, 0, 1.9f, 0.8f, 3.6f, 0.34f, b); m.rbox(0, 0.78f, 0, 1.94f, 0.4f, 1.5f, 0.1f, w); m.rboxm(MAT_GLOSS, 0, 1.4f, -0.2f, 1.6f, 0.8f, 1.8f, 0.34f, w);
+  m.rbox(0, 1.44f, 0.6f, 1.36f, 0.46f, 0.3f, 0.1f, C(120, 190, 225)); m.eyes(0, 1.3f, 1.42f, 0.28f, 0.32f, std::sin(t * 2.f) * 0.4f, 0); m.rbox(0, 0.62f, 1.82f, 0.8f, 0.12f, 0.06f, 0.05f, C(30, 24, 50));
+  for (int s = -1; s <= 1; s += 2) for (int z = -1; z <= 1; z += 2) { m.cyl(s * 0.92f, 0.36f, z * 1.15f, 0.72f, 0.3f, 0.72f, C(36, 36, 42), 0, PI_F * 0.5f); m.cyl(s * 1.08f, 0.36f, z * 1.15f, 0.36f, 0.06f, 0.36f, C(230, 230, 238), 0, PI_F * 0.5f); }
+  Xf d = f * Xf::T(0, 2.45f, -0.3f) * Xf::RY(t * 1.2f) * Xf::RX(PI_F * 0.5f); g.add(P_TORUS, d * Xf::S(1.25f, 1.5f, 1.25f), C(222, 160, 96), Mode::Soft); g.add(P_TORUS, d * Xf::T(0, 0.04f, 0) * Xf::S(1.2f, 1.6f, 1.2f), C(255, 130, 185), Mode::Soft);
+  for (int i = 0; i < 12; i++) { float a = i * 0.52f; for (int s = -1; s <= 1; s += 2) g.add(P_SPHERE, d * Xf::T(std::cos(a) * 0.44f, s * 0.17f, std::sin(a) * 0.44f) * Xf::S(0.09f), partyCol(i), Mode::Soft); }
+  bool on = std::sin(t * 14.f) > 0;
+  for (int s = -1; s <= 1; s += 2) { Color l = (s > 0) == on ? C(90, 150, 255) : C(255, 80, 90); m.rboxm(MAT_EMIT, s * 0.5f, 1.9f, 0.3f, 0.4f, 0.24f, 0.34f, 0.1f, l); drawBillboard(c, f.apply(V3{s * 0.5f, 2.f, 0.3f}), 1.6f, l, Mode::Add, (s > 0) == on ? 0.5f : 0.1f); }
+}
 static void van(DrawCtx& c, const Extra& e, bool amb) {
   Gfx& g = c.g; float t = c.time; shadowBlob(c, e.pos, 3.6f);
   Xf f = Xf::T(e.pos) * Xf::RY(e.yaw) * Xf::T(0, std::fabs(std::sin(t * 11.f)) * 0.06f * sat(e.spd * 0.3f), 0) * Xf::RZ(std::sin(t * 9.f) * 0.03f); M m{g, f, 0, Mode::Toon};
@@ -90,6 +111,7 @@ PhoneKind phoneKindFor(Caller c) {
     case Caller::Bob: return PhoneKind::Duck; case Caller::PoolPete: return PhoneKind::Shoe; case Caller::Yvonne: return PhoneKind::Horn; case Caller::Griller: return PhoneKind::Sausage;
     case Caller::KiteKid: return PhoneKind::TinCan; case Caller::Binoculars: case Caller::Boss: return PhoneKind::Brick; case Caller::SkinnyPete: case Caller::Raccoon: return PhoneKind::Banana;
     case Caller::Barb: return PhoneKind::Dumbbell; case Caller::Gus: return PhoneKind::Slice; case Caller::Dave: return PhoneKind::Shoe; case Caller::Reeks: return PhoneKind::Horn; case Caller::Buddy: return PhoneKind::TinCan;
+    case Caller::Reporter: return PhoneKind::Brick; case Caller::Hungry: return PhoneKind::Slice; case Caller::Zoo: return PhoneKind::Banana;
     default: return PhoneKind::Receiver;
   }
 }
@@ -110,6 +132,10 @@ Look lookForCaller(Caller c, const Game* g) {
   if (i <= (int)Caller::Dave) return lookForCrew(i - (int)Caller::Barb, (i * 3) % PAINT_COUNT);
   if (c == Caller::Buddy) { if (g) for (const Player& p : g->pl) if (p.joined && p.ctl == Ctl::Buddy) return lookForCrew(p.ch, p.col); return lookForCrew(4, 3); }
   if (c == Caller::Raccoon) return raccoonLook();
+  if (c == Caller::Police) { Look l = lookForCrew(0, 2); l.height = 1.0f; l.girth = 1.3f; l.head = 1.12f; l.body = C(150, 104, 76); l.hair = HairKind::Bun; l.hairCol = C(60, 36, 30); l.vest = C(58, 92, 205); l.stripe = C(255, 225, 90); l.pants = C(36, 46, 100); l.gloves = C(250, 250, 255); l.boots = C(30, 30, 44); l.wearsCap = false; l.mismatch = true; l.key = 903; return l; }
+  if (c == Caller::Zoo) { Look l = lookForCrew(2, 1); l.height = 0.98f; l.girth = 0.95f; l.body = C(246, 208, 172); l.hair = HairKind::Curly; l.hairCol = C(226, 96, 46); l.vest = C(92, 170, 84); l.stripe = C(250, 240, 200); l.pants = C(188, 160, 104); l.gloves = C(246, 208, 172); l.wearsCap = false; l.mismatch = true; l.key = 904; return l; }
+  if (c == Caller::Reporter) { Look l = lookForCrew(1, 4); l.height = 1.05f; l.girth = 0.72f; l.body = C(250, 214, 150); l.hair = HairKind::Tuft; l.hairCol = C(70, 46, 34); l.vest = C(215, 190, 140); l.stripe = C(235, 70, 70); l.pants = C(96, 78, 64); l.gloves = C(250, 250, 250); l.wearsCap = false; l.mismatch = true; l.eyeScale = 1.15f; l.key = 905; return l; }
+  if (c == Caller::Hungry) { Look l = lookForCrew(0, 3); l.height = 0.92f; l.girth = 1.55f; l.head = 1.15f; l.belly = 1.25f; l.body = C(244, 176, 140); l.hair = HairKind::Tuft; l.hairCol = C(240, 170, 60); l.vest = C(232, 66, 56); l.stripe = C(250, 250, 250); l.pants = C(80, 120, 180); l.gloves = C(244, 176, 140); l.wearsCap = false; l.mismatch = true; l.key = 906; return l; }
   return bossLook();
 }
 
@@ -123,10 +149,17 @@ static void drawExtraPerson(DrawCtx& c, const Game& g, const Extra& e, int idx, 
   if (e.job == ExJob::Hug) { P.arms = sp > 0.3f ? Arms::Up : Arms::Spread; P.lean = sp > 0.3f ? 0.2f : 0.16f; P.roll = std::sin(c.time * 5.f + idx) * 0.07f; P.mouth = 0.f; P.blink = sp > 0.3f ? -1.f : 1.f; }
   if (medic) { P.arms = Arms::Carry; P.mouth = 0.25f + 0.25f * std::sin(c.time * 9.f + idx * 2.f); P.lookWorld = e.slot % 3 ? g.tr.pos + V3{0, 1.6f, 0} : e.pos + fwdFromYaw(e.yaw) * 5.f; }
   if (e.phone) { P.phone = 1.f; P.phoneKind = phoneKindFor((Caller)e.who); P.phoneCol = phoneColFor((Caller)e.who); P.roll = -0.07f + std::sin(c.time * 30.f) * 0.025f; P.legAmp = std::max(P.legAmp, 0.25f); P.legPh = c.time * 10.f; P.mouth = 0.f; }
-  if (!medic && g.phone.hat != Hat::None) { P.hat = g.phone.hat; P.hatPop = popIn(g.t - g.phone.hatT); P.hatCol = P.hat == Hat::Moustache ? C(70, 42, 28) : partyCol(idx); }
+  const bool cop = !medic && (Caller)e.who == Caller::Police;
+  if (cop) { P.hat = Hat::Police; P.hatPop = 1.f; }
+  else if (!medic && g.phone.hat != Hat::None) { P.hat = g.phone.hat; P.hatPop = popIn(g.t - g.phone.hatT); P.hatCol = P.hat == Hat::Moustache ? C(70, 42, 28) : partyCol(idx); }
   else if (!medic && (Caller)e.who == Caller::Boss) { P.hat = Hat::Hard; P.hatCol = C(255, 205, 40); }
   updateAnim(A, P, e.pos, 1.f / 60.f, rig);
+  if (cop && e.job == ExJob::Fetch) P.arms = e.item >= 0 ? Arms::Carry : Arms::Hang;
   drawBean(c.g, look, P, A, c.time);
+  if (cop && e.job == ExJob::Fetch && e.item < 0) {   // sweeping like mad
+    Xf b = P.root * Xf::T(0.1f, 0, 0.55f) * Xf::RZ(std::sin(c.time * 11.f + idx) * 0.5f) * Xf::RX(0.3f);
+    c.g.add(P_CYL, b * Xf::T(0, 0.75f, 0) * Xf::S(0.06f, 1.3f, 0.06f), C(190, 130, 75), Mode::Soft); c.g.add(P_CONE, b * Xf::T(0, 0.14f, 0) * Xf::S(0.46f, 0.4f, 0.26f), C(250, 205, 90), Mode::Soft);
+  }
   if (medic) {   // a heart on the cap, a fat roll of bandage in front and a long tail of it behind
     M m{c.g, P.root, 0, Mode::Soft}; float h = rig.headY + rig.headRy;
     m.cyl(0, h + 0.02f, 0, 0.34f * rig.hs, 0.14f, 0.34f * rig.hs, C(252, 252, 255)); heart(c.g, P.root * Xf::T(0, h + 0.04f, 0.19f * rig.hs), 0.15f, C(255, 70, 120));
@@ -149,6 +182,9 @@ void drawPhoneExtras(DrawCtx& c, const Game& g, std::vector<CharAnim>& anims) {
       case ExKind::Medic: case ExKind::Person: drawExtraPerson(c, g, e, i, anims[i]); break;
       case ExKind::Ambulance: van(c, e, true); break;
       case ExKind::DuckEngine: van(c, e, false); break;
+      case ExKind::PoliceCar: policeCar(c, e); break;
+      case ExKind::Penguin: { float d = e.job == ExJob::Dance ? 1.f : 0.f; shadowBlob(c, e.pos, 1.0f); penguin(c.g, f * Xf::T(0, hop * (0.05f * sp + 0.25f * d), 0) * Xf::RZ(std::sin(ph * 9.f) * (0.2f * std::max(sp, 0.25f) + 0.12f * d)) * Xf::S(1.1f), ph, std::max(sp, d));
+        if (d > 0 && e.slot % 2) drawHat(c.g, f * Xf::T(0, 1.2f + hop * 0.3f, 0.02f), 1.0f, 0.2f, Hat::Party, ph, partyCol(e.slot)); break; }
       case ExKind::Goose: {
         shadowBlob(c, e.pos, 1.3f); Xf gf = f * Xf::T(0, hop * 0.07f * sp, 0) * Xf::RZ(std::sin(ph * 8.f) * 0.12f * std::max(sp, 0.35f));
         goose(c.g, gf, ph, sp, g.phone.has(PhFx::GooseKing), e.item >= 0);
@@ -382,6 +418,23 @@ void drawPhoneWorld(DrawCtx& c, const Game& g) {
   if (S.has(PhFx::Parade) || S.has(PhFx::RedCarpet)) for (int s = -1; s <= 1; s += 2) { wavyFlags(c, R, V3{s * 1.42f, cr, -3.5f}, V3{s * 1.42f, cr, 1.2f}, 10, 0.5f); m.cyl(s * 1.2f, cr + 0.9f, -3.4f, 0.08f, 1.8f, 0.08f, C(255, 205, 60)); G.add(P_BOX, R * Xf::T(s * 1.2f, cr + 1.5f, -3.9f) * Xf::RY(std::sin(t * 7.f) * 0.2f) * Xf::S(0.04f, 0.6f, 1.0f), partyCol(s + 1), Mode::Toon); }
   if (S.has(PhFx::RedCarpet) && std::fmod(t, 0.7f) < 0.08f) { int i = (int)(t / 0.7f); drawBillboard(c, T.pos + V3{std::cos(i * 2.3f) * 5.f, 1.6f, std::sin(i * 2.3f) * 5.f}, 3.4f, C(255, 255, 255), Mode::Add, 0.8f); }
 
+  if (S.has(PhFx::SuperStar)) {   // a fat golden star that turns, and flashing cameras all around
+    float p = P(PhFx::SuperStar); Xf f = R * Xf::T(0, cr + 1.9f, -1.f) * Xf::RY(t * 1.1f) * Xf::S(p);
+    for (int k = 0; k < 5; k++) G.add(P_CONE, f * Xf::RZ(k * TAU_F / 5.f) * Xf::T(0, 0.75f, 0) * Xf::S(1.05f, 1.2f, 0.5f), C(255, 200, 40), Mode::Toon, exOf(0, MAT_GLOSS));
+    G.add(P_SPHERE, f * Xf::S(1.25f, 1.25f, 0.62f), C(255, 214, 70), Mode::Toon, exOf(0, MAT_GLOSS)); for (int z = -1; z <= 1; z += 2) { M q{G, f * Xf::RY(z < 0 ? PI_F : 0.f), 0, Mode::Soft}; q.eyes(0, 0.1f, 0.3f, 0.16f, 0.2f, 0, 0); }
+    if (age(PhFx::SuperStar) < 60.f && std::fmod(t, 0.45f) < 0.07f) { int i = (int)(t / 0.45f); drawBillboard(c, T.pos + V3{std::cos(i * 2.3f) * 5.f, 1.7f, std::sin(i * 2.3f) * 5.f}, 3.2f, C(255, 255, 255), Mode::Add, 0.8f); }
+  }
+  if (S.has(PhFx::GateOpen)) {   // the front page, pinned to the truck: a big green tick
+    float p = P(PhFx::GateOpen); for (int s = -1; s <= 1; s += 2) { M q{G, R * Xf::T(s * 1.46f, 2.1f, -1.2f) * Xf::RY(s * PI_F * 0.5f) * Xf::S(p), 0, Mode::Toon};
+      q.rbox(0, 0, 0, 2.3f, 1.7f, 0.08f, 0.04f, C(252, 248, 232), 0, 0, 0.05f); for (int i = 0; i < 3; i++) q.rbox(0, 0.66f - i * 0.13f, 0.05f, 1.9f, 0.06f, 0.04f, 0.01f, C(80, 74, 96)); q.rbox(-0.28f, -0.3f, 0.07f, 0.2f, 0.6f, 0.06f, 0.04f, C(60, 190, 90), 0, 0.75f); q.rbox(0.2f, -0.14f, 0.07f, 0.2f, 1.1f, 0.06f, 0.04f, C(60, 190, 90), 0, -0.65f); }
+  }
+  if (S.has(PhFx::Magnet) && age(PhFx::Magnet) < 47.f) {   // a horseshoe magnet as big as a sofa, and rings of pull behind the truck
+    float p = P(PhFx::Magnet) * sat((47.f - age(PhFx::Magnet)) * 1.5f); Xf f = R * Xf::T(0, cr + 1.1f, -2.4f) * Xf::RX(-1.1f + std::sin(t * 5.f) * 0.06f) * Xf::S(p);
+    for (int i = 0; i <= 8; i++) { float a = i / 8.f * PI_F; G.add(P_SPHERE, f * Xf::T(std::cos(a) * 0.95f, -std::sin(a) * 0.95f, 0) * Xf::S(0.72f), C(50, 120, 240), Mode::Toon, exOf(0, MAT_GLOSS)); }
+    for (int s = -1; s <= 1; s += 2) { G.add(P_CYL, f * Xf::T(s * 0.95f, 0.45f, 0) * Xf::S(0.7f, 0.95f, 0.7f), C(50, 120, 240), Mode::Toon); G.add(P_CYL, f * Xf::T(s * 0.95f, 1.15f, 0) * Xf::S(0.72f, 0.5f, 0.72f), C(235, 238, 245), Mode::Toon); }
+    for (int i = 0; i < 3; i++) { float u = 1.f - std::fmod(t * 0.8f + i / 3.f, 1.f); G.add(P_TORUS, R * Xf::T(0, 2.2f, -4.6f - u * 4.f) * Xf::RX(PI_F * 0.5f) * Xf::S(1.4f + u * 3.2f, 0.5f, 1.4f + u * 3.2f), C(140, 210, 255), Mode::Add, 0.5f * p * (1.f - u)); }
+  }
+
   // trails
   bool car = S.has(PhFx::RedCarpet), flo = S.has(PhFx::Flowers);
   for (int i = 0; i < (int)S.trail.size(); i++) {
@@ -401,6 +454,7 @@ Camera3D callCamera(const CallShot& s, float aspect) {
   float in = 1.f - smooth(s.look / 0.7f), wob = std::sin(s.time * 0.8f) * 0.015f;
   if (s.caller == Caller::Gary) { cam.position = {1.6f + wob * 3.f, 2.7f, 12.2f + in * 6.f}; cam.target = {-1.15f, 2.75f, 3.f}; cam.fovy = 40.f; return cam; }
   Look l = lookForCaller(s.caller, s.game); float y = 1.17f * l.height, k = l.head;
+  if (s.sit == SIT_NEWS) { cam.position = {wob - 0.3f * k, y - 0.2f * k, (1.75f + in * 0.9f) * k}; cam.target = {-0.3f * k, y - 0.36f * k, 0.f}; cam.fovy = 56.f; return cam; }   // the face on top, three big pictures below
   cam.position = {-0.02f * k + wob, y + 0.02f * k, (1.24f + in * 0.9f) * k}; cam.target = {-0.27f * k, y - 0.05f * k, 0.f}; cam.fovy = 56.f;
   return cam;
 }
@@ -420,6 +474,11 @@ static void closeupBackdrop(DrawCtx& c, const CallShot& s, float y, float k) {
     case Caller::Boss: for (int i = 0; i < 12; i++) m.sph(-2.1f + i * 0.38f, -0.8f + std::sin(i * 1.4f) * 0.22f, -0.2f, 0.9f, 0.8f, 0.8f, i % 3 == 0 ? C(120, 108, 92) : (i % 3 == 1 ? C(96, 132, 96) : C(140, 120, 150))); item(ItemId::Tuba, 1.35f, -0.4f, -1.5f, 0.7f, -0.4f); item(ItemId::Sofa, -1.4f, -0.45f, -1.8f, 0.6f, 0.4f, 0.2f); break;
     case Caller::PoolPete: m.tor(1.3f, -0.4f, 0, 1.2f, 1.0f, 1.2f, C(255, 110, 70), 1.2f); item(ItemId::Duck, -1.2f, -0.6f, -1.2f, 1.f, 0.3f); break;
     case Caller::Binoculars: for (int i = 0; i < 8; i++) m.sph(-1.9f + i * 0.55f, -0.75f + (i % 2) * 0.14f, 0, 0.95f, 0.85f, 0.8f, i % 2 ? C(80, 150, 80) : C(98, 172, 92)); break;
+    case Caller::Police: for (int s = -1; s <= 1; s += 2) { bool on = (std::sin(t * 9.f) > 0) == (s > 0); drawBillboard(c, V3{s * 1.5f * k, y + 0.45f * k, -1.4f * k}, 2.2f * k, s > 0 ? C(90, 140, 255) : C(255, 80, 90), Mode::Add, on ? 0.75f : 0.15f); }
+      for (int i = 0; i < 6; i++) { m.tor(1.3f + (i % 2) * 0.1f, -0.8f + i * 0.17f, 0.3f, 0.62f, 0.5f, 0.62f, i % 2 ? C(255, 130, 185) : C(222, 160, 96)); } break;
+    case Caller::Zoo: for (int i = 0; i < 6; i++) penguin(g, Xf::T((i < 3 ? -2.f + i * 0.62f : 0.5f + (i - 3) * 0.6f) * k, y + (-1.0f + std::fabs(std::sin(t * 4.f + i)) * 0.12f) * k, (-1.2f - (i % 2) * 0.4f) * k) * Xf::RY(std::sin(t + i) * 0.4f) * Xf::RZ(std::sin(t * 5.f + i) * 0.12f) * Xf::S(0.85f * k), t, 1.f); break;
+    case Caller::Hungry: for (int i = 0; i < 8; i++) m.rbox(1.25f + std::sin(i * 2.f) * 0.05f, -0.8f + i * 0.14f, 0.1f, 1.1f, 0.12f, 0.9f, 0.04f, i % 2 ? C(236, 226, 206) : C(214, 190, 150)); item(ItemId::Pizza, -1.2f, -0.45f + std::sin(t * 2.f) * 0.08f, -1.1f, 1.5f, 0.4f, 0.3f); break;
+    case Caller::Reporter: for (int i = 0; i < 12; i++) { float u = std::fmod(t * 0.25f + i / 12.f, 1.f); m.rbox(-2.2f + (i * 7 % 12) * 0.4f, 1.3f - u * 2.6f, -0.2f, 0.34f, 0.44f, 0.02f, 0.01f, C(250, 248, 236), std::sin(t * 2.f + i) * 0.7f, 0, std::sin(t * 1.5f + i) * 0.5f); } break;
     default: for (int i = 0; i < 5; i++) m.sph(-1.9f + i * 0.95f, -0.85f, 0, 1.1f, 0.8f, 0.8f, i % 2 ? C(96, 176, 92) : C(116, 196, 104)); break;
   }
 }
@@ -457,8 +516,9 @@ void drawCallCloseup(DrawCtx& c, const CallShot& s, CharAnim& A) {
   if (s.caller == Caller::Gladys || s.caller == Caller::Grandma) P.glasses = s.caller == Caller::Grandma ? C(255, 205, 80) : C(190, 70, 160);
   if (s.caller == Caller::PoolPete) P.blink = 0.45f + 0.35f * std::sin(t * 0.9f);
   if (s.caller == Caller::Boss) { P.hat = Hat::Hard; P.hatCol = C(255, 205, 40); }
+  if (s.caller == Caller::Police) P.hat = Hat::Police;
   if (s.sit == SIT_ROBOT || s.sit == SIT_GOOSE || s.caller == Caller::KiteKid) P.panic = 0.25f;
-  if (s.game && s.game->phone.hat != Hat::None) { P.hat = s.game->phone.hat; P.hatCol = P.hat == Hat::Moustache ? C(70, 42, 28) : C(235, 80, 90); }
+  if (s.caller != Caller::Police && s.game && s.game->phone.hat != Hat::None) { P.hat = s.game->phone.hat; P.hatCol = P.hat == Hat::Moustache ? C(70, 42, 28) : C(235, 80, 90); }
   if (std::fmod(t, 4.1f) < 0.02f) A.jiggle = 1.f;
   updateAnim(A, P, V3{0, 0, 0}, 1.f / 60.f, rig);
   if (stuck) {   // upside down inside the bin: the whole head hangs into the picture
