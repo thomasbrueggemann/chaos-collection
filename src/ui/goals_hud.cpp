@@ -168,7 +168,7 @@ void drawGoalsHud(const Game& g, Rectangle full, const HudLayout& L, float time)
       }
     }
     if (G.golden > 0) {
-      Rectangle b{x, y + ch + 10 * S, cw * 0.82f, 46 * S};
+      Rectangle b{x, slide > 0.01f ? y + ch + 10 * S : y, cw * 0.82f, 46 * S};
       panel(b, C(255, 200, 50, 245), 0.4f, INK, 3.f);
       bar(Rectangle{b.x + 10 * S, b.y + b.height - 12 * S, b.width - 20 * S, 7 * S}, sat(G.golden / 15.f), C(255, 255, 255), C(200, 140, 20));
       text("GOLDEN TRUCK 2x", b.x + b.width * 0.5f, b.y + 1 * S, 26 * S, C(120, 60, 0), Center, C(255, 240, 180), 2.f);

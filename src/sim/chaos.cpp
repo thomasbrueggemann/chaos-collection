@@ -52,7 +52,7 @@ void Game::startEvent(int type) {
       if (bi >= 0) { items[bi].vel = v3(0, 6, 0); items[bi].st = IState::Fly; items[bi].spinP = 8.f; sfx(Sfx::Clang, at, 1.2f); }
       Actor& a = addActor(*this, ActorKind::Raccoon, at + v3(0, 0.5f, 0), 30.f);
       a.vel = v3(0, 7, 0); a.state = 0; a.hp = 1.0f; a.target = np ? np->idx : 0;
-      sfx(Sfx::Chitter, at, 1.f, 1.f); banner("RACCOON AMBUSH!", at); line = "A raccoon in the bin! Classic.";
+      sfx(Sfx::Chitter, at, 1.f, 1.f); banner("RACCOON AMBUSH!", at); line = "A raccoon! Tickle it to get the loot back.";
       break; }
     case 1: {  // runaway bin
       int bi = -1; float bd = 1e9f;
@@ -85,7 +85,7 @@ void Game::startEvent(int type) {
       V3 at = lotYardPoint(li, 12.f, rng.range(-4.f, 4.f));
       Actor& a = addActor(*this, ActorKind::Dog, at, 26.f); a.state = 0; a.hp = 1;
       sfx(Sfx::Yip, at, 1.f, 1.f); banner("THIEF DOG!", at);
-      line = "That dog has a plan.";
+      line = "That dog has a plan. Tickle it!";
       break; }
     case 4: {  // goose
       V3 at = focus + rotY(v3(rng.range(-8.f, 8.f), 0, rng.range(10.f, 15.f)), rng.f() * TAU_F);
@@ -99,7 +99,7 @@ void Game::startEvent(int type) {
       if (!best) break;
       Actor& a = addActor(*this, ActorKind::Geyser, best->pos, 7.5f); a.r = 2.4f; a.state = 0;
       sfx(Sfx::Splash, best->pos, 0.7f, 1.f); sfx(Sfx::Clang, best->pos, 0.8f, 1.f); banner("HYDRANT BURST!", best->pos);
-      line = "Geyser! Free elevator!";
+      line = "Geyser! Boop the hydrant to close it.";
       break; }
     case 6: {  // runaway lawnmower
       int mi = -1; float bd = 1e9f;
@@ -107,7 +107,7 @@ void Game::startEvent(int type) {
       V3 at;
       if (mi >= 0) { at = items[mi].pos; killItem(mi); } else at = lotYardPoint(li, 11.f, 0);
       Actor& a = addActor(*this, ActorKind::Mower, at, 11.f); a.r = 0.9f; a.aux = at; a.state = 0;
-      sfx(Sfx::Chomp, at, 0.6f, 1.f); banner("RUNAWAY MOWER!", at); line = "It mows. It has needs.";
+      sfx(Sfx::Chomp, at, 0.6f, 1.f); banner("RUNAWAY MOWER!", at); line = "It mows. Boop it to switch it off.";
       break; }
     case 7: {  // brakes fail
       tr.fx[(int)TFx::Brakes] = 7.f; sfx(Sfx::RecordScratch, tr.pos, 1.f, 0.9f); banner("BRAKES FAILED!", tr.pos);
@@ -116,19 +116,19 @@ void Game::startEvent(int type) {
     case 8: {  // crusher jam
       tr.jamT = 4.f; tr.fx[(int)TFx::Jam] = 4.f; sfx(Sfx::Clang, tr.pos, 0.6f, 1.f); banner("CRUSHER JAM!", hopperPos());
       for (int i = 0; i < 3; i++) ejectFromHopper(rng.chance(0.5f) ? ItemId::Banana : ItemId::Pizza, 1.1f);
-      line = "Something's stuck in my... you know.";
+      line = "Stuck! Whack the back (R) three times.";
       break; }
     case 9: {  // inflatable dino
       V3 at = lotYardPoint(li, 12.f, 3.f);
       Actor& a = addActor(*this, ActorKind::Dino, at, 32.f); a.hp = 3.f; a.state = 0; a.r = 1.6f;
       sfx(Sfx::SlideUp, at, 0.6f, 1.f); sfx(Sfx::Squeak, at, 0.4f, 1.f); banner("BIG DINO ON THE LOOSE!", at);
-      line = "Roar. (It's inflatable.)";
+      line = "Roar. (It's inflatable.) Boop it three times!";
       break; }
     case 10: {  // bee swarm
       V3 at = lotYardPoint(li, 10.f, rng.range(-3.f, 3.f));
       Actor& a = addActor(*this, ActorKind::Bees, at + v3(0, 1.5f, 0), 15.f); a.hp = 1.2f;
       sfx(Sfx::Buzz, at, 1.f, 1.f); banner("BEES!", at);
-      line = "BZZZ! Spray them!";
+      line = "BZZZ! Honk the horn or spray them!";
       break; }
     case 11: {  // BBQ rocket
       int bi = -1; float bd = 1e9f;
@@ -149,7 +149,7 @@ void Game::startEvent(int type) {
       break; }
     case 13: {  // seagulls
       Actor& a = addActor(*this, ActorKind::Gulls, tr.pos + v3(0, 8, 0), 17.f); a.t2 = 0;
-      sfx(Sfx::Screech, tr.pos, 1.f, 1.f); banner("SEAGULLS!", tr.pos); line = "Seagulls. In the suburbs. Why.";
+      sfx(Sfx::Screech, tr.pos, 1.f, 1.f); banner("SEAGULLS!", tr.pos); line = "Seagulls! Honk the horn twice.";
       break; }
     case 14: {  // polka radio
       tr.fx[(int)TFx::Polka] = 26.f; polkaT = 26.f; sfx(Sfx::RecordScratch, tr.pos, 1.f, 1.f); banner("RADIO STUCK ON POLKA!", tr.pos);
@@ -185,7 +185,7 @@ void Game::startEvent(int type) {
     case 18: {  // wild hose
       V3 at = lotYardPoint(li, 10.5f, 0);
       Actor& a = addActor(*this, ActorKind::Geyser, at, 9.f); a.r = 1.6f; a.state = 1; a.aux = at;
-      sfx(Sfx::Splash, at, 1.2f, 1.f); banner("WILD HOSE!", at); line = "The hose has opinions.";
+      sfx(Sfx::Splash, at, 1.2f, 1.f); banner("WILD HOSE!", at); line = "The hose has opinions. Boop it twice.";
       break; }
     default: break;
   }

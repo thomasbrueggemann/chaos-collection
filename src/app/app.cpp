@@ -1,3 +1,4 @@
+#include "ui/tips_hud.hpp"
 #include "app/app.hpp"
 #include "app/guide.hpp"
 #include "app/window.hpp"
@@ -529,6 +530,7 @@ void App::drawPlayInner(float dt) {
     gfx.drawTargetToScreen(tgt[v], r, scene->flash, damage, 0.f, v);
     ui::setGlyphs(glyphsFor(input.find(game.pl[viewPl[v]].dev)));   // every half shows the buttons of its own player
     ui::drawView(*scene, game, r, viewPl[v], cam, timeS, hudL);
+    ui::drawClearView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     rlDrawRenderBatchActive(); gpuMark("hud");
     g_prof.v[3] += q1 - q0; g_prof.v[5] += scene->buildMs;  g_prof.v[4] += nowMs() - q1;
   }
@@ -539,6 +541,7 @@ void App::drawPlayInner(float dt) {
   ui::drawBanner(game, Rectangle{0, 0, (float)W, (float)H}, timeS, n == 1 && buddyMode);
   ui::drawSecretCard(game, Rectangle{0, 0, (float)W, (float)H}, timeS);
   ui::drawGoalsHud(game, Rectangle{0, 0, (float)W, (float)H}, hudL, timeS);
+  ui::drawClearShared(game, Rectangle{0, 0, (float)W, (float)H}, hudL, timeS);
   if (!paused) drawFirstHints();
   if (toastT > 0) ui::text(toast, W / 2.f, H - 90.f, 30.f, WHITE, ui::Center);
   // silly handover banner

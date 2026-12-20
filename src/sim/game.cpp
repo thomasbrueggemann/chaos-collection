@@ -151,6 +151,7 @@ void Game::hurtTruck(float amt, const char* why, V3 at, bool silent) {
   float a = amt * damageMul() * perk;
   tr.stab -= a;
   dmgBy[why ? why : "?"] += a;
+  clearHurt(why, a);
   tr.squash = std::min(1.f, tr.squash + a * 0.08f);
   tr.bulge = std::min(1.f, tr.bulge + 0.4f);
   if (!silent && a > 1.5f) {
@@ -160,7 +161,7 @@ void Game::hurtTruck(float amt, const char* why, V3 at, bool silent) {
   if (tr.stab <= 0) {
     tr.stab = 0;
     if (!tr.panic) {
-      tr.panic = true; tr.panicT = tune::STAB_PANIC_TIME * (cfg.difficulty == 0 ? 1.5f : 1.f); tr.whacks = 0;
+      tr.panic = true; tr.panicT = clearPanicTime(); clr.panicTotal = tr.panicT; tr.whacks = 0;
       sfx(Sfx::Alarm, tr.pos, 1, 1.f);
       gary(Line::Panic, 0.1f);
       pop("MAYDAY!", tr.pos + v3(0, 4.5f, 0), Color{255, 70, 60, 255}, 1.6f);
@@ -530,6 +531,7 @@ void Game::feedItem(int idx, int by) {
 
 void Game::crush(int by) {
   Truck& T = tr;
+  if (T.jamT > 0 && clearJamWhack(by)) return;
   if (T.crushCd > 0 || T.jamT > 0) return;
   T.crushCd = 1.1f;
   float n = T.needle;
@@ -760,6 +762,7 @@ void Game::step(float dt) {
   updateCatchup(dt);
   updateStability(dt);
   stabMin = std::min(stabMin, tr.stab);
+  updateClear(dt);
   updateComedy(dt);
   goalsUpdate(dt);
   updateBubbles(dt);

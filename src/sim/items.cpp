@@ -55,6 +55,7 @@ void Game::init(const GameCfg& c, const std::array<Player, 2>& players) {
     if (!p.joined) p.ctl = Ctl::Away;
   }
   rackItem[0] = rackItem[1] = -1; rackT[0] = rackT[1] = 99;
+  clr = ClearState{};
   windX = windZ = 0; windT = 0;
   spHold = false; spHoldT = 0; zones.clear(); zones.reserve(96); bigs.clear(); bigs.reserve(64); sp = SetPiece{}; spRng.reseed(c.seed * 977u + (uint64_t)c.shift * 13u + 3u); spNext = 0; spCount = 0; spDone = 0; spQuiet = 0;
   up = Uproot{}; up.rng.reseed(c.seed * 1409u + (uint64_t)c.shift * 29u + 11u);

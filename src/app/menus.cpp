@@ -1,4 +1,5 @@
 // Title, join, character select, garage, results, settings, pad wizard and pause screens.
+#include "ui/tips_hud.hpp"
 #include "app/app.hpp"
 #include "app/guide.hpp"
 #include <cstdio>
@@ -1015,6 +1016,7 @@ void App::resultsFrame(float dt) {
     ui::text(rows[i].k, colL + rh * 1.1f - off, ry + rh * 0.5f - fs * 0.5f, fs, C(80, 60, 120), Align::Left, C(0, 0, 0, 0));
     ui::text(rows[i].v, colL + colW + off, ry + rh * 0.5f - fs * 0.5f, fs, C(214, 60, 90), Align::Right, C(0, 0, 0, 0));
   }
+  if (!win) { float wx = cx0 + cw + 40 * u; ui::drawWhy(game, Rectangle{wx, cy0 + 8 * u, std::min(640.f * u, W - wx - 40 * u), ch}, u, timeS, (screenT - 1.0f) * 1.6f); }   // why it blew up (clear)
   // big friendly buttons along the bottom, each with a picture
   float bw = std::min(420.f * u, (W - 80 * u - (opts - 1) * 24 * u) / opts), bh = 96 * u, bx0 = W * 0.5f - (bw * opts + 24 * u * (opts - 1)) * 0.5f, by = H - 186 * u;
   for (int i = 0; i < opts; i++) {
@@ -1146,6 +1148,7 @@ void App::sceneSetup() {
   if (sc == "solo") { buddyMode = true; slot[1].buddy = true; slot[1].dev = -99; slot[1].ch = 4; args.bots = true; startShift(args.shift); return; }
   args.bots = true;
   if (phoneScene(sc)) return;
+  if (clearScene(sc)) return;
   if (sc == "shift") { startShift(args.shift); return; }
   if (sc == "idle") {   // dev: the two crew members just stand about (CC_CH0 / CC_CH1 pick who) so the idle gags can be eyeballed
     if (const char* e = std::getenv("CC_CH0")) slot[0].ch = std::atoi(e);

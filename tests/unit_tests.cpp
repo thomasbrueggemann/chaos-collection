@@ -336,9 +336,11 @@ static void testRage() {
 #include "secrets_tests.inc"
 #include "feet_tests.inc"
 #include "goals_tests.inc"
+#include "clear_tests.inc"
 
 int main(int argc, char** argv) {
   if (argc > 3 && std::string(argv[1]) == "--phone-server") return phoneServerRun(argv[2], argv[3]);   // by hand, see README
+  if (argc > 1 && std::string(argv[1]) == "--clear") { testClear(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the clear tests only
   testConfigRoundTrip();
   testCapture();
   testVirtualPads();
@@ -354,6 +356,7 @@ int main(int argc, char** argv) {
   testSecrets();
   testSteadyFeet();
   testGoals();
+  testClear();
   std::printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

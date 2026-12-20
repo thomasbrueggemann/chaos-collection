@@ -214,7 +214,7 @@ static const char* const L_fire[] = {
   "I'M ON FIRE! This is fine!", "Hot hot HOT! Hose me!", "Smells like victory. And toast.",
   "Somebody extinguish my bottom!"};
 static const char* const L_panic[] = {
-  "I'M GONNA BLOOOW!", "TUMMY CRITICAL! HIT MY ENGINE!", "Five seconds! Do something silly!",
+  "I'M GONNA BLOOOW!", "TUMMY CRITICAL! HIT MY ENGINE!", "RUN TO MY ENGINE! WHACK IT 3 TIMES!",
   "I'm too young to explode!"};
 static const char* const L_saved[] = {
   "Phew! You absolute legends.", "I forgive you. Mostly.", "Boop. Back to normal. Ish."};

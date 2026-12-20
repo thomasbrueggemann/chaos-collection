@@ -94,7 +94,7 @@ void drawShared(const Game& g, Rectangle full, const HudLayout& L, float time) {
     if (stab < 0.28f && std::fmod(time, 0.4f) < 0.2f) fill = C(255, 140, 120);
     bar(Rectangle{x0, by, x1 - x0, bh}, stab, fill);
     drawFace(x0 - 6 * S, by + bh / 2, 30 * S, truckCol, g.tr.stab, g.tr.panic, time, g.tr.eyeX, g.tr.eyeY);
-    text("STABILITY", x0 + 34 * S, by + 1 * S, 24 * S, WHITE, Left, C(20, 15, 40), 2.5f * S);
+    text("TRUCK HEALTH", x0 + 34 * S, by + 1 * S, 24 * S, WHITE, Left, C(20, 15, 40), 2.5f * S);
     // route
     float ry = d.y + d.height - pad - 20 * S, rh = 14 * S;
     float rw = x1 - x0 - 170 * S;

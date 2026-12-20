@@ -127,6 +127,7 @@ void Game::honkTruck(int by) {
     if (r.kind == ResKind::PoolSleeper && distXZ(r.pos, T.pos) < 20.f) { if (r.st == ResState::Sleep && r.rage < 1.f) { r.st = ResState::Startled; r.t = 1.6f; sfx(Sfx::Yip, r.pos, 0.6f); } }
   }
   spHonked(T.pos);
+  clearHonk(by);
   for (Actor& a : actors) if (a.alive && a.k == ActorKind::Goose && distXZ(a.pos, T.pos) < 15.f) befriendGoose(a);
   if (rng.chance(0.4f)) gary(Line::Honk, 3.f);
   beat(0);

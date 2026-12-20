@@ -7,6 +7,7 @@
 #include "sim/goals.hpp"
 #include "sim/phonecall.hpp"
 #include "sim/secrets.hpp"
+#include "sim/tips.hpp"
 #include "sim/uproot.hpp"
 #include "sim/world.hpp"
 #include <array>
@@ -209,6 +210,7 @@ struct Actor {
   int state = 0, target = -1, item = -1, lot = -1;
   float r = 1, hp = 1;
   V3 aux{};
+  int hits = 0; float hitCd = 0;   // clear.cpp: tickles, boops and honks so far
 };
 
 enum class ResState : int { Idle, Startled, Angry, Cheer, Flee, Dance, Sleep, Attack, Home,
@@ -584,6 +586,18 @@ struct Game {
   void phoneExtras(float dt);
   bool phoneAnchorPos(V3& out) const;                  // where the ringing character stands
   int addExtra(ExKind k, ExJob j, V3 pos, int slot);
+
+  // ---- clear tips and counters (tips.cpp, counters.cpp) ----
+  ClearState clr;
+  void updateClear(float dt);
+  void clearTips(float dt);
+  void clearCounters(float dt);
+  void clearHonk(int by);                              // honkTruck hook: bees and gulls like the note
+  void clearHurt(const char* why, float amt);          // hurtTruck hook: remembers the cause
+  bool clearJamWhack(int by);                          // crush hook: the jammed crusher takes three whacks
+  float clearPanicTime() const;                        // seconds the crew gets to reach the engine
+  bool clearProgress(const Actor& a, int& have, int& need) const;
+  V3 nearestExtinguisher(V3 from, bool* racked = nullptr) const;
 };
 
 constexpr int EVENT_TYPES = 19;
