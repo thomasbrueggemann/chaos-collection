@@ -61,6 +61,21 @@ Two identical pads (same GUID) are told apart and get separate profiles.
 Unplugging a pad pauses the game with a joke; plugging it back in resumes (or hand the seat to the robot buddy from
 the pause menu).
 
+## What a shift is about
+
+- **The hungry gate.** The dump gate wants to see bins (the counter beside the route bar). Arrive too skinny and a giant boot kicks the truck back down
+  the street. Gary alone is let through on his third try, for a bronze medal at most.
+- **Truck health.** The bar shows what hurts the truck (FIRE, HUNGRY, BUMP ...). At zero the engine needs three whacks at the hood before the time is up.
+  After an explosion the screen says why, and what helps.
+- **Tips.** Each player sees the most urgent thing as a card with picture and button, and a marker over the place to go. When something burns, the red
+  bottles on both sides of the truck glow.
+- **Everything can be beaten.** Dino: three boops, kicks or throws. Bees: three honks or a spray. Thieves: tickle. Mower: boop. Gulls: honk. Hose: two boops.
+  Sinkhole: throw something in. Angry hug: wave. Jammed crusher: three whacks at the hopper.
+- **Crew jobs, chaos levels, twists.** Small jobs with a timer (three in a row turn the truck golden), chaos that rises from level 1 to 5, and from the
+  second shift on a surprise rule such as MOON DAY or SHY BINS. After shift 3 the NIGHT SHIFTS go on for ever.
+- **Secrets.** Lift sheds, cars, trees, bushes, lamps and signs: 27 small scenes hide there, 10 more surprises live in the street, different every time.
+  SECRETS in the title menu is the book of what you have found.
+
 ## Practice yard
 
 After a new pad (or the keyboard) is used for the first time, every player gets about a minute in a fenced yard: first the moves
