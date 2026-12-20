@@ -31,8 +31,8 @@ void drawSecretTile(int id, bool found, bool sel, Rectangle r, float time) {
   const SecDef& d = secDef(id);
   const float tx = ic.x + s + pad * 1.5f, tw = r.x + r.width - tx - pad; const float fs = r.height * 0.27f;
   if (found) {
-    std::string t = d.title; std::string a = t, b; const size_t sp = t.find(' ', t.size() / 2 - 2);
-    if (textWidth(t, fs) > tw * 0.85f && sp != std::string::npos) { a = t.substr(0, sp); b = t.substr(sp + 1); }
+    std::string t = d.title; std::string a = t, b; size_t sp = std::string::npos; for (size_t i = 0; i < t.size(); i++) if (t[i] == ' ' && (sp == std::string::npos || std::abs((int)i - (int)t.size() / 2) < std::abs((int)sp - (int)t.size() / 2))) sp = i;
+    if (textWidth(t, fs) > tw * 0.8f && sp != std::string::npos) { a = t.substr(0, sp); b = t.substr(sp + 1); }
     if (b.empty()) text(a, tx, r.y + r.height / 2 - fs * 0.5f, fs, WHITE, Left, kInk, 2.f);
     else { text(a, tx, r.y + r.height / 2 - fs * 1.05f, fs, WHITE, Left, kInk, 2.f); text(b, tx, r.y + r.height / 2 + fs * 0.0f, fs, WHITE, Left, kInk, 2.f); }
   } else {

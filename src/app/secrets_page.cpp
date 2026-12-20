@@ -54,7 +54,7 @@ void App::secretsFrame(float dt) {
     if (!found && menuSel >= SEC_HOLES) line = std::string("KEEP YOUR EYES OPEN IN THE STREET. LOOK AT THE ") + d.hint + ".";
     ui::text(line, W / 2.f, py + 50 * u, 28 * u, C(215, 205, 250), ui::Center, Color{20, 15, 40, 255}, 2 * u);
   }
-  menuRow(back, Rectangle{W / 2.f - 200 * u, H - 96 * u, 400 * u, 62 * u}, "BACK", "", menuSel == back, false);
+  menuRow(back, Rectangle{W / 2.f - 200 * u, H - 158 * u, 400 * u, 62 * u}, "BACK", "", menuSel == back, false);
   hintBar({{Tip::Move, "CHOOSE"}, {Tip::Back, "BACK"}});
   endDrawing();
 }
