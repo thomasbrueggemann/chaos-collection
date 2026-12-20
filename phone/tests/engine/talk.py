@@ -44,9 +44,10 @@ def doubled(text):
 async def one_call(engine, call, answers, index=0, button=None, echo=None, over=None, broken=None):
     """answers: texts, each said when the character has been quiet for half a second. over: the first one
     is said so many seconds into the opening instead, and again in the silence if nobody reacted."""
-    spoken = [speak(a, index) for a in answers]     # takes a moment, so beforehand
+    spoken = [a if isinstance(a, np.ndarray) else speak(a, index) for a in answers]     # takes a moment, so beforehand
     picked_up = time.perf_counter()
     session = await engine.start_call(call, "en")
+    ready_at = time.perf_counter() - picked_up
     session.trace = []
     if broken:      # after so many beats the voice model fails
         step, beats = session.session.step, []
@@ -59,7 +60,7 @@ async def one_call(engine, call, answers, index=0, button=None, echo=None, over=
         session.session.step = breaks
     state = {"over": False, "character": [], "child": [], "said": "", "quiet": 0.0, "answered_at": None, "decision": None,
              "decided_at": None, "first_sound": None, "opening_done": None, "events": [], "words": [],
-             "answers": []}
+             "answers": [], "marks": {"child_start": [], "child_end": [], "audio": [], "decision": None, "ready": ready_at, "picked_up": picked_up}}
     room = np.concatenate([[1.0], np.zeros(200), np.random.default_rng(5).normal(0, 0.05, 1800) * np.exp(-np.arange(1800) / 500)])
 
     def own_sound(position):
@@ -85,12 +86,14 @@ async def one_call(engine, call, answers, index=0, button=None, echo=None, over=
                     early or state["quiet"] > 0.5 and session.silent):
                 sound, position = waiting.pop(0), 0
                 state['answers'].append([len(state['child']) * BLOCK / RATE, None])
+                state["marks"]["child_start"].append(time.perf_counter())
             if sound is not None:
                 block = sound[position:position + BLOCK]
                 position += BLOCK
                 if position >= len(sound):
                     sound, state["answered_at"], state["quiet"] = None, time.perf_counter(), -2.0
                     state['answers'][-1][1] = len(state['child']) * BLOCK / RATE
+                    state["marks"]["child_end"].append(time.perf_counter())
                 block = np.pad(block, (0, BLOCK - len(block)))
             else:
                 block = rng.normal(0, 0.0015, BLOCK).astype(np.float32)
@@ -108,6 +111,7 @@ async def one_call(engine, call, answers, index=0, button=None, echo=None, over=
             pcm = np.frombuffer(event["pcm"], dtype="<i2")
             state["character"].append(pcm)
             loud = np.sqrt(np.mean((pcm / 32768.0) ** 2)) > 0.01
+            state["marks"]["audio"].append((time.perf_counter(), bool(loud)))
             if loud and state["first_sound"] is None:
                 state["first_sound"] = time.perf_counter() - picked_up
             state["quiet"] = min(0, state["quiet"]) if loud else state["quiet"] + len(pcm) / RATE
@@ -116,6 +120,7 @@ async def one_call(engine, call, answers, index=0, button=None, echo=None, over=
             state["words"].append((len(state["character"]) * 0.13333, event["text"].strip()))
         elif kind == "decision":
             state["decision"], state["decided_at"] = (event["option"], event["confidence"]), time.perf_counter()
+            state["marks"]["decision"] = state["marks"]["decision"] or state["decided_at"]
             if button is None:
                 waiting_time = state["decided_at"] - (state["answered_at"] or state["decided_at"])
                 state["decision_delay"] = waiting_time

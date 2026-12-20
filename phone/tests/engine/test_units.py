@@ -193,6 +193,36 @@ class Sound(unittest.TestCase):
         self.assertEqual(len(found), 2)
         self.assertTrue(0.5 < len(found[0]) / 16000 < 1.5)
 
+    def test_listener_sketch(self):
+        """A first version of the utterance is offered before it is over; speech that goes on voids it; the finished
+        utterance is that version plus the silence that ended it."""
+        rng = np.random.default_rng(0)
+        quiet = lambda seconds: rng.normal(0, 0.0015, int(24000 * seconds)).astype(np.float32)
+        word = quiet(0.5)
+        word += 0.1 * np.sin(np.arange(len(word)) * 0.08).astype(np.float32)
+
+        def run(sound):
+            listener, sketches, final = Listener(), [], []
+            for i in range(0, len(sound) - 3199, 3200):
+                done = listener.push(sound[i:i + 3200])
+                sketches.append(None if listener.sketch is None else listener.sketch.copy())
+                if done is not None:
+                    final.append(done)
+            return sketches, final
+        sketches, final = run(np.concatenate([quiet(1), word, quiet(1.5)]))
+        self.assertEqual(len(final), 1)
+        offered = [s for s in sketches if s is not None]
+        self.assertTrue(offered)
+        self.assertLess(len(offered[0]), len(final[0]))
+        self.assertTrue(np.allclose(offered[0][:-64], final[0][:len(offered[0]) - 64], atol=1e-4))   # but for the very end
+        # a pause shorter than the end of an utterance: a sketch comes and goes, then one utterance
+        sketches, final = run(np.concatenate([quiet(1), word, quiet(0.3), word, quiet(1.5)]))
+        self.assertEqual(len(final), 1)
+        self.assertTrue(any(s is not None for s in sketches))
+        flags = [s is not None for s in sketches]
+        self.assertIn(True, flags)
+        self.assertIn(False, flags[flags.index(True):])      # it went away again
+
     def test_every_line_is_prepared(self):
         from engine.real import HaruEngine, LiveCall
         engine = HaruEngine("/nowhere/models", lambda *a: None)

@@ -38,6 +38,7 @@ HARD_END = 73.0
 LISTEN_SECONDS = 12      # what Whisper is given, padded with silence; 6 s is faster but mishears more
 CHOOSER_SURE = 0.95      # below this the language model is only guessing
 ANSWER_PATIENCE = 6.0    # seconds of silence before asking again
+TALKED_OVER = 2.2        # ... if the caller spoke over the question and was not understood (it is waiting for a reaction)
 PAUSE = 2                # beats between two lines
 ANSWER_LIMIT = 4.5       # seconds an answer may take to think up
 FREE_ANSWERS = 0         # per call; off, because too many of them made no sense (measure_answers.py)
@@ -45,7 +46,20 @@ OWN_WORDS = 0.6          # over its own voice at least this share of the words m
 AUDIBLE = 0.012          # loudness (RMS) of somebody speaking into the phone
 NO_ECHO = 0.004           # loudness (RMS) at the microphone below which the character isn't heard there
 TAIL_BEATS = 3           # an utterance ends with so much silence
+FIRST_TRY = (-3,)        # the pitch shift of the first recognition (see _understand)
+TALKING = 0.03           # loudness (RMS, echo removed) of a caller who talks over the character: a child about 0.09, leftover echo 0.01 to 0.014
 ECHO_SHARE = 0.6         # so much of a sound explained by the loudspeaker: not the caller
+
+
+class Draft:
+    """The first recognition of an utterance, begun while the caller has been quiet for only a moment.
+    If the caller goes on, it is thrown away; if not, its result is there by the time the utterance is over."""
+
+    def __init__(self, steps):
+        self.heard, self.gen = None, self._run(steps)
+
+    def _run(self, steps):
+        self.heard = yield from steps
 
 
 class Worker:
@@ -82,6 +96,7 @@ class HaruEngine:
         self._worker = Worker()
         self._ready = False
         self._active = None
+        self._planned = None        # (key, LiveCall, future): the next call, read in before it rings
         self._preparing = None
         self.haru = self.whisper = None
         self.references = {}
@@ -166,15 +181,60 @@ class HaruEngine:
 
     # --------------------------------------------------------------- calls
 
+    @staticmethod
+    def _key(call):
+        """Whatever the card, the voice and the lines of a call depend on."""
+        return json.dumps([call.get("character"), call.get("name"), call.get("situation"), call.get("opening"), call.get("facts"),
+                           [[o.get("id"), o.get("label"), o.get("hints")] for o in call.get("options", [])]], sort_keys=True, default=str)
+
+    async def prepare_call(self, call):
+        """Read the card and the voice, and fetch the lines, now: picking up then needs nothing but starting. Done
+        while the phone rings, not when a call is only planned ("prepare", a minute earlier): it keeps the GPU busy
+        for 0.6 s, and the game is in full swing then."""
+        if not self._ready or call.get("t") == "prepare":
+            return
+        key = self._key(call)
+        if self._planned is not None and self._planned[0] == key:
+            return
+        await self.cancel_prepared(None)
+        live = LiveCall(self, call, None)
+        self._planned = (key, live, self._worker.submit(live.get_ready), call.get("id"))
+
+    async def cancel_prepared(self, number):
+        """The call fell through (missed, declined, changed): give the memory back."""
+        if self._planned is None or number is not None and self._planned[3] != number:
+            return
+        planned, self._planned = self._planned, None
+        await self._drop(planned)
+
+    async def _drop(self, planned):
+        _, live, future, _ = planned
+        try:
+            await asyncio.wrap_future(future)
+        except Exception:
+            pass
+        await self._worker.run(live.release)
+
     async def start_call(self, call, lang="en"):
         # `lang` belongs to the contract; the game is in English only.
         if not self._ready:
             raise RuntimeError("prepare() has not finished")
         if self._active is not None:
             await self._active.close()
-        live = LiveCall(self, call, asyncio.get_running_loop())
+        planned, self._planned, live = self._planned, None, None
+        if planned is not None and planned[0] == self._key(call):
+            try:
+                await asyncio.wrap_future(planned[2])
+                live = planned[1]
+            except Exception:
+                await self._drop(planned)     # tried early and failed: try again below, which tells why
+        elif planned is not None:
+            await self._drop(planned)
+        if live is None:
+            live = LiveCall(self, call, None)
+            await self._worker.run(live.get_ready)
+        live.loop = asyncio.get_running_loop()
         self._active = live
-        await self._worker.run(live.get_ready)
         return live
 
     def character(self, name):
@@ -379,6 +439,8 @@ class LiveCall:
         self.leaks = []             # energy at the microphone for every beat with the character's voice
         self.asked_at = None        # beat at which the question itself began
         self.over_own_voice = False # what is being recognised was said while the character talked
+        self.draft = None           # recognition begun before the caller has finished
+        self.talked_over = False    # the caller spoke over the question: nobody has answered it yet
         begin = self.started = time.perf_counter()
         beat = 0
         try:
@@ -533,6 +595,7 @@ class LiveCall:
         utterance = self.listener.push(clean, microphone)
         if self.listener.talking and not self._mostly_echo(2):
             self.last_activity = self.seconds
+        draft = self._sketch(utterance)
         if utterance is None or self.phase == "goodbye":
             return
         beats = int(len(utterance) / 16000 * RATE / FRAME) + 1
@@ -549,11 +612,34 @@ class LiveCall:
         since = len(self.beat_seconds) - beats - 8      # a word takes a moment, and so does the echo
         own = words(" ".join(word for when, word in self.said if when >= since)) if talked else None
         if own is not None and (self.asked_at is None or len(self.beat_seconds) - beats < self.asked_at):
+            # Only somebody who really speaks counts: a rest of the character's own echo is not waiting for a reaction.
+            clean = [e[1] for e in self.energies[-beats:-TAIL_BEATS]]
             if self.trace is not None:
-                self.trace.append(("early", round(self.seconds, 2)))
+                self.trace.append(("early", round(self.seconds, 2), round(float(np.sqrt(sum(clean) / max(1, len(clean)) / FRAME)), 4)))
+            self.talked_over = (self.option is None and bool(clean) and sum(clean) / len(clean) > TALKING ** 2 * FRAME
+                                and not self.canceller.sounds_like_echo(beats))
             return      # over its own voice, before the question was asked: nobody can have chosen yet
         self.over_own_voice = own is not None
-        self.job = self._understand(utterance, own)
+        self.job = self._understand(utterance, own, draft)
+
+    def _sketch(self, utterance):
+        """Start recognising before the caller is certainly done: the first try needs most of a third of a
+        second, which would otherwise come on top of the pause that ends the utterance. Returns the draft that
+        belongs to a finished utterance (or None)."""
+        draft, sketch = self.draft, self.listener.sketch
+        if utterance is not None:
+            self.draft = None
+            return draft
+        if sketch is None:
+            if draft is not None and self.job is draft.gen:
+                self.job = None
+            self.draft = None
+        elif draft is None and self.job is None and self.phase != "goodbye" and not self._mostly_echo(2):
+            from .listen import lowered
+            self.draft = Draft(self.engine.whisper.steps(lowered(sketch, FIRST_TRY[0]), prompt=self.vocabulary, max_tokens=32,
+                                                         seconds=LISTEN_SECONDS))
+            self.job = self.draft.gen
+        return None
 
     def _no_echo(self):
         """This phone sends nothing of the character's voice back (most filter it out themselves), so
@@ -566,7 +652,7 @@ class LiveCall:
         raw, clean = (sum(e[i] for e in self.energies[-beats:]) for i in (0, 1))
         return clean < (1 - share) * raw
 
-    def _understand(self, audio, own=None):
+    def _understand(self, audio, own=None, draft=None):
         """Generator run in the gaps: sound -> text -> option. own: the character's words during the
         sound, None if it was (mostly) quiet. Over its own voice only clear words count."""
         from .listen import lowered
@@ -582,8 +668,13 @@ class LiveCall:
         for number, (semitones, prompt) in enumerate(((-3, self.vocabulary), (-2, ""), (-5, self.vocabulary), (0, self.vocabulary))):
             if number >= 2 and (length > 2.2 or own is not None):
                 break
-            heard = yield from self.engine.whisper.steps(lowered(audio, semitones), prompt=prompt, max_tokens=32,
-                                                         seconds=LISTEN_SECONDS)
+            heard = None
+            if number == 0 and draft is not None:
+                yield from draft.gen        # goes on where the gaps left it; nothing to do if it is finished
+                heard = draft.heard
+            if heard is None:
+                heard = yield from self.engine.whisper.steps(lowered(audio, semitones), prompt=prompt, max_tokens=32,
+                                                             seconds=LISTEN_SECONDS)
             if self.trace is not None:
                 self.trace.append(("heard", round(self.seconds, 2), heard.text, round(heard.logprob, 2), round(heard.no_speech, 3)))
             if heard.no_speech > 0.6 or heard.logprob < -1.5 or not words(heard.text):
@@ -699,12 +790,16 @@ class LiveCall:
             pass
         elif now > SOFT_END:
             self._goodbye("give_up")
+        elif self.talked_over and now - self.last_activity > TALKED_OVER:
+            self.talked_over = False
+            self._ask_again("again", counts=False)      # "Sorry, what did you say?" at once, not after a long silence
         elif now - self.last_activity > ANSWER_PATIENCE:
+            self.talked_over = False
             self._ask_again("silent")
         return False
 
-    def _ask_again(self, key):
-        self.asked_again += 1
+    def _ask_again(self, key, counts=True):
+        self.asked_again += counts
         if self.asked_again > 2:
             self._goodbye("give_up")
         else:

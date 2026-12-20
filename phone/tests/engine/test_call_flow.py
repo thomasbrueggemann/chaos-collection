@@ -49,6 +49,8 @@ def clip(text):
 
 
 class ActorCall(real.LiveCall):
+    drafts = 0
+
     def get_ready(self):
         self.card()     # the text must at least be buildable
         self.effect, self.session = VoiceEffect(self.role["sound"]), SilentSession()
@@ -66,15 +68,24 @@ class ActorCall(real.LiveCall):
         for key in ("give_up", "goodbye"):
             self.farewells[key] = np.full(5 * real.FRAME, 0.1, dtype=np.float32)
 
-    def _understand(self, audio, own=None):
-        self.engine.whisper.next_sound()
-        yield from super()._understand(audio, own)
+    def _sketch(self, utterance):
+        before = self.draft
+        draft = super()._sketch(utterance)
+        if self.draft is not None and self.draft is not before:
+            self.engine.whisper.next_sound()        # the draft is the first try for this sound
+            self.drafts += 1
+        return draft
+
+    def _understand(self, audio, own=None, draft=None):
+        if draft is None:
+            self.engine.whisper.next_sound()
+        yield from super()._understand(audio, own, draft)
 
     def release(self):
         pass
 
 
-async def run(situation, heard=("",), speak_at=(), button_at=None, reply="", level=0.001):
+async def run(situation, heard=("",), speak_at=(), button_at=None, reply="", level=0.001, speech=0.15):
     engine = real.HaruEngine("/nowhere/models", lambda *a: None)
     engine.whisper = Ear(heard)
     call = ActorCall(engine, load()[situation], asyncio.get_running_loop())
@@ -89,7 +100,7 @@ async def run(situation, heard=("",), speak_at=(), button_at=None, reply="", lev
             frames += 1
             sound = noise.normal(0, level, real.FRAME)
             if any(at <= frames < at + 4 for at in speak_at):
-                sound += 0.15 * np.sin(np.arange(real.FRAME) * 0.07)
+                sound += speech * np.sin(np.arange(real.FRAME) * 0.07)
             call.push_audio((sound * 32767).astype("<i2").tobytes())
             if frames == button_at:
                 call.choose(call.options[1]["id"])
@@ -111,11 +122,18 @@ class Flow(unittest.TestCase):
         events, result, call = asyncio.run(run("stuck_in_bin", ["the straw please"], speak_at=[40]))
         kinds = [e["t"] for e in events]
         self.assertEqual(result["option"], "straw")
+        self.assertGreaterEqual(call.drafts, 1)       # recognition began before the caller was certainly done
         self.assertEqual(kinds.count("decision"), 1)
         self.assertLess(kinds.index("decision"), kinds.index("wrapup"))
         self.assertEqual(kinds[-1], "end")
         self.assertEqual(self.said(events), " ".join(call.texts[k] for k in ("opening", "reaction:straw", "goodbye")))
         self.assertTrue(all(len(e["pcm"]) == 6400 for e in events if e["t"] == "audio"))
+
+    def test_a_pause_inside_the_answer_voids_the_draft(self):
+        events, result, call = asyncio.run(run("stuck_in_bin", ["the straw please"], speak_at=[40, 46]))
+        self.assertEqual(result["option"], "straw")
+        self.assertEqual([e["t"] for e in events].count("decision"), 1)
+        self.assertEqual(call.drafts, 2)      # one for the pause (thrown away), one for the end
 
     def test_interrupting_finishes_the_sentence(self):
         events, result, _ = asyncio.run(run("stuck_in_bin", button_at=4))
@@ -133,6 +151,17 @@ class Flow(unittest.TestCase):
             events, result, call = asyncio.run(run("goose_trouble", ["Who are you?", "the queen"], speak_at=[45, 110], reply=reply))
             middle = [call.texts["filler"], reply, call.texts["back"]]
             self.assertIn(" ".join(t for t in middle if t), self.said(events))
+
+    def test_talking_over_the_opening_is_followed_by_a_quick_ask(self):
+        saved = real.TALKED_OVER
+        real.ANSWER_PATIENCE, real.TALKED_OVER = 1.0, 0.1      # a plain silence asks a second later than this
+        try:
+            events, result, call = asyncio.run(run("stuck_in_bin", ["the straw please"], speak_at=[8], level=0.005, speech=0.4))
+        finally:
+            real.TALKED_OVER = saved
+        self.assertIsNone(result["option"])
+        said = self.said(events)
+        self.assertTrue(said.startswith(call.texts["opening"] + " " + call.texts["again"]), said)
 
     def test_own_voice_is_no_answer(self):
         events, result, call = asyncio.run(run("stuck_in_bin", ["do I get a straw"], speak_at=[22], level=0.005))    # heard while it says that

@@ -297,6 +297,7 @@ class Session:
             return
         self.call = call = Call(message, shown)
         self._page(dict(shown, t="ring"))
+        self._tell_engine("prepare_call", message)      # the voice reads its card while the phone rings
         call.task = self._spawn(self._ring_out(call))
 
     async def _ring_out(self, call):
@@ -310,6 +311,7 @@ class Session:
             call.task.cancel()
         self._page({"t": "ringstop", "id": call.id, "why": why})
         self._to_game({"t": "missed", "id": call.id})
+        self._tell_engine("cancel_prepared", call.id)
 
     # ------------------------------------------------------------ live call
     def _tell_engine_call(self, call):

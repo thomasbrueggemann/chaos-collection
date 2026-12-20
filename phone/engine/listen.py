@@ -117,6 +117,7 @@ class EchoCanceller:
 class Listener:
     LEAD, TAIL = 22, 32          # windows kept before speech / of silence that end an utterance (430 ms)
     SHORTEST, LONGEST = 8, 520   # 107 ms of voice at least; cut after 7 s
+    SKETCH = 14                  # after so many silent windows (190 ms) a first version of the utterance is offered
 
     def __init__(self):
         self.floor = 0.003
@@ -125,6 +126,8 @@ class Listener:
         self.voiced = 0
         self.silence = 0
         self.talking = False
+        self.sketch = None       # the utterance as it stands, once it has been quiet for SKETCH windows
+        self.sketched = False
 
     def push(self, frame, raw=None):
         """frame: cleaned microphone. raw: as it came in; where most of it was echo, the rest has to
@@ -151,13 +154,21 @@ class Listener:
             self.current.append(window)
             self.voiced += voice
             self.silence = 0 if level > 0.7 * threshold else self.silence + 1
+            if self.silence == 0:
+                self.sketch = self.sketched = None      # it went on: the sketch is void
+            elif self.silence >= self.SKETCH and not self.sketched and self.voiced >= self.SHORTEST:
+                self.sketch, self.sketched = self._audio(), True
             if self.silence >= self.TAIL or len(self.current) >= self.LONGEST:
                 if self.voiced >= self.SHORTEST:
                     finished = self._finish()
                 self.talking, self.voiced, self.current = False, 0, []
+                self.sketch = self.sketched = None
         return finished
 
     def _finish(self):
+        return self._audio()
+
+    def _audio(self):
         from scipy.signal import resample_poly
         audio = resample_poly(np.concatenate(self.current), 2, 3).astype(np.float32)
         peak = float(np.abs(audio).max())

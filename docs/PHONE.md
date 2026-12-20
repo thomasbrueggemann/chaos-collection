@@ -148,3 +148,31 @@ Measured on the prepared lines of every character; a person still has to listen.
 - **Phone buffer** (`web/worklet.js`): a gap used to be cut off hard (a click) and the speed toggled by 4 % (a pitch step); now it fades out
   and in over 6 ms, the reserve (= added delay) is 50 to 110 ms and shrinks by jumping over silence, plus at most 2 % speed, approached slowly.
 - Effect time per frame: 0.3 to 0.7 ms (limit 10 ms). Finished animal sounds (raccoon) are stored after the effect and were not touched.
+
+## Quicker answers (v0.4 polish of the live call)
+Measured with real models and pretend children (`phone/tests/engine/measure_duplex.py`: whole calls in real time, voices from macOS `say`, nothing
+through a loudspeaker). A person still has to listen; these numbers say how long things take, not how they sound.
+- **Answer delay** (end of the child's sentence to the first sound of the answer, 12 calls with 12 different characters): median 0.96 s -> 0.68 s,
+  slowest understood answer 1.2 s -> 0.85 s. Cause: the first recognition (a third of a second of work, more in the gaps between two frames) started only
+  after the 430 ms pause that ends an utterance. Now `Listener.sketch` offers the utterance after 190 ms of silence and `real.Draft` starts the first
+  recognition on it; speech that goes on voids the draft. The pause that ends an utterance and everything after the first try are unchanged, so what is
+  understood is unchanged (see below). A child who pauses inside a sentence (0.7 to 1.1 s) is answered after median 1.01 s -> 0.75 s.
+- **Picking up to the first "hello"**: median 0.89 s -> 0.20 s (measured with the call announced 3 s before picking up). The voice read the card and the reference voice (0.6 to 0.7 s) only at picking up. Now
+  `HaruEngine.prepare_call` does it when the phone rings (`ring`), not when the call is only planned (`prepare`: 0.6 s of busy GPU would make the game hitch), `cancel_prepared` gives the memory back
+  when nobody picks up, and `start_call` takes what is ready (it checks that card, opening, options and facts are the same, else it reads again).
+- **Talking over the question**: a child who answers while the character still says its opening is not understood (nobody can have chosen yet, and the
+  character does not stop: it talks on for 1 to 5 s; unchanged). But the character used to wait 6.4 to 7.1 s before "Hello? Are you still there?".
+  Now it says "Sorry, what did you say?" 2.7 to 3.2 s after the opening (`TALKED_OVER` = 2.2 s of silence), and this ask does not use up one of the
+  two asks. It only counts for a real voice (`TALKING` = 0.03 RMS after the echo canceller; the pretend child measured 0.094, the leftover of the
+  character's own echo 0.010 to 0.014). Without that bar a phone that echoes made the character ask "Sorry, what did you say?" to itself.
+- **Pauses inside an answer** (0.7 to 1.1 s, "I think ... duck hats"): 4 of 4 understood before and after.
+- Unchanged and measured: frames take 45 to 50 ms of 133, the GPU holds 7.07 GB before and after every call (12 calls in a row, three hang-ups in a
+  row), hanging up takes 0.03 s, a child who says nothing is asked twice and the character gives up after about 40 s, laughing children get no
+  decision (the character asks again after 1.5 s instead of 1.7 s), two children at once: one of the two options is taken. With a second process
+  keeping the GPU busy (a stand-in for the game) a frame takes 90 ms (limit 133), unchanged by this work.
+- Not measured: a real phone, real children's voices (the pretend children are macOS voices pitched up), how it sounds (gaps between lines are 0.5 to 0.8 s
+  between the reaction and the goodbye; a person has to judge), the game and the voice on the GPU at the same time.
+- Tests: `test_units` (Listener sketch), `test_call_flow` (draft, void draft on a pause, quick ask after talking over).
+`measure_decisions.py --draft` runs the 88 answers of the decision test through the draft path as well: 81 right, 7 asked again, 0 wrong, both with
+and without drafts. The words Whisper writes differ in a few places (the sketch ends 0.25 s earlier in silence) and one answer was taken with 0.75
+instead of 0.97 certainty, the decision itself was the same each time.

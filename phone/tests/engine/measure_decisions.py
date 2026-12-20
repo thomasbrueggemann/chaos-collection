@@ -1,6 +1,8 @@
 """Decision accuracy: spoken answers -> Listener -> Whisper -> Matcher -> Chooser, as in a call.
 
-    "$VENV/bin/python" phone/tests/engine/measure_decisions.py [dev|held_out|all] [-v]
+    "$VENV/bin/python" phone/tests/engine/measure_decisions.py [dev|held_out|all] [-v] [--draft]
+
+--draft: recognition of the first try begins on the sketch of the utterance, as in a call (engine.real.Draft).
 """
 import collections
 import sys
@@ -22,6 +24,7 @@ from game_situations import load  # noqa: E402
 def main():
     which = next((a for a in sys.argv[1:] if a in ("dev", "held_out", "all")), "all")
     verbose = "-v" in sys.argv
+    drafts = "--draft" in sys.argv
     from engine.listen import Listener
     from engine.steering import Chooser
     engine = HaruEngine(DEFAULT_MODELS_DIR, lambda *a: None)
@@ -35,7 +38,7 @@ def main():
     for number, (situation, wanted, text) in enumerate(cases):
         call = LiveCall(engine, situations[situation], None)
         call.trace, call.phase, call.seconds = [], "question", 100.0
-        call.last_spoken = 0.0
+        call.last_word_at = 0
         got = []
         call._decide = lambda option, confidence, by, got=got: got.append((option, confidence))
         if situation not in choosers:
@@ -44,12 +47,22 @@ def main():
         call.chooser = choosers[situation]
         audio = np.concatenate([np.zeros(FRAME), speak(text, number), np.zeros(3 * FRAME)]).astype(np.float32)
         audio += np.random.default_rng(number).normal(0, 0.0015, len(audio)).astype(np.float32)
-        listener, started = Listener(), time.perf_counter()
+        listener, started, sketch = Listener(), time.perf_counter(), None
         for start in range(0, len(audio) - FRAME + 1, FRAME):
             utterance = listener.push(audio[start:start + FRAME])
+            if getattr(listener, "sketch", None) is not None and sketch is None:
+                sketch = listener.sketch.copy()
             if utterance is not None:
-                for _ in call._understand(utterance):
+                draft = None
+                if drafts and sketch is not None:
+                    from engine.listen import lowered
+                    from engine.real import LISTEN_SECONDS, Draft
+                    draft = Draft(engine.whisper.steps(lowered(sketch, -3), prompt=call.vocabulary, max_tokens=32, seconds=LISTEN_SECONDS))
+                    nothing = sum(1 for _ in draft.gen)
+                for _ in (call._understand(utterance, None, draft) if drafts else call._understand(utterance)):
                     pass
+            if getattr(listener, "sketch", None) is None:
+                sketch = None
         times.append(time.perf_counter() - started)
         option = got[-1][0] if got else None
         result = "right" if option == wanted else ("asks again" if option is None else "wrong")
