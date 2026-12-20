@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
   if (!a.dumpAudio.empty()) return cc::runDumpAudio(a);
   if (a.headless) return cc::runHeadless(a);
   if (a.scene.rfind("chars", 0) == 0) return cc::runCharsPreview(a);
+  if (a.scene.rfind("secrets", 0) == 0) return cc::runSecretsPreview(a);
   if (a.padDebug) return cc::runPadDebug(a);
   return cc::runGame(a);
 }

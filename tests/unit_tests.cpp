@@ -333,6 +333,7 @@ static void testRage() {
 #include "keys_tests.inc"
 #include "setpiece_tests.inc"
 #include "uproot_tests.inc"
+#include "secrets_tests.inc"
 #include "feet_tests.inc"
 
 int main(int argc, char** argv) {
@@ -349,6 +350,7 @@ int main(int argc, char** argv) {
   testKeys();
   testSetPieces();
   testUproot();
+  testSecrets();
   testSteadyFeet();
   std::printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;

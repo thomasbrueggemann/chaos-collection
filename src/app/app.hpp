@@ -10,13 +10,14 @@
 #include "sim/practice.hpp"
 #include "ui/draw.hpp"
 #include "ui/hud.hpp"
+#include "ui/secrets_hud.hpp"
 #include <functional>
 #include <map>
 #include <memory>
 
 namespace cc {
 
-enum class Screen { Title, Join, Select, Garage, Play, Results, Wizard, Settings, Phone };
+enum class Screen { Title, Join, Select, Garage, Play, Results, Wizard, Settings, Phone, Secrets };
 
 struct Slot {
   bool joined = false, buddy = false, ready = false;
@@ -207,6 +208,8 @@ class App {
   void garageFrame(float dt);
   void resultsFrame(float dt);
   void settingsFrame(float dt);
+  void secretsFrame(float dt);                // the secrets book (secrets_page.cpp)
+  void secretsSync();                         // newly found secrets go into the saved profile
   void wizardFrame(float dt);
   void wizardPick(float dt);
   void wizardBegin(int devId, int returnTo);

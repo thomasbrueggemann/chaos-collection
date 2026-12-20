@@ -18,7 +18,7 @@ static int keyNamed(const std::string& s) {
 
 std::string App::screenName() const {
   if (screen == Screen::Play) return practiceOn ? "practice" : paused ? "pause" : "shift";
-  static const char* n[] = {"title", "join", "select", "garage", "", "results", "wizard", "settings", "phone"};
+  static const char* n[] = {"title", "join", "select", "garage", "", "results", "wizard", "settings", "phone", "secrets"};
   return n[(int)screen];
 }
 

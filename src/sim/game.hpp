@@ -5,6 +5,7 @@
 #include "core/util.hpp"
 #include "sim/defs.hpp"
 #include "sim/phonecall.hpp"
+#include "sim/secrets.hpp"
 #include "sim/uproot.hpp"
 #include "sim/world.hpp"
 #include <array>
@@ -280,6 +281,7 @@ struct GameCfg {
   bool practice = false;  // practice yard: the truck only moves when driven and nothing can be hurt
   float lift = 0.f;       // how keen test bots are on pulling out trees and lamp posts (0 = never)
   float steal = 0.30f;    // how often test bots and the robot buddy go for precious things
+  uint64_t secretsFound = 0;   // the secrets book from the saved profile (bit per id): new ones are preferred
 };
 
 struct Stats {
@@ -431,6 +433,7 @@ struct Game {
   bool carryingBig(const Player& p) const; bool pullingBig(const Player& p) const;
   bool upHuge(const Player& p) const { const int i = up.thing[p.idx]; return i >= 0 && up.things[i].k == UpKind::House; }
   bool upBusy() const; float uprootSpeed(const Player& p) const;
+  Secrets sec;                                         // hidden scenes and small surprises (secrets.cpp)
 
   // ---- API ----
   void init(const GameCfg& c, const std::array<Player, 2>& players);

@@ -216,9 +216,10 @@ static void drawCat(DrawCtx& c, const Xf& f, float seed) {
 }
 
 // under the car: a clean dry patch and the cat that slept there. Under the shed: the gnomes' card club.
-static void drawUnderBig(DrawCtx& c, const Prop& p, int idx) {
+static void drawUnderBig(DrawCtx& c, const Prop& p, int idx, bool bare) {
   const Xf f = Xf::T(p.pos) * Xf::RY(p.yaw);
   c.g.add(P_BOX, f * Xf::T(0, 0.03f, 0) * Xf::S(p.hx * 2.1f, 0.05f, p.hz * 2.1f), p.kind == PropKind::Car ? C(122, 112, 100) : kDirt2, Mode::Lit);
+  if (bare) return;           // a secret scene stands here (render/secrets_props.cpp)
   if (p.kind == PropKind::Car) {
     for (int i = 0; i < 3; i++) c.g.add(P_DISC, f * Xf::T(0.2f - i * 0.25f, 0.07f, 0.5f - i * 0.7f) * Xf::S(0.7f - i * 0.15f, 1, 0.55f), C(44, 38, 42), Mode::Lit);
     const V3 to = c.cam - p.pos; drawCat(c, Xf::T(p.pos + V3{0, 0.04f, 0}) * Xf::RY(yawFromDir(to.x, to.z) + 0.3f), (float)idx);
@@ -275,8 +276,8 @@ static void drawTent(DrawCtx& c, const UpTent& t) {
   for (int i = 0; i < 3; i++) { const float w = std::sin(c.time * (9.f + i) + i) * 0.08f; c.g.add(P_CONE, cf * Xf::T(w, 0.42f + i * 0.05f, 0) * Xf::S(0.45f - i * 0.12f, 0.75f - i * 0.16f + w, 0.45f - i * 0.12f), i == 0 ? C(255, 120, 40) : (i == 1 ? C(255, 190, 50) : C(255, 245, 160)), Mode::Toon, exOf(0, MAT_EMIT)); }
 }
 
-static void drawHole(DrawCtx& c, const Prop& p, int idx) {
-  if (p.kind == PropKind::Car || p.kind == PropKind::Shed) { drawUnderBig(c, p, idx); return; }
+static void drawHole(DrawCtx& c, const Prop& p, int idx, bool bare) {
+  if (p.kind == PropKind::Car || p.kind == PropKind::Shed) { drawUnderBig(c, p, idx, bare); return; }
   const bool sign = p.kind == PropKind::Sign, bush = p.kind == PropKind::Bush;
   const V3 o = p.pos; const bool lamp = p.kind == PropKind::Lamp; const float R = lamp ? 0.62f : (sign ? 0.36f : (bush ? 0.7f : 0.95f) * p.scale);
   c.g.add(P_DISC, Xf::T(o.x, 0.05f, o.z) * Xf::S(R * 2.5f, 1, R * 2.5f), kDirt2, Mode::Lit);
@@ -285,6 +286,7 @@ static void drawHole(DrawCtx& c, const Prop& p, int idx) {
     const float a = i * 0.571f + idx, r = R * (0.92f + 0.22f * h01(idx * 13 + i)), s = R * (0.28f + 0.26f * h01(idx * 7 + i));
     c.g.add(P_SPHERE, Xf::T(o.x + std::cos(a) * r, s * 0.2f, o.z + std::sin(a) * r) * Xf::S(s * 1.2f, s * 0.8f, s), lamp && i % 3 == 0 ? C(168, 164, 158) : (i % 2 ? kDirt : kDirt2), Mode::Toon);
   }
+  if (bare) return;
   if (lamp) {
     Xf w = Xf::T(o.x, 0.f, o.z);
     for (int i = 0; i < 7; i++) {      // a cable that dances like a snake and spits sparks
@@ -396,7 +398,7 @@ bool drawStreetSign(DrawCtx& c, const Prop& p) {
 void drawUprooted(DrawCtx& c, const Game& g, const Mood& m) {
   if (!g.up.used()) return;
   for (const UpThing& u : g.up.things) if (u.st != UpSt::Done && distXZ(u.pos, c.cam) < 85.f) drawThing(c, g, u, m);
-  for (int i = 0; i < (int)g.world.props.size(); i++) if (g.world.props[i].gone == 2 && distXZ(g.world.props[i].pos, c.cam) < 70.f) drawHole(c, g.world.props[i], i);
+  for (int i = 0; i < (int)g.world.props.size(); i++) if (g.world.props[i].gone == 2 && distXZ(g.world.props[i].pos, c.cam) < 70.f) drawHole(c, g.world.props[i], i, g.sec.sceneOf(i) >= 0);
   for (int i = 0; i < (int)g.world.lots.size(); i++) if (g.world.lots[i].gone == 2 && distXZ(g.world.lots[i].center, c.cam) < 100.f) drawFoundations(c, g, g.world.lots[i], i, m);
   for (const UpThing& u : g.up.things) if (u.st == UpSt::Strain && u.k == UpKind::House) {       // the garden while the house is being pulled
     const Lot& l = g.world.lots[u.idx - UP_LOT]; c.g.pre = Gfx::Pre{}; c.g.pre.on = true; c.g.pre.keep = [&l](V3 p) { return !ofHouse(l, p); }; drawHouse(c, l, u.idx - UP_LOT, m); c.g.pre.on = false; c.g.pre.keep = nullptr;

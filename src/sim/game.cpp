@@ -746,6 +746,7 @@ void Game::step(float dt) {
   updateTruck(dt);
   updateItems(dt);
   updateUproot(dt);
+  secretsUpdate(*this, dt);
   updateHopper(dt);
   updateFire(dt);
   updateChaos(dt);

@@ -161,8 +161,8 @@ static void backdropTint(App& a, float alpha) { DrawRectangle(0, 0, a.W, a.H, C(
 // ---------------------------------------------------------------- title
 void App::titleFrame(float dt) {
   sillyT = std::max(0.f, sillyT - dt);
-  static const char* items[] = {"PLAY", "PRACTICE", "PHONE", "PAD SETUP", "SETTINGS", "QUIT"};
-  int count = 6;
+  static const char* items[] = {"PLAY", "PRACTICE", "PHONE", "PAD SETUP", "SETTINGS", "SECRETS", "QUIT"};
+  int count = 7;
   int pickedDev = -999; bool ok = false;
   for (Device& d : input.devices()) {
     if (!d.connected) continue;
@@ -200,6 +200,7 @@ void App::titleFrame(float dt) {
       if (pad) { wizardBegin(pad->id, (int)Screen::Title); wiz.pick = input.pads().size() > 1; }
       else say("No pad found. Plug it in. It will be delighted.");
     } else if (menuSel == 4) changeScreen(Screen::Settings);
+    else if (menuSel == 5) changeScreen(Screen::Secrets);
     else { quitAsk = true; quitSel = 0; hotsNext.clear(); }
   }
   float u = U(H);
@@ -1131,6 +1132,7 @@ void App::sceneSetup() {
   if (sc == "characters" || sc == "select") { slot[1].joined = true; slot[1].dev = DEV_KB1; slot[1].ch = 3; slot[1].col = 4; screen = Screen::Select; return; }
   if (sc == "garage") { slot[1].joined = true; slot[1].dev = DEV_KB1; slot[1].ch = 3; slot[1].col = 4; cfg.style = TruckStyle{}; cfg.style.paint = 3; cfg.style.ornament = std::getenv("CC_ORN") ? std::atoi(std::getenv("CC_ORN")) : 1; cfg.style.stripe = 1; screen = Screen::Garage; menuSel = 4; return; }
   if (sc == "settings") { screen = Screen::Settings; return; }
+  if (sc == "book") { screen = Screen::Secrets; for (int i : {0, 3, 4, 8, 13, 22, 27, 31}) cfg.secrets.insert(i); return; }
   if (sc == "wizard") {
     int id = input.attachVirtual(6, 12, 1);
     if (id >= 0) { input.poll(); wizardBegin(id, (int)Screen::Title); }

@@ -244,6 +244,7 @@ void App::frame(float dt) {
     case Screen::Play: playFrame(dt); break;
     case Screen::Results: resultsFrame(dt); break;
     case Screen::Settings: settingsFrame(dt); break;
+    case Screen::Secrets: secretsFrame(dt); break;
     case Screen::Wizard: wizardFrame(dt); break;
     case Screen::Phone: phoneFrame(dt); break;
   }
@@ -256,7 +257,7 @@ void App::startShift(int shift) {
   gc.seed = args.seed != 1 ? args.seed : (uint64_t)(GetTime() * 1000.0) % 100000 + 7;
   if (!args.outDir.empty()) gc.seed = args.seed;
   gc.shift = shift; gc.difficulty = cfg.difficulty; gc.chaos = args.chaos; gc.style = cfg.style;
-  gc.solo = buddyMode;
+  gc.solo = buddyMode; gc.secretsFound = cfg.secretMask();
   std::array<Player, 2> ps = crewFromSlots();
   game = Game{};
   game.init(gc, ps);
@@ -389,6 +390,7 @@ void App::playFrame(float dt) {
     scene->update(game, 0.f);          // nothing moves while somebody is on the phone
   } else if (!paused) {
     stepSim(dt);
+    secretsSync();
     scene->consume(game, game.events);
     presentEvents(dt);
     scene->update(game, dt);
@@ -529,6 +531,7 @@ void App::drawPlayInner(float dt) {
   shareGlyphs();
   ui::drawShared(game, Rectangle{0, 0, (float)W, (float)H}, hudL, timeS);
   ui::drawBanner(game, Rectangle{0, 0, (float)W, (float)H}, timeS, n == 1 && buddyMode);
+  ui::drawSecretCard(game, Rectangle{0, 0, (float)W, (float)H}, timeS);
   if (!paused) drawFirstHints();
   if (toastT > 0) ui::text(toast, W / 2.f, H - 90.f, 30.f, WHITE, ui::Center);
   // silly handover banner

@@ -353,6 +353,7 @@ void Game::updatePlayer(Player& p, float dt) {
         if (p.held >= 0) { dropHeld(p, false); }
         break;
       }
+      secretsUse(*this, p);
       if (pressed(p, Btn::A)) {
         if (p.held >= 0) {
           Item& it = items[p.held];
@@ -773,6 +774,7 @@ void Game::computePrompts(Player& p) {
       int g = resolveGrabTarget(p, (p.kid ? tune::GRAB_REACH_KID : tune::GRAB_REACH) * charDef(p.ch).grabMul);
       if (g >= 0) { add(Btn::A, Ico::Hand); p.hintItem = g; }
       else if (up.aim[p.idx] != -1) add(Btn::A, up.aim[p.idx] < -1 ? Ico::Hand : Ico::Uproot);
+      else if (const int sb = secretsPrompt(*this, p); sb >= 0) add(sb ? Btn::R : Btn::A, Ico::Hand);
     }
     if (nearHood) add(Btn::R, Ico::Wrench);
     else if (nearHopper) add(Btn::R, Ico::Crush);

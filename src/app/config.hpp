@@ -28,8 +28,10 @@ struct Config {
   std::set<std::string> practiced;    // pads (and "keyboard") that have been through the practice yard
   bool hinted = false;                // has grabbed, fed and crushed alone once: no more hints
   bool phoneOn = true;                // characters may ring the player's phone
+  std::set<int> secrets;              // ids in the secrets book (sim/secrets.hpp): found scenes and surprises
   std::map<std::string, PadProfile> pads;   // by GUID (+ suffix when two pads share one)
 
+  uint64_t secretMask() const { uint64_t m = 0; for (int i : secrets) if (i >= 0 && i < 64) m |= 1ull << i; return m; }
   void recount() { medals = bestMedal[0] + bestMedal[1] + bestMedal[2]; }
   std::string path;                   // file path used by save()
   bool load(const std::string& file);
