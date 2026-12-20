@@ -752,6 +752,7 @@ void Game::step(float dt) {
   updateItems(dt);
   updateUproot(dt);
   secretsUpdate(*this, dt);
+  wondersUpdate(*this, dt);
   updateHopper(dt);
   updateFire(dt);
   updateChaos(dt);

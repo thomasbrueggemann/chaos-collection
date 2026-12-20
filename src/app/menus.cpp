@@ -1149,6 +1149,7 @@ void App::sceneSetup() {
   args.bots = true;
   if (phoneScene(sc)) return;
   if (clearScene(sc)) return;
+  if (wonderScene(sc)) return;
   if (sc == "shift") { startShift(args.shift); return; }
   if (sc == "idle") {   // dev: the two crew members just stand about (CC_CH0 / CC_CH1 pick who) so the idle gags can be eyeballed
     if (const char* e = std::getenv("CC_CH0")) slot[0].ch = std::atoi(e);
@@ -1244,7 +1245,7 @@ void App::sceneSetup() {
       if (kind == 99) for (int i = 0; i < (int)game.world.lots.size(); i++) { const V3 l = toLocal(game.world.lots[i].center, game.tr.pos, game.tr.yaw); if (game.tr.ap == Ap::Park && l.z < 4.f && l.z > -16.f) want = UP_LOT + i; }
     }
     if (want >= 0) {
-      Player& p = game.pl[0]; UpSpot sp; upSpot(game.world, want, sp); const V3 at = want >= UP_LOT ? toWorld(v3(1.5f, 0, sp.hz), sp.pos, sp.yaw) : sp.pos; game.uprootDrop(p); game.dropHeld(p, true); p.st = PState::Walk; p.ctl = Ctl::Human; p.burn = 0;
+      Player& p = game.pl[0]; UpSpot sp; upSpot(game.world, want, sp); const V3 at = want >= UP_LOT ? toWorld(v3(1.5f, 0, sp.hz), sp.pos, sp.yaw) : sp.pos; game.uprootDrop(p); game.dropHeld(p, true); p.st = PState::Walk; p.ctl = Ctl::Human; p.burn = 0; p.kid = std::getenv("CC_KID") != nullptr;
       p.pos = at + normXZ(game.hopperPos() - at) * (want < UP_LOT && sp.box ? 3.4f : 2.3f); p.pos.y = 0; p.vel = v3(); p.yaw = p.visYaw = yawFromDir(at.x - p.pos.x, at.z - p.pos.z); p.camYaw = game.tr.yaw;
       for (Item& it : game.items) if (it.alive && it.st != IState::Held && distXZ(it.pos, at) < 5.5f) it.alive = false;
       game.pl[1].ctl = Ctl::Idle; game.dropHeld(game.pl[1], true); game.pl[1].pos = game.hopperPos() + rightOf(game.tr.yaw) * 4.5f; game.pl[1].pos.y = 0; game.pl[1].camYaw = game.tr.yaw + 0.5f;
@@ -1253,6 +1254,48 @@ void App::sceneSetup() {
     }
     sceneT0 = game.t;
     return;
+  }
+  // ---- the family under a lifted house: CC_FAMILY = first scene (0..6), CC_RAIN=1 for umbrellas; houses next to each other show the next scenes ----
+  if (sc == "family") {
+    startShift(args.shift); game.cfg.chaos = 0.f; game.cfg.steal = 0.f;
+    for (float t = 0; t < 400.f && !(game.tr.ap == Ap::Park && game.tr.countdown > 14.f); t += tune::SIM_DT) { game.step(tune::SIM_DT); game.events.clear(); }
+    if (std::getenv("CC_FAMILY") && std::string(std::getenv("CC_FAMILY")) == "all") {      // seven houses, one scene each; the camera visits one every 2.5 s
+      std::vector<std::pair<float, int>> order; for (int i = 0; i < (int)game.world.lots.size(); i++) order.push_back({distXZ(game.world.lots[i].center, game.tr.pos), i}); std::sort(order.begin(), order.end());
+      for (int k = 0; k < FAM_SCENES && k < (int)order.size(); k++) {
+        const int i = order[k].second; Lot& L = game.world.lots[i]; L.gone = 2; for (Obstacle& o : game.world.obstacles) if (!o.circle && o.lot == i) o.off = true;
+        UpTent t; t.lot = i; t.pos = V3{L.center.x, 0, L.center.z}; t.yaw = L.yaw; t.hw = L.hw; t.hd = L.hd; t.scene = k; game.up.tents.push_back(t);
+      }
+      UpThing dummy; dummy.st = UpSt::Done; game.up.things.push_back(dummy);
+      Player& p = game.pl[0]; game.uprootDrop(p); game.dropHeld(p, true); p.st = PState::Walk; p.ctl = Ctl::Human; p.burn = 0; game.dropHeld(game.pl[1], true); game.pl[1].ctl = Ctl::Idle;
+      sceneT0 = game.t; const bool bell = std::getenv("CC_BELL") != nullptr, near = std::getenv("CC_NEAR") != nullptr;
+      sceneHold = [this, bell, near]() {
+        const int k = std::min(FAM_SCENES - 1, (int)((game.t - sceneT0) / 2.5f)); const UpTent& t = game.up.tents[std::min(k, (int)game.up.tents.size() - 1)];
+        game.pl[0].pos = toWorld(v3(near ? 0.8f : 4.5f, 0, t.hd + (near ? 2.6f : 8.f)), t.pos, t.yaw); game.pl[0].vel = v3(); game.pl[0].yaw = game.pl[0].visYaw = yawFromDir(t.pos.x - game.pl[0].pos.x, t.pos.z - game.pl[0].pos.z);
+        if (bell) for (UpTent& u : game.up.tents) u.bell = 1.9f;
+      };
+      camOverride = [this]() { const int k = std::min(FAM_SCENES - 1, (int)((game.t - sceneT0) / 2.5f)); const UpTent& t = game.up.tents[std::min(k, (int)game.up.tents.size() - 1)];
+        Camera3D c{}; c.position = toWorld(v3(2.5f, 9.5f, t.hd + 10.f), t.pos, t.yaw); c.target = t.pos + V3{0, 0.5f, 0}; c.up = {0, 1, 0}; c.fovy = 46.f; c.projection = CAMERA_PERSPECTIVE; return c; };
+      return;
+    }
+    const int first = std::getenv("CC_FAMILY") ? std::atoi(std::getenv("CC_FAMILY")) : 0; int li = 0; float bd = 1e9f;
+    for (int i = 0; i < (int)game.world.lots.size(); i++) { float d = distXZ(game.world.lots[i].center, game.tr.pos); if (d < bd && game.world.lots[i].stop >= 0) { bd = d; li = i; } }
+    int k = 0;
+    for (int i = 0; i < (int)game.world.lots.size() && k < 3; i++) {
+      Lot& L = game.world.lots[i]; if (L.side != game.world.lots[li].side || distXZ(L.center, game.world.lots[li].center) > 40.f) continue;
+      L.gone = 2; for (Obstacle& o : game.world.obstacles) if (!o.circle && o.lot == i) o.off = true;
+      UpTent t; t.lot = i; t.pos = V3{L.center.x, 0, L.center.z}; t.yaw = L.yaw; t.hw = L.hw; t.hd = L.hd; t.scene = (first + k) % FAM_SCENES; game.up.tents.push_back(t); k++;
+      if (k == 1) li = i;
+    }
+    UpThing dummy; dummy.st = UpSt::Done; game.up.things.push_back(dummy);
+    const Lot& L = game.world.lots[li]; Player& p = game.pl[0]; game.uprootDrop(p); game.dropHeld(p, true); p.st = PState::Walk; p.ctl = Ctl::Human; p.burn = 0;
+    p.pos = toWorld(v3(std::getenv("CC_NEAR") ? 0.5f : 3.f, 0, L.hd + (std::getenv("CC_NEAR") ? 3.f : 9.f)), V3{L.center.x, 0, L.center.z}, L.yaw); p.vel = v3();
+    p.yaw = p.visYaw = yawFromDir(L.center.x - p.pos.x, L.center.z - p.pos.z); p.camYaw = p.yaw; if (std::getenv("CC_CLOSE")) p.camZoom = -4.5f;
+    if (std::getenv("CC_CAM")) {
+      const int mode = std::atoi(std::getenv("CC_CAM")); const V3 ctr{L.center.x, 0, L.center.z}; const float ly = L.yaw, ang = std::getenv("CC_ANG") ? (float)std::atof(std::getenv("CC_ANG")) * 0.01745f : 0.f;
+      camOverride = [ctr, ly, mode, ang, hd = L.hd]() { Camera3D c{}; const float d = mode == 2 ? 7.5f : 12.f, h = mode == 2 ? 9.f : 11.f; c.position = toWorld(v3(std::sin(ang) * d, h, hd + std::cos(ang) * d), ctr, ly); c.target = ctr + V3{0, 0.5f, 0}; c.up = {0, 1, 0}; c.fovy = 48.f; c.projection = CAMERA_PERSPECTIVE; return c; };
+    }
+    game.dropHeld(game.pl[1], true); game.pl[1].ctl = Ctl::Idle; game.pl[1].pos = game.hopperPos() + rightOf(game.tr.yaw) * 4.5f; game.pl[1].pos.y = 0;
+    sceneT0 = game.t; return;
   }
   // ---- neighbour rage moments: stage a theft next to the parked truck, then let the real sim run ----
   if (sc == "rampage" || sc == "tug" || sc == "mob" || sc == "raid" || sc == "ride" || sc == "steam" || sc == "hug") {

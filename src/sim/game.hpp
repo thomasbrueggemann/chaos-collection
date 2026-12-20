@@ -7,6 +7,7 @@
 #include "sim/goals.hpp"
 #include "sim/phonecall.hpp"
 #include "sim/secrets.hpp"
+#include "sim/wonders.hpp"
 #include "sim/tips.hpp"
 #include "sim/uproot.hpp"
 #include "sim/world.hpp"
@@ -436,10 +437,12 @@ struct Game {
   void updateUproot(float dt);
   void uprootPlace();                                  // parked cars, sheds and street signs
   bool botLift(Player& p, PadFrame& f, float dt);
-  bool carryingBig(const Player& p) const; bool pullingBig(const Player& p) const;
+  bool carryingBig(const Player& p) const; bool pullingBig(const Player& p) const; bool carryingHouse(const Player& p) const;
+  bool uprootCollide(Player& p, float dt);      // true: handled (a house carrier walks through everything)
   bool upHuge(const Player& p) const { const int i = up.thing[p.idx]; return i >= 0 && up.things[i].k == UpKind::House; }
   bool upBusy() const; float uprootSpeed(const Player& p) const;
   Secrets sec;                                         // hidden scenes and small surprises (secrets.cpp)
+  Wonders won;                                         // little happenings around the players (wonders.cpp)
 
   // ---- goals (goals.cpp): hungry dump gate, chaos levels, crew jobs, shift twists ----
   Goals goals;

@@ -1,3 +1,4 @@
+#include <set>
 // Plain-assert unit tests: config round trip, pad binding capture, virtual SDL pads, sim determinism.
 #include "app/config.hpp"
 #include "input/input.hpp"
@@ -334,6 +335,8 @@ static void testRage() {
 #include "setpiece_tests.inc"
 #include "uproot_tests.inc"
 #include "secrets_tests.inc"
+#include "houses_tests.inc"
+#include "wonders_tests.inc"
 #include "feet_tests.inc"
 #include "goals_tests.inc"
 #include "clear_tests.inc"
@@ -341,6 +344,7 @@ static void testRage() {
 int main(int argc, char** argv) {
   if (argc > 3 && std::string(argv[1]) == "--phone-server") return phoneServerRun(argv[2], argv[3]);   // by hand, see README
   if (argc > 1 && std::string(argv[1]) == "--clear") { testClear(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the clear tests only
+  if (argc > 1 && std::string(argv[1]) == "--houses") { testHouses(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the house tests only
   testConfigRoundTrip();
   testCapture();
   testVirtualPads();
@@ -354,6 +358,8 @@ int main(int argc, char** argv) {
   testSetPieces();
   testUproot();
   testSecrets();
+  testHouses();
+  testWonders();
   testSteadyFeet();
   testGoals();
   testClear();

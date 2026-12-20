@@ -1,6 +1,7 @@
 // Drawing for "lift anything" (src/sim/uproot.cpp). The lifted things are the very same models as the standing ones: drawProp() is
 // called unchanged and Gfx::pre moves everything it submits.
 #include "render/uproot_props.hpp"
+#include "render/family_props.hpp"
 
 namespace cc {
 
@@ -158,14 +159,6 @@ static void drawLiftedHouse(DrawCtx& c, const Lot& l, int li, const Mood& m, con
   const Xf base = Xf::T(l.center.x, 0, l.center.z) * Xf::RY(l.yaw);
   c.g.pre = Gfx::Pre{}; c.g.pre.on = true; c.g.pre.flat = true; c.g.pre.xf = f * inverse(base); c.g.pre.keep = [&l](V3 p) { return ofHouse(l, p); };
   drawHouse(c, l, li, m);
-  // somebody is at home: waving out of the window, quite relaxed about it
-  c.g.pre.keep = nullptr; c.g.pre.xf = f;
-  const float wx = -l.hw * 0.62f, wy = std::min(l.hh * 0.58f, 2.5f), z = l.hd + 0.2f, wave = std::sin(c.time * 9.f) * 0.5f;
-  c.g.add(P_CAPSULE, Xf::T(wx, wy - 0.12f, z) * Xf::S(0.85f, 1.05f, 0.5f), C(255, 205, 165), Mode::Toon);
-  c.g.add(P_DOME, Xf::T(wx, wy + 0.28f, z) * Xf::S(1.0f, 0.5f, 0.7f), C(250, 120, 170), Mode::Toon);       // shower cap
-  drawEyes(c.g, Xf::T(wx, wy + 0.12f, z + 0.24f), 0.16f, 0.18f, V2{std::sin(c.time) * 0.5f, 0}, V2{std::sin(c.time) * 0.5f, 0}, 0.f);
-  const Xf arm = Xf::T(wx + 0.5f, wy - 0.25f, z + 0.15f) * Xf::RZ(-0.35f + wave);
-  c.g.add(P_CAPSULE, arm * Xf::T(0, 0.42f, 0) * Xf::S(0.24f, 0.95f, 0.24f), C(255, 205, 165), Mode::Toon); c.g.add(P_SPHERE, arm * Xf::T(0, 0.92f, 0) * Xf::S(0.42f), C(255, 205, 165), Mode::Toon);
   c.g.pre.on = false;
 }
 
@@ -247,33 +240,10 @@ static void drawFoundations(DrawCtx& c, const Game& g, const Lot& l, int li, con
     for (int i = 0; i < 12; i++) { const float u = (i + 0.5f) / 12.f * 2.f - 1.f, hgt = 0.28f + 0.4f * h01(li * 31 + i + (s > 0 ? 50 : 0)); if (s > 0 && std::fabs(u) < 0.2f) continue; c.g.add(P_BOX, f * Xf::T(u * hw, hgt * 0.5f, s * hd) * Xf::S(hw / 6.f, hgt, 0.3f), i % 3 ? mulc(l.wall, 0.95f) : stone, Mode::Toon); }
     for (int i = 0; i < 8; i++) { const float u = (i + 0.5f) / 8.f * 2.f - 1.f, hgt = 0.28f + 0.4f * h01(li * 17 + i + (s > 0 ? 90 : 0)); c.g.add(P_BOX, f * Xf::T(s * hw, hgt * 0.5f, u * hd) * Xf::S(0.3f, hgt, hd / 4.f), i % 3 ? mulc(l.wall, 0.95f) : stone, Mode::Toon); }
   }
-  // water pipe with a little fountain
-  c.g.add(P_CYL, f * Xf::T(hw * 0.1f, 0.5f, -hd * 0.55f) * Xf::S(0.2f, 0.9f, 0.2f), C(210, 120, 70), Mode::Toon, exOf(0, MAT_METAL));
-  for (int i = 0; i < 12; i++) { const float t = std::fmod(c.time * 1.1f + i / 12.f, 1.f), a = i * 2.4f; c.g.add(P_SPHERE, f * Xf::T(hw * 0.1f + std::cos(a) * t * 0.9f, 0.95f + 2.8f * t - 3.6f * t * t, -hd * 0.55f + std::sin(a) * t * 0.9f) * Xf::S(0.16f), C(140, 200, 255), Mode::Soft); }
-  // things nobody took along: sofa, lamp, a picture still on its piece of wall
-  c.g.add(c.g.rbox(0.2f, 0.2f, 0.2f), f * Xf::T(hw * 0.45f, 0.4f, -hd * 0.5f) * Xf::S(2.1f, 0.5f, 0.9f), C(220, 90, 90), Mode::Toon); c.g.add(c.g.rbox(0.2f, 0.2f, 0.2f), f * Xf::T(hw * 0.45f, 0.75f, -hd * 0.5f - 0.4f) * Xf::S(2.1f, 0.9f, 0.3f), C(220, 90, 90), Mode::Toon);
-  // the tub: enamel, feet, foam, a rubber duck
-  const Xf tub = f * Xf::T(-hw * 0.45f, 0.12f, 0.2f);
-  c.g.add(P_SPHERE, tub * Xf::T(0, 0.5f, 0) * Xf::S(2.3f, 1.1f, 1.45f), C(250, 250, 252), Mode::Toon, exOf(0, MAT_GLOSS));
-  c.g.add(P_TORUS, tub * Xf::T(0, 0.86f, 0) * Xf::S(2.2f, 0.8f, 1.4f), C(255, 255, 255), Mode::Toon, exOf(0, MAT_GLOSS));
-  for (int i = 0; i < 4; i++) c.g.add(P_SPHERE, tub * Xf::T(i % 2 ? 0.75f : -0.75f, 0.08f, i / 2 ? 0.42f : -0.42f) * Xf::S(0.26f), C(236, 190, 70), Mode::Toon);
-  for (int i = 0; i < 16; i++) { const float a = i * 2.4f, r = std::sqrt(h01(i + li)); c.g.add(P_SPHERE, tub * Xf::T(std::cos(a) * r * 0.9f, 0.95f + 0.04f * std::sin(c.time * 2.f + i), std::sin(a) * r * 0.5f) * Xf::S(0.3f + 0.25f * h01(i * 3)), i % 4 ? C(250, 252, 255) : C(205, 235, 255), Mode::Soft); }
-  const Xf duck = tub * Xf::T(0.75f, 1.12f + 0.03f * std::sin(c.time * 3.f), 0.25f) * Xf::RY(c.time * 0.4f);
-  c.g.add(P_SPHERE, duck * Xf::S(0.36f, 0.26f, 0.42f), C(255, 214, 50), Mode::Toon); c.g.add(P_SPHERE, duck * Xf::T(0, 0.2f, 0.12f) * Xf::S(0.25f), C(255, 214, 50), Mode::Toon); c.g.add(P_CONE, duck * Xf::T(0, 0.19f, 0.28f) * Xf::RX(PI_F * 0.5f) * Xf::S(0.1f, 0.14f, 0.07f), C(250, 130, 40), Mode::Toon);
-  (void)g;
-}
-
-static void drawTent(DrawCtx& c, const UpTent& t) {
-  if (t.t < 7.f) return;
-  const float k = std::min(1.f, (t.t - 7.f) * 4.f), b = k < 1.f ? k : 1.f + 0.12f * std::exp(-(t.t - 7.25f) * 5.f) * std::sin((t.t - 7.25f) * 24.f);
-  const Xf f = Xf::T(t.pos) * Xf::RY(t.yaw) * Xf::S(2.f - b, b, 2.f - b);
-  c.g.add(P_PRISM, f * Xf::T(0, 1.0f, 0) * Xf::S(2.7f, 1.9f, 3.0f), C(255, 160, 60), Mode::Toon);
-  c.g.add(P_PRISM, f * Xf::T(0, 0.98f, 0.06f) * Xf::S(2.2f, 1.6f, 3.0f), C(255, 206, 120), Mode::Toon);
-  c.g.add(P_PRISM, f * Xf::T(0, 0.72f, 0.12f) * Xf::S(1.0f, 1.2f, 3.0f), C(70, 46, 60), Mode::Toon);
-  for (int s = -1; s <= 1; s += 2) c.g.add(P_CAPSULE, f * Xf::T(s * 0.28f, 1.9f, 1.5f) * Xf::RZ(s * 0.55f) * Xf::S(0.07f, 1.1f, 0.07f), C(120, 86, 56), Mode::Toon);
-  // camp fire with marshmallow, a string of lights
-  const Xf cf = f * Xf::T(0.2f, 0, 2.9f); for (int i = 0; i < 4; i++) c.g.add(P_CAPSULE, cf * Xf::RY(i * 0.8f) * Xf::T(0, 0.1f, 0) * Xf::RZ(1.45f) * Xf::S(0.14f, 0.8f, 0.14f), C(110, 76, 50), Mode::Toon);
-  for (int i = 0; i < 3; i++) { const float w = std::sin(c.time * (9.f + i) + i) * 0.08f; c.g.add(P_CONE, cf * Xf::T(w, 0.42f + i * 0.05f, 0) * Xf::S(0.45f - i * 0.12f, 0.75f - i * 0.16f + w, 0.45f - i * 0.12f), i == 0 ? C(255, 120, 40) : (i == 1 ? C(255, 190, 50) : C(255, 245, 160)), Mode::Toon, exOf(0, MAT_EMIT)); }
+  // the water pipe in the corner is still on and sprays a little fountain
+  c.g.add(P_CYL, f * Xf::T(-hw + 0.7f, 0.5f, -hd + 0.7f) * Xf::S(0.2f, 0.9f, 0.2f), C(210, 120, 70), Mode::Toon, exOf(0, MAT_METAL));
+  for (int i = 0; i < 12; i++) { const float t = std::fmod(c.time * 1.1f + i / 12.f, 1.f), a = i * 2.4f; c.g.add(P_SPHERE, f * Xf::T(-hw + 0.7f + std::cos(a) * t * 0.7f, 0.95f + 2.4f * t - 3.2f * t * t, -hd + 0.7f + std::sin(a) * t * 0.7f) * Xf::S(0.16f), C(140, 200, 255), Mode::Soft); }
+  for (const UpTent& t : g.up.tents) if (t.lot == li) drawFamily(c, g, t, l, m);
 }
 
 static void drawHole(DrawCtx& c, const Prop& p, int idx, bool bare) {
@@ -315,6 +285,11 @@ static void drawHole(DrawCtx& c, const Prop& p, int idx, bool bare) {
 static void drawLump(DrawCtx& c, const Game& g) {
   if (g.up.lump < 0) return;
   const Truck& T = g.tr; const float t = g.up.lumpT, in = smooth(t / 0.35f), out = 1.f - smooth((t - 2.2f) / 0.3f), k = in * out * (1.f + 0.12f * std::sin(t * 17.f));
+  if (g.up.lump == (int)UpKind::House && t > 0.8f && t < 3.9f) {          // the chimney pokes out of the roof of the truck and puffs
+    const float up = smooth((t - 0.8f) / 0.35f) * (1.f - smooth((t - 3.3f) / 0.5f)); const Xf root = Xf::T(T.pos) * Xf::RY(T.yaw) * Xf::RZ(T.tilt) * Xf::T(0.7f, 3.0f + 0.9f * up - 0.9f, -1.6f);
+    c.g.add(c.g.rbox(0.08f, 0.08f, 0.08f), root * Xf::T(0, 0.8f, 0) * Xf::S(0.7f, 1.6f, 0.7f), C(190, 84, 66), Mode::Toon, exOf(0, MAT_BRICK)); c.g.add(c.g.rbox(0.08f, 0.08f, 0.08f), root * Xf::T(0, 1.65f, 0) * Xf::S(0.9f, 0.18f, 0.9f), C(120, 110, 106), Mode::Toon);
+    for (int i = 0; i < 4; i++) { const float u = std::fmod(c.time * 0.7f + i * 0.25f, 1.f); c.g.add(P_SPHERE, root * Xf::T(std::sin(i * 2.f + c.time) * 0.2f * u, 1.9f + u * 2.2f, 0) * Xf::S(0.3f + 0.6f * u) , C(235, 235, 240), Mode::Soft); }
+  }
   if (k < 0.02f) return;
   const Color col = mulc(kPaints[T.style.paint2 % PAINT_COUNT].c, 1.04f); const float z = lerpf(-2.6f, -1.1f, smooth(t / 1.2f)); const Mode md = Mode::Toon; const float ex = exOf(0, MAT_GLOSS);
   const Xf root = Xf::T(T.pos) * Xf::RY(T.yaw) * Xf::RZ(T.tilt);
@@ -403,7 +378,6 @@ void drawUprooted(DrawCtx& c, const Game& g, const Mood& m) {
   for (const UpThing& u : g.up.things) if (u.st == UpSt::Strain && u.k == UpKind::House) {       // the garden while the house is being pulled
     const Lot& l = g.world.lots[u.idx - UP_LOT]; c.g.pre = Gfx::Pre{}; c.g.pre.on = true; c.g.pre.keep = [&l](V3 p) { return !ofHouse(l, p); }; drawHouse(c, l, u.idx - UP_LOT, m); c.g.pre.on = false; c.g.pre.keep = nullptr;
   }
-  for (const UpTent& t : g.up.tents) if (distXZ(t.pos, c.cam) < 90.f) drawTent(c, t);
   for (const UpBit& b : g.up.bits) if (distXZ(b.pos, c.cam) < 60.f) drawBit(c, b);
   drawLump(c, g);
 }

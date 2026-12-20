@@ -701,6 +701,9 @@ void drawLawnDetail(DrawCtx& c, const World& w, const Mood& m, int maxTufts) {
       p.y = 0.f;
       if (distXZ(p, c.cam) > 38.f) continue;
       if (w.pointInObstacle(p, 0.4f)) continue;
+      bool floorThere = false;                          // no grass through the floor of a house that was carried away
+      for (const Lot& L : w.lots) if (L.gone == 2 && distXZ(L.center, p) < 12.f) { const V3 q2 = toLocal(p, L.center, L.yaw); floorThere |= std::fabs(q2.x) < L.hw + 0.3f && std::fabs(q2.z) < L.hd + 0.3f; }
+      if (floorThere) continue;
       float sc = 0.55f + q * 0.85f;
       Color col = mixcol(g0, q > 0.5f ? C(150, 190, 70) : C(70, 130, 60), 0.3f + 0.4f * rnd01(i, k, 21));
       c.g.add(P_TUFT, Xf::T(p) * Xf::RY(rnd01(i, k, 4) * 6.28f) * Xf::S(sc * 0.95f, sc * 0.8f, sc * 0.95f), col, Mode::Foliage, 0.f);

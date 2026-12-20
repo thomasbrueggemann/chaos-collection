@@ -40,4 +40,5 @@ int runPadDebug(const Args& a);
 int runDumpAudio(const Args& a);
 int runCharsPreview(const Args& a);
 int runSecretsPreview(const Args& a);
+int runWondersPreview(const Args& a);
 }  // namespace cc

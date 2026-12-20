@@ -78,7 +78,7 @@ static void testUproot() {
       CHECK(g.up.pulled == 1); CHECK(one < (k == UpKind::House ? 7.f : 3.f)); CHECK(g.carryingBig(g.pl[0]) && g.carryingBig(g.pl[1])); CHECK(!g.world.pointInObstacle(q.pos)); upSpot(g.world, idx, q); CHECK(q.gone == 2);
       upStep(g, 0.6f); CHECK(g.carryingBig(g.pl[0]) && g.carryingBig(g.pl[1]));
       park(); const float stab = g.tr.stab; const int h = g.up.things[0].h; g.pl[h].pos = g.hopperPos() + fwdFromYaw(g.tr.yaw) * -5.f; g.pl[h].pos.y = 0; upStep(g, 0.1f, h == 0, h == 1); CHECK(!g.carryingBig(g.pl[0]) && !g.carryingBig(g.pl[1]));
-      upStep(g, 7.f); CHECK(g.up.eaten[(int)k] == 1); CHECK(g.tr.stab > stab - 12.f); CHECK(g.up.lump < 0); CHECK(!g.nanFound && !g.outOfWorld && g.outcome == Outcome::Running);
+      upStep(g, k == UpKind::House ? 10.f : 7.f); CHECK(g.up.eaten[(int)k] == 1); CHECK(g.tr.stab > stab - 12.f); CHECK(g.up.lump < 0); CHECK(!g.nanFound && !g.outOfWorld && g.outcome == Outcome::Running);
       if (k == UpKind::House) { CHECK(g.up.tents.size() == 1); for (const Resident& r : g.res) if (r.lot == idx - UP_LOT) CHECK(finite3(r.pos) && distXZ(r.pos, q.pos) < 30.f);
         for (int i = 0; i < 60 * 60; i++) { g.step(tune::SIM_DT); g.events.clear(); } CHECK(!g.nanFound && !g.outOfWorld); CHECK(g.maxStuck < 30.f); }
     } }

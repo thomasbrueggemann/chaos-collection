@@ -168,7 +168,8 @@ class App {
   void drawCallScene(float dt);
   void drawPhoneOverlay(float dt);            // ringing bubble, "pull" meter, missed banner, splash
   bool phoneScene(const std::string& sc);
-  bool clearScene(const std::string& sc);        // clear_scenes.cpp: staged pictures of the tips
+  bool clearScene(const std::string& sc);
+  bool wonderScene(const std::string& sc);        // wonders_scenes.cpp: --scene wonder_<id> in the real street        // clear_scenes.cpp: staged pictures of the tips
 
   // what can be pressed: hint bar, mouse, focus, first-shift hints (guide.cpp)
   struct Tip { enum K { Move, Side, OK, Back, Btn_ } k; const char* text; Btn b = Btn::A; };

@@ -676,12 +676,12 @@ void Game::updatePlayer(Player& p, float dt) {
   if (p.st != PState::Cab && p.st != PState::Slurp && p.st != PState::Catapult) {
     // collisions with the world
     V3 n;
-    if (!(p.st == PState::Fly && p.pos.y > 4.f) && world.resolveCircle(p.pos, tune::PLAYER_RADIUS, &n)) {   // (a high arc, e.g. the Flush-O-Pult, flies over the houses)
+    if (!(p.st == PState::Fly && p.pos.y > 4.f) && !uprootCollide(p, dt) && world.resolveCircle(p.pos, tune::PLAYER_RADIUS, &n)) {   // (a high arc, e.g. the Flush-O-Pult, flies over the houses)
       float vn = p.vel.x * n.x + p.vel.z * n.z;
       if (vn < 0) { p.vel.x -= vn * n.x; p.vel.z -= vn * n.z; }
     }
     V3 push;
-    if (truckSolidHit(p.pos, tune::PLAYER_RADIUS * 0.8f, &push)) {
+    if (!carryingHouse(p) && truckSolidHit(p.pos, tune::PLAYER_RADIUS * 0.8f, &push)) {
       float tsp = lenXZ(tr.vel);
       if (tsp > 2.2f && p.st != PState::Fly && canFall(p)) {
         V3 d = normXZ(p.pos - tr.pos);
@@ -692,8 +692,8 @@ void Game::updatePlayer(Player& p, float dt) {
         tr.squash = std::min(1.f, tr.squash + 0.3f);
       } else { p.pos = p.pos + push; }
     }
-    // push or knock items we walk into
-    if (p.st == PState::Walk) {
+    // push or knock items we walk into (a carried house walks over everything: gnomes, flamingos and furniture do not stop it)
+    if (p.st == PState::Walk && !carryingHouse(p)) {
       for (int i = 0; i < (int)items.size(); i++) {
         Item& it = items[i];
         if (!it.alive || it.st == IState::Held || it.st == IState::Stolen || it.pinned >= 0) continue;
@@ -757,7 +757,7 @@ void Game::computePrompts(Player& p) {
   }
   if (p.st != PState::Walk) return;
   if (pullingBig(p)) { add(Btn::A, Ico::Pull); return; }
-  if (carryingBig(p)) { add(Btn::A, distXZ(p.pos, hopperPos()) < 6.5f ? Ico::Feed : Ico::Drop); add(Btn::B, Ico::Throw); return; }
+  if (carryingBig(p)) { add(Btn::A, distXZ(p.pos, hopperPos()) < (upHuge(p) ? 9.5f : 6.5f) ? Ico::Feed : Ico::Drop); add(Btn::B, Ico::Throw); return; }
   bool nearHopper = distXZ(p.pos, hopperPos()) < 3.5f;
   bool nearHood = distXZ(p.pos, hoodPos()) < 3.2f;
   if (p.held >= 0) {

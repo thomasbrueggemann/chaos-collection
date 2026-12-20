@@ -3,6 +3,7 @@
 #include "render/goals_props.hpp"
 #include "render/uproot_props.hpp"
 #include "render/secrets_props.hpp"
+#include "render/wonders_props.hpp"
 #include "render/phone_fx.hpp"
 #include <chrono>
 #include <cstdio>
@@ -697,8 +698,8 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   if (!hid("sky")) drawSky(game, cam, c);
   if (!hid("ground")) { drawLawnDetail(c, game.world, m, g_.quality.tufts); drawStreetDetail(c, game.world, m); }
   // houses and props
-  if (!hid("houses")) for (size_t i = 0; i < game.world.lots.size(); i++) { const Lot& l = game.world.lots[i]; if (!l.gone && distXZ(l.center, cp) < 100.f) drawHouse(c, l, (int)i, m); }
-  if (!hid("props")) for (const Prop& p : game.world.props) { if (p.gone) continue; float d = distXZ(p.pos, cp); if (d < (p.kind == PropKind::DumpHill || p.kind == PropKind::Gate ? 220.f : 85.f)) { secWiggle(c, game, p, true); drawProp(c, p, m); secWiggle(c, game, p, false); } }
+  if (!hid("houses")) for (size_t i = 0; i < game.world.lots.size(); i++) { const Lot& l = game.world.lots[i]; if (!l.gone && distXZ(l.center, cp) < 100.f) { wonderHouse(c, game, (int)i, true); drawHouse(c, l, (int)i, m); wonderHouse(c, game, (int)i, false); } }
+  if (!hid("props")) for (const Prop& p : game.world.props) { if (p.gone) continue; float d = distXZ(p.pos, cp); if (d < (p.kind == PropKind::DumpHill || p.kind == PropKind::Gate ? 220.f : 85.f)) { secWiggle(c, game, p, true); wonderProp(c, game, p, true); drawProp(c, p, m); secWiggle(c, game, p, false); } }
   // decals
   if (!hid("decals")) for (const Decal& d : decals) {
     float a = sat(d.life / 4.f);
@@ -757,6 +758,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   drawGoalsProps(c, game);
   drawUprooted(c, game, m);
   drawSecrets(c, game, m);
+  drawWonders(c, game, m);
   if (!hid("actors")) for (const Actor& a : game.actors) if (a.alive) drawActor(c, a);
   // particles
   if (!hid("parts")) for (const Particle& p : parts) {

@@ -25,7 +25,7 @@ const UpDef& upDef(UpKind k);
 struct World;
 // the standing thing itself: a prop, or a whole house (index = UP_LOT + lot)
 constexpr int UP_LOT = 1000000;
-constexpr bool UP_HOUSES = false;      // true: whole houses too (unfinished: a lone carrier can get stuck on the way to the truck)
+constexpr bool UP_HOUSES = true;       // whole houses too: the carrier walks straight through everything (see Game::uprootCollide)
 struct UpSpot { UpKind k = UpKind::Tree; V3 pos{}; float yaw = 0, r = 0, hx = 0, hz = 0; bool box = false; float scale = 1; Color col{}; int gone = 0; };
 bool upSpot(const World& w, int idx, UpSpot& out);              // false: cannot be pulled out
 
@@ -45,7 +45,10 @@ struct UpThing {
   int step = 0;                                  // beats already played in this state
 };
 enum class UpBitKind : int { Nest, Bulb, Cone, Wheel, Tyre, Rake, Door, Tile };
-struct UpTent { int lot = -1; V3 pos{}; float yaw = 0, t = 0; };      // where the people of a lifted house live now
+constexpr int FAM_SCENES = 7;                          // 0 telly, 1 spaghetti, 2 bath, 3 knitting, 4 pillow fort, 5 octopus (rare), 6 newspaper
+// the family that goes on living in the floor plan of a lifted house (drawn by render/family_props.cpp)
+struct UpTent { int lot = -1; V3 pos{}; float yaw = 0, t = 0; int scene = 0; float hw = 5, hd = 4; float bell = -1, near = 0, lineCd = 2.f; int said = 0, lines = 0; };
+V3 familyDoor(const UpTent& t);                         // where the lonely door frame stands (world)
 struct UpBit { UpBitKind k = UpBitKind::Nest; V3 pos{}, vel{}; float yaw = 0, spin = 0, ang = 0, t = 0; bool rest = false; };
 
 struct Uproot {
@@ -61,6 +64,9 @@ struct Uproot {
   float gape = 0;                                // how absurdly wide the truck's mouth is (0..1)
   int lump = -1; float lumpT = 9.f;              // shape travelling through the tummy (UpKind), and for how long
   int eaten[(int)UpKind::COUNT] = {}; int pulled = 0;
+  float eject[2] = {0, 0};                       // seconds left of being pushed out of a house, fence or car smoothly after letting go of a house
+  bool wasHouse[2] = {false, false};
+  float digest = 0;                              // after a house the truck is stuffed with house for a while
   float alarm = 0;                               // seconds until the next car-alarm hoot
   float talk = 0;                                // neighbours and the truck comment now and then, not every time
   bool used() const { return !things.empty(); }

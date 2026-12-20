@@ -73,6 +73,8 @@ the pause menu).
   Sinkhole: throw something in. Angry hug: wave. Jammed crusher: three whacks at the hopper.
 - **Crew jobs, chaos levels, twists.** Small jobs with a timer (three in a row turn the truck golden), chaos that rises from level 1 to 5, and from the
   second shift on a surprise rule such as MOON DAY or SHY BINS. After shift 3 the NIGHT SHIFTS go on for ever.
+- **Whole houses.** Hold the lift button at a house until it pops out, carry it through everything and feed it to the truck. The family underneath simply goes on living there (seven different families, ring their doorbell). The truck needs 45 seconds to digest a house.
+- **Wonders.** Ten little happenings react to what you do, 5 to 7 of them per shift: houses with eyes, a sneezing tree, a whale in the lawn, a zebra that was a zebra crossing, and more. Stand still sometimes.
 - **Secrets.** Lift sheds, cars, trees, bushes, lamps and signs: 27 small scenes hide there, 10 more surprises live in the street, different every time.
   SECRETS in the title menu is the book of what you have found.
 
