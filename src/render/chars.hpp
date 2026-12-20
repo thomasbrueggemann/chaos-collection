@@ -15,7 +15,7 @@ struct Look {
   bool vestOn = true, armor = false, raccoon = false, robe = false, swim = false, mismatch = true, wearsCap = true;
   Color robeCol{255, 255, 255, 255};
   float eyeScale = 1.f;
-  int key = 0;        // unique id for rig caching
+  int key = 0;        // who it is
 };
 
 Look lookForCrew(int ch, int colorIdx);
@@ -31,6 +31,7 @@ struct Rig {
   float mouthZ[5] = {0.17f, 0.18f, 0.186f, 0.18f, 0.17f};   // where the face surface really is at the mouth (head frame), x = -1..1 * 0.075 * hs
 };
 const Rig& rigFor(Gfx& g, const Look& look);
+void prepareRigs(Gfx& g, const std::vector<Look>& all);   // make these bodies now, so that nobody's first appearance holds up the game
 
 struct CharAnim {          // render-side secondary motion (springs); never affects the sim
   V2 pL{}, vL{}, pR{}, vR{};

@@ -139,6 +139,15 @@ Look lookForCaller(Caller c, const Game* g) {
   return bossLook();
 }
 
+void prepareCast(Gfx& g) {
+  std::vector<Look> all;
+  for (int i = 0; i < CHAR_COUNT; i++) all.push_back(lookForCrew(i, 0));
+  for (int i = 0; i < (int)ResKind::COUNT; i++) all.push_back(lookForResident((ResKind)i, 0));
+  for (int i = 0; i < (int)Caller::COUNT; i++) all.push_back(lookForCaller((Caller)i, nullptr));
+  for (int i = 0; i < 12; i++) all.push_back(medicLook(i));
+  prepareRigs(g, all);
+}
+
 static void drawExtraPerson(DrawCtx& c, const Game& g, const Extra& e, int idx, CharAnim& A) {
   bool medic = e.k == ExKind::Medic;
   Look look = medic ? medicLook(idx) : lookForCaller((Caller)e.who, nullptr);

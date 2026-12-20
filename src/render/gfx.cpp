@@ -232,7 +232,7 @@ static Mesh genTuft() {
 }
 
 // ====================================================================== surface nets
-Mesh sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist) {
+Mb sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist) {
   int nx = (int)std::ceil((hi.x - lo.x) / cell) + 1, ny = (int)std::ceil((hi.y - lo.y) / cell) + 1, nz = (int)std::ceil((hi.z - lo.z) / cell) + 1;
   std::vector<float> s((size_t)nx * ny * nz);
   auto at = [&](int i, int j, int k) -> float& { return s[((size_t)k * ny + j) * nx + i]; };
@@ -284,7 +284,7 @@ Mesh sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float 
     quad(cid(i - 1, j - 1, k), cid(i, j - 1, k), cid(i, j, k), cid(i - 1, j, k), a < 0);
   }
   if (b.count() > 65000) { std::fprintf(stderr, "sdfMesh too big: %d verts\n", b.count()); }
-  return b.upload();
+  return b;
 }
 
 // ====================================================================== Gfx

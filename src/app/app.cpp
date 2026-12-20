@@ -3,6 +3,7 @@
 #include "app/guide.hpp"
 #include "app/window.hpp"
 #include "render/gfx.hpp"
+#include "render/phone_fx.hpp"
 #include "core/prof.hpp"
 #include "rlgl.h"
 #include <algorithm>
@@ -100,6 +101,7 @@ bool App::init() {
     if (const char* e = std::getenv("CC_Q_LIGHTS")) q.maxLights = std::atoi(e);
     gfx.setQuality(q); }
   if (args.bench > 0) gfx.setScreen(W, H, (int)(W * pixelScale()), (int)(H * pixelScale()));   // a picture of any size, also one larger than this display
+  prepareCast(gfx);
   scene = std::make_unique<Scene>(gfx);
   input.useKeyboard = true;
   input.init(&cfg);

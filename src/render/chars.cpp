@@ -1,6 +1,10 @@
 #include "render/chars.hpp"
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <cstdio>
 #include <map>
+#include <thread>
 
 namespace cc {
 
@@ -65,7 +69,7 @@ Look lookForResident(ResKind k, int v) {
 }
 
 // ---------------------------------------------------------------- meshes
-static Mesh limbMesh(float len, float r0, float r1, int seg = 14) {
+static Mb limbMesh(float len, float r0, float r1, int seg = 14) {
   Mb b;
   struct P { float y, r; };
   std::vector<P> prof;
@@ -94,10 +98,10 @@ static Mesh limbMesh(float len, float r0, float r1, int seg = 14) {
     int a = i * (seg + 1) + j, c = a + seg + 1;
     b.tri(a, a + 1, c); b.tri(a + 1, c + 1, c);
   }
-  return b.upload();
+  return b;
 }
 
-static Mesh handMesh(float s) {   // chunky mitten: palm + 4 finger lobes + thumb, pointing down -y from the wrist
+static Mb handMesh(float s) {   // chunky mitten: palm + 4 finger lobes + thumb, pointing down -y from the wrist
   auto f = [s](V3 p) {
     float palm = ell(p, {0, -0.07f * s, 0}, {0.075f * s, 0.075f * s, 0.045f * s});
     float d = palm;
@@ -112,7 +116,7 @@ static Mesh handMesh(float s) {   // chunky mitten: palm + 4 finger lobes + thum
   return sdfMesh(f, {-0.16f * s, -0.28f * s, -0.09f * s}, {0.19f * s, 0.05f * s, 0.09f * s}, 0.0085f * s, 0.03f * s);
 }
 
-static Mesh bootMesh(float s) {
+static Mb bootMesh(float s) {
   auto f = [s](V3 p) {
     float sole = ell(p, {0, 0.05f * s, 0.03f * s}, {0.075f * s, 0.06f * s, 0.12f * s});
     float toe = ell(p, {0, 0.045f * s, 0.085f * s}, {0.07f * s, 0.05f * s, 0.07f * s});
@@ -144,11 +148,15 @@ static float bodySdf(const BodyDims& d, V3 p) {
   return smin(b, head, d.k);
 }
 
-const Rig& rigFor(Gfx& g, const Look& l) {
-  static std::map<int, Rig> cache;
-  auto it = cache.find(l.key);
-  if (it != cache.end()) return it->second;
-  Rig r; BodyDims d = dims(l);
+// The shape of a body takes some 15 ms to work out, so it is done on all cores while the game loads (prepareRigs); only looks nobody
+// announced are made on the spot. Characters with the same measurements share one set of meshes, whatever their colours.
+using RigKey = std::array<float, 5>;
+static RigKey rigKey(const Look& l) { return {l.height, l.girth, l.head, l.belly, l.robe ? 1.f : 0.f}; }
+static std::map<RigKey, Rig>& rigs() { static std::map<RigKey, Rig> cache; return cache; }
+struct RigParts { Rig r; Mb body, vest, stripe, robe, robeHem, thigh, shin; };
+
+static RigParts shapeRig(const Look& l) {
+  RigParts m; Rig& r = m.r; BodyDims d = dims(l);
   r.H = l.height; r.g = l.girth; r.hs = l.head;
   r.hipY = 0.44f * l.height; r.shoulderY = 0.9f * l.height; r.shoulderX = 0.14f * l.girth + 0.075f; r.hipX = 0.075f * l.girth + 0.035f;
   r.headY = d.head.y; r.headRx = d.headR.x; r.headRy = d.headR.y;
@@ -159,31 +167,48 @@ const Rig& rigFor(Gfx& g, const Look& l) {
   }
   float hi = (d.head.y + d.headR.y) + 0.05f;
   float wx = 0.34f * l.girth + 0.08f;
-  r.body = g.addMesh(sdfMesh([d](V3 p) { return bodySdf(d, p); }, {-wx, 0.2f * l.height, -wx}, {wx, hi, wx}, 0.016f, 0.09f));
+  m.body = sdfMesh([d](V3 p) { return bodySdf(d, p); }, {-wx, 0.2f * l.height, -wx}, {wx, hi, wx}, 0.016f, 0.09f);
   // vest = inflated torso slice
   float yLo = 0.56f * l.height, yHi = 0.93f * l.height;
-  Mesh vm = sdfMesh([d, yLo, yHi](V3 p) { float b = bodySdf(d, p) - 0.02f; return std::max(b, std::max(yLo - p.y, p.y - yHi)); }, {-wx - 0.04f, yLo - 0.04f, -wx - 0.04f}, {wx + 0.04f, yHi + 0.04f, wx + 0.04f}, 0.016f, 0.05f);
-  r.vest = g.addMesh(vm);
+  m.vest = sdfMesh([d, yLo, yHi](V3 p) { float b = bodySdf(d, p) - 0.02f; return std::max(b, std::max(yLo - p.y, p.y - yHi)); }, {-wx - 0.04f, yLo - 0.04f, -wx - 0.04f}, {wx + 0.04f, yHi + 0.04f, wx + 0.04f}, 0.016f, 0.05f);
   float s0 = 0.64f * l.height, s1 = 0.675f * l.height, t0 = 0.8f * l.height, t1 = 0.835f * l.height;
-  r.stripe = g.addMesh(sdfMesh([d, s0, s1, t0, t1](V3 p) { float b = bodySdf(d, p) - 0.028f; float band = std::min(std::max(s0 - p.y, p.y - s1), std::max(t0 - p.y, p.y - t1)); return std::max(b, band); },
-                               {-wx - 0.05f, s0 - 0.04f, -wx - 0.05f}, {wx + 0.05f, t1 + 0.04f, wx + 0.05f}, 0.012f, 0.0f));
+  m.stripe = sdfMesh([d, s0, s1, t0, t1](V3 p) { float b = bodySdf(d, p) - 0.028f; float band = std::min(std::max(s0 - p.y, p.y - s1), std::max(t0 - p.y, p.y - t1)); return std::max(b, band); },
+                               {-wx - 0.05f, s0 - 0.04f, -wx - 0.05f}, {wx + 0.05f, t1 + 0.04f, wx + 0.05f}, 0.012f, 0.0f);
   if (l.robe) {   // bathrobe / smock: the belly inflated, flaring toward the hem; plus a contrasting hem band and a collar
     float y0 = 0.3f * l.height, y1 = 0.97f * l.height;
     auto robeF = [d, y0, y1](V3 p) { float t = clampf((p.y - y0) / (y1 - y0), 0.f, 1.f); float flare = 0.085f * (1.f - t) * (1.f - t) + 0.03f; float b = bodySdf(d, p) - flare; return std::max(b, std::max(y0 - p.y, p.y - y1)); };
-    r.robe = g.addMesh(sdfMesh(robeF, {-wx - 0.12f, y0 - 0.03f, -wx - 0.12f}, {wx + 0.12f, y1 + 0.03f, wx + 0.12f}, 0.016f, 0.06f));
-    r.robeHem = g.addMesh(sdfMesh([robeF, y0](V3 p) { return std::max(robeF(p), p.y - (y0 + 0.055f)); }, {-wx - 0.12f, y0 - 0.03f, -wx - 0.12f}, {wx + 0.12f, y0 + 0.09f, wx + 0.12f}, 0.014f, 0.f));
+    m.robe = sdfMesh(robeF, {-wx - 0.12f, y0 - 0.03f, -wx - 0.12f}, {wx + 0.12f, y1 + 0.03f, wx + 0.12f}, 0.016f, 0.06f);
+    m.robeHem = sdfMesh([robeF, y0](V3 p) { return std::max(robeF(p), p.y - (y0 + 0.055f)); }, {-wx - 0.12f, y0 - 0.03f, -wx - 0.12f}, {wx + 0.12f, y0 + 0.09f, wx + 0.12f}, 0.014f, 0.f);
   }
-  r.hand = g.addMesh(handMesh(1.f));
-  r.boot = g.addMesh(bootMesh(1.f));
   r.L1 = r.L2 = 0.17f * l.height; r.A1 = 0.19f; r.A2 = 0.18f;
   float lr = 0.07f * (0.85f + 0.15f * l.girth);
-  r.thigh = g.addMesh(limbMesh(r.L1, lr, lr * 0.92f));
-  r.shin = g.addMesh(limbMesh(r.L2, lr * 0.92f, lr * 0.8f));
-  r.upper = g.addMesh(limbMesh(r.A1, 0.058f, 0.05f));
-  r.lower = g.addMesh(limbMesh(r.A2, 0.05f, 0.046f));
-  r.tail = g.addMesh(limbMesh(0.2f, 0.07f, 0.05f));
+  m.thigh = limbMesh(r.L1, lr, lr * 0.92f);
+  m.shin = limbMesh(r.L2, lr * 0.92f, lr * 0.8f);
+  return m;
+}
+
+static const Rig& finishRig(Gfx& g, const Look& l, RigParts& m) {   // the part that needs the graphics card
+  static const std::array<int, 5> same = {g.addMesh(handMesh(1.f).upload()), g.addMesh(bootMesh(1.f).upload()), g.addMesh(limbMesh(0.19f, 0.058f, 0.05f).upload()),
+                                          g.addMesh(limbMesh(0.18f, 0.05f, 0.046f).upload()), g.addMesh(limbMesh(0.2f, 0.07f, 0.05f).upload())};   // hands, boots, arms and tails are the same for all
+  Rig& r = m.r; r.hand = same[0]; r.boot = same[1]; r.upper = same[2]; r.lower = same[3]; r.tail = same[4];
+  r.body = g.addMesh(m.body.upload()); r.vest = g.addMesh(m.vest.upload()); r.stripe = g.addMesh(m.stripe.upload()); r.thigh = g.addMesh(m.thigh.upload()); r.shin = g.addMesh(m.shin.upload());
+  if (l.robe) { r.robe = g.addMesh(m.robe.upload()); r.robeHem = g.addMesh(m.robeHem.upload()); }
   r.ok = true;
-  return cache[l.key] = r;
+  return rigs()[rigKey(l)] = r;
+}
+
+const Rig& rigFor(Gfx& g, const Look& l) {
+  if (auto it = rigs().find(rigKey(l)); it != rigs().end()) return it->second;
+  RigParts m = shapeRig(l);
+  return finishRig(g, l, m);
+}
+
+void prepareRigs(Gfx& g, const std::vector<Look>& all) {
+  std::vector<Look> todo; for (const Look& l : all) if (!rigs().count(rigKey(l)) && std::none_of(todo.begin(), todo.end(), [&](const Look& o) { return rigKey(o) == rigKey(l); })) todo.push_back(l);
+  std::vector<RigParts> made(todo.size()); std::atomic<size_t> at{0}; std::vector<std::thread> pool;
+  for (int k = 0; k < 8; k++) pool.emplace_back([&] { for (size_t i; (i = at++) < todo.size();) made[i] = shapeRig(todo[i]); });
+  for (std::thread& t : pool) t.join();
+  for (size_t i = 0; i < todo.size(); i++) finishRig(g, todo[i], made[i]);
 }
 
 // ---------------------------------------------------------------- animation

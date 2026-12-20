@@ -48,7 +48,7 @@ struct Mb {  // mesh builder
   Mesh upload();
 };
 
-Mesh sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist = 0.10f);
+Mb sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist = 0.10f);
 
 // ---------- instanced batches ----------
 // Toon/Soft get inverted-hull outlines. Lit = toon shading without outline (ground planes, decals).

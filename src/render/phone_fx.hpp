@@ -5,6 +5,7 @@
 
 namespace cc {
 
+void prepareCast(Gfx& g);   // the bodies of everybody who can turn up: crew, residents, callers, medics
 Look lookForCaller(Caller c, const Game* g);          // the same look the character has in the world
 PhoneKind phoneKindFor(Caller c);
 Color callerColor(Caller c);
