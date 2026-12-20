@@ -254,10 +254,16 @@ void App::frame(float dt) {
 // ---------------------------------------------------------------- play
 void App::startShift(int shift) {
   GameCfg gc;
+  gc.night = nextNight; nextNight = 0;                       // goals: a night shift (endless extra shifts after the third)
   gc.seed = args.seed != 1 ? args.seed : (uint64_t)(GetTime() * 1000.0) % 100000 + 7;
   if (!args.outDir.empty()) gc.seed = args.seed;
   gc.shift = shift; gc.difficulty = cfg.difficulty; gc.chaos = args.chaos; gc.style = cfg.style;
   gc.solo = buddyMode; gc.secretsFound = cfg.secretMask();
+  // shift twists: from the second shift of a session on (and always on a night shift), never the same as last time; --twist N forces one
+  gc.startLevel = std::min(5, 1 + gc.night);
+  if (args.twist >= 0) gc.twist = args.twist % TWIST_COUNT;
+  else if (sessShifts >= 1 || gc.night > 0) { do gc.twist = (int)(GetRandomValue(0, TWIST_COUNT - 1)); while (gc.twist == lastTwist); }
+  lastTwist = gc.twist; sessShifts++;
   std::array<Player, 2> ps = crewFromSlots();
   game = Game{};
   game.init(gc, ps);
@@ -532,6 +538,7 @@ void App::drawPlayInner(float dt) {
   ui::drawShared(game, Rectangle{0, 0, (float)W, (float)H}, hudL, timeS);
   ui::drawBanner(game, Rectangle{0, 0, (float)W, (float)H}, timeS, n == 1 && buddyMode);
   ui::drawSecretCard(game, Rectangle{0, 0, (float)W, (float)H}, timeS);
+  ui::drawGoalsHud(game, Rectangle{0, 0, (float)W, (float)H}, hudL, timeS);
   if (!paused) drawFirstHints();
   if (toastT > 0) ui::text(toast, W / 2.f, H - 90.f, 30.f, WHITE, ui::Center);
   // silly handover banner

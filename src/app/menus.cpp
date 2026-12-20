@@ -882,9 +882,12 @@ void App::resultsFrame(float dt) {
   game.events.clear();
   audio.setMusic((int)MusicKind::Results, 1.f);
   bool win = game.outcome == Outcome::Win;
-  int opts = 3 + (win && game.cfg.shift < SHIFT_COUNT ? 1 : 0);
+  const bool nightNext = win && (game.cfg.shift >= SHIFT_COUNT || game.cfg.night > 0);     // after the third shift (and after every night shift): one more night
+  const bool nextShift = win && game.cfg.shift < SHIFT_COUNT && game.cfg.night == 0;
+  int opts = 3 + (nextShift ? 1 : 0) + (nightNext ? 1 : 0);
   std::vector<std::string> names;
-  if (win && game.cfg.shift < SHIFT_COUNT) names.push_back("NEXT SHIFT");
+  if (nextShift) names.push_back("NEXT SHIFT");
+  if (nightNext) names.push_back("NIGHT SHIFT");
   names.push_back("PLAY AGAIN"); names.push_back("GARAGE"); names.push_back("TITLE");
   int pick = -1;
   for (Device& d : input.devices()) {
@@ -900,7 +903,8 @@ void App::resultsFrame(float dt) {
     audio.play(Sfx::UiSelect);
     const std::string& nm = names[pick];
     if (nm == "NEXT SHIFT") { shiftPick = game.cfg.shift + 1; startShift(shiftPick); }
-    else if (nm == "PLAY AGAIN") startShift(game.cfg.shift);
+    else if (nm == "NIGHT SHIFT") { int n = game.cfg.night + 1; nextNight = n; startShift(n % 3 == 1 ? 3 : (n % 3 == 2 ? 2 : 1)); }
+    else if (nm == "PLAY AGAIN") { nextNight = game.cfg.night; startShift(game.cfg.shift); }
     else if (nm == "GARAGE") { shiftPick = game.cfg.shift; changeScreen(Screen::Garage); }
     else changeScreen(Screen::Title);
     return;
@@ -1163,6 +1167,37 @@ void App::sceneSetup() {
     return;
   }
   if (sc == "boom") { startShift(args.shift); game.tr.stab = 0.5f; return; }
+  if (sc == "gate") {   // dev: the hungry dump gate. CC_GATE = angry | happy | boot | job | level | twist (CC_JOB=n, CC_TWIST=n); CC_CAM=1: one view from the side instead of the split screen
+    const std::string mode = std::getenv("CC_GATE") ? std::getenv("CC_GATE") : "angry";
+    if (std::getenv("CC_TWIST")) args.twist = std::atoi(std::getenv("CC_TWIST"));
+    startShift(args.shift);
+    game.cfg.chaos = mode == "job" || mode == "level" ? 1.f : 0.f;
+    const Route& R = game.world.route;
+    const float s = game.world.dumpS - (mode == "boot" ? 14.f : 40.f);
+    game.tr.s = s; game.tr.pos = R.posAt(s, 1.9f); game.tr.yaw = R.yawAt(s); game.tr.nextStop = (int)game.world.stops.size(); game.tr.speed = 0; game.tr.ap = Ap::Drive;
+    for (int i = 0; i < 2; i++) {
+      Player& p = game.pl[i]; p.ctl = Ctl::Idle; p.pos = R.posAt(s - 8.f - i * 3.f, 5.5f - i * 4.f); p.yaw = p.visYaw = p.camYaw = game.tr.yaw; p.camZoom = -2.f;
+    }
+    if (mode == "happy") game.st.binsFed = 99;
+    if (mode == "angry") game.st.binsFed = 3;
+    if (mode == "job") { game.goals.nextJob = 0.f; game.goals.streak = 2; for (int i = 0; i < 40 * 60 && !game.goals.job.active; i++) { game.step(tune::SIM_DT); game.events.clear(); game.goals.nextJob = 0.f; } game.goals.streak = 2; if (std::getenv("CC_JOB")) game.goalsStartJob(std::atoi(std::getenv("CC_JOB"))); game.goals.golden = mode == "job" && std::getenv("CC_GOLD") ? 9.f : 0.f; }
+    if (mode == "level") { game.goals.level = 3; game.goals.lvlBanner = 3.5f; }
+    game.introT = std::getenv("CC_INTRO") ? 0.5f : 10.f;
+    if (mode == "boot") { for (int i = 0; i < 60 * 8 && game.goals.kp != Kick::Windup; i++) { game.step(tune::SIM_DT); game.events.clear(); game.tr.speed = std::max(game.tr.speed, 6.f); } for (int i = 0; i < 20; i++) { game.step(tune::SIM_DT); game.events.clear(); } }
+    else for (int i = 0; i < 60 * 3; i++) { game.step(tune::SIM_DT); game.events.clear(); if (mode == "job") game.goals.nextJob = 99.f; if (mode == "level") game.goals.lvlBanner = 3.f; }
+    game.introT = std::getenv("CC_INTRO") ? 0.5f : 10.f;
+    if (std::getenv("CC_CAM")) {
+      const V3 gp = game.goals.gatePos; const float gy = game.goals.gateYaw;
+      camOverride = [this, gp, gy, mode]() {
+        Camera3D c{}; V3 f = fwdFromYaw(gy), r = rightOf(gy);
+        if (mode == "boot") { c.position = gp + f * -10.f + r * 17.f + V3{0, 5.f, 0}; c.target = gp + f * -7.f + V3{0, 4.f, 0}; }
+        else { c.position = gp + f * -27.f + r * 4.f + V3{0, 6.f, 0}; c.target = gp + V3{0, 7.f, 0}; }
+        c.up = {0, 1, 0}; c.fovy = 52.f; c.projection = CAMERA_PERSPECTIVE; return c;
+      };
+    }
+    sceneT0 = game.t;
+    return;
+  }
   // ---- composed gameplay moments for screenshots: fast-forward the bots, then freeze a situation ----
   if (sc == "hopper" || sc == "fire" || sc == "explosion" || sc == "drive" || sc == "dsolo") {
     if (sc == "dsolo") { buddyMode = true; slot[1].buddy = true; slot[1].dev = -99; slot[1].ch = 4; }

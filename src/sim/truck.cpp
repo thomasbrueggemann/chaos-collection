@@ -15,7 +15,7 @@ void Game::updateManualDrive(Player& drv, float dt) {
   if (T.fx[(int)TFx::Boost] > 0) maxV *= 1.7f;
   bool brakesOut = T.fx[(int)TFx::Brakes] > 0;
   float accel = tune::TRUCK_ACCEL * (T.fx[(int)TFx::Boost] > 0 ? 2.2f : 1.f);
-  float grip = 1.f;
+  float grip = goalsGrip();
   for (const Actor& a : actors) if (a.alive && a.k == ActorKind::Slick && distXZ(a.pos, T.pos) < a.r) grip = 0.25f;
   if (in.a) {
     float room = 1.f - std::max(0.f, T.speed) / maxV;
@@ -57,7 +57,7 @@ void Game::updateAutopilot(float dt) {
   float side = hasStop ? (float)stp->side : 0.f;
   float distToTarget = targetS - T.s;
   float human = nearestHumanDist(T.pos);
-  float cruise = tune::AUTO_SPEED;
+  float cruise = tune::AUTO_SPEED * goalsCruiseMul();
   float want = cruise;
   float laneLat = 1.9f;
   if (hasStop) laneLat = lerpf(1.9f, side * 2.9f, smooth(1.f - distToTarget / 24.f));
@@ -79,7 +79,7 @@ void Game::updateAutopilot(float dt) {
       if (T.fx[(int)TFx::Brakes] > 0) want = 9.f;
       if (T.fx[(int)TFx::Boost] > 0) want = std::max(want, 7.f);
       if (hasStop && distToTarget < 1.0f && std::fabs(T.speed) < 1.6f) {
-        T.ap = Ap::Park; T.countdown = md.waitTime * (cfg.difficulty == 0 ? 1.3f : (cfg.difficulty == 2 ? 0.85f : 1.f)); T.waitTotal = T.countdown; T.warned = false;
+        T.ap = Ap::Park; T.countdown = md.waitTime * (cfg.difficulty == 0 ? 1.3f : (cfg.difficulty == 2 ? 0.85f : 1.f)) * goalsParkMul(); T.waitTotal = T.countdown; T.warned = false;
         T.waitHold = 0;
         sfx(Sfx::Beeper, T.pos, 1.f, 0.7f); sfx(Sfx::Ding, T.pos, 1.f, 0.5f);
         gary(Line::Arrive, 0.1f);
@@ -180,6 +180,7 @@ void Game::updateAutopilot(float dt) {
 void Game::updateTruck(float dt) {
   Truck& T = tr;
   if (T.exploded) return;
+  if (goalsTruck(dt)) return;      // the dump gate's boot has the truck
   T.hornCd = std::max(0.f, T.hornCd - dt);
   T.squash *= std::exp(-6.f * dt);
   T.bulge = std::max(0.f, T.bulge - dt * 1.6f);

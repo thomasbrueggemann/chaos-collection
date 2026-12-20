@@ -199,7 +199,7 @@ void Game::startEvent(int type) {
 void Game::updateChaos(float dt) {
   const Mood& md = mood(cfg.shift);
   float diff = cfg.difficulty == 0 ? 0.6f : (cfg.difficulty == 2 ? 1.25f : 1.f);
-  float scale = cfg.chaos * md.chaos * diff;
+  float scale = cfg.chaos * md.chaos * diff * goalsChaosMul();
   if (scale <= 0.001f) return;
   // phases: quiet -> build -> peak -> breather
   static const float phaseLen[4] = {16.f, 30.f, 24.f, 20.f};
@@ -214,7 +214,7 @@ void Game::updateChaos(float dt) {
   activeEvents = act;
   dirT -= dt;
   if (dirT > 0 || t < 8.f || tr.panic || spHold || sp.k != SpKind::None) return;
-  int maxAct = dirPhase == 2 ? 2 : 1;
+  int maxAct = (dirPhase == 2 ? 2 : 1) + goalsExtraAct();
   if (act >= maxAct) { dirT = 1.f; return; }
   // weights
   float w[EVENT_TYPES];
@@ -704,7 +704,7 @@ void Game::updateCatchup(float dt) {
     if (!p.joined || p.ctl == Ctl::Away) continue;
     if (p.st == PState::Walk && p.seat == Seat::None) {
       float d = distXZ(p.pos, tr.pos);
-      if (d > tune::CATCHUP_DIST) p.catchupT += dt; else p.catchupT = std::max(0.f, p.catchupT - dt * 2);
+      if (d > goalsCatchDist(p)) p.catchupT += dt; else p.catchupT = std::max(0.f, p.catchupT - dt * 2);
       if (p.catchupT > 3.f && catchupCd <= 0) {
         p.catchupT = 0; catchupCd = 12.f;
         p.st = PState::Catapult; p.stT = 0; p.vel = v3();

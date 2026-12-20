@@ -165,7 +165,7 @@ int Game::resolveGrabTarget(Player& p, float reach) {
     const ItemDef& d = itemDef(it.id);
     if (it.st == IState::Held) {
       // heavy and held by someone else alone -> join
-      if (!(d.flags & F_HEAVY) || it.h2 >= 0 || it.h1 == p.idx) continue;
+      if (!goalsHeavy(it) || it.h2 >= 0 || it.h1 == p.idx) continue;
     }
     if (it.pos.y > 2.8f) continue;
     V3 dl = it.pos - p.pos; dl.y = 0;
@@ -192,7 +192,7 @@ static void throwItem(Game& g, Player& p, float charge) {
   it.pos = from;
   float speed = lerpf(tune::THROW_MIN, tune::THROW_MAX, sat(charge)) * cd.throwMul;
   const ItemDef& d = itemDef(it.id);
-  if (d.flags & F_HEAVY) speed *= 0.5f;
+  if (g.goalsHeavy(it)) speed *= 0.5f;
   V3 mouth = g.hopperMouth();
   V3 toM = mouth - from;
   float dist = lenXZ(toM);
@@ -293,8 +293,7 @@ void Game::updatePlayer(Player& p, float dt) {
       bool sprint = in.z && mag > 0.4f;
       if (sprint) spd *= tune::SPRINT_MULT;
       if (p.held >= 0) {
-        const ItemDef& d = itemDef(items[p.held].id);
-        if (d.flags & F_HEAVY) {
+        if (goalsHeavy(items[p.held])) {
           bool partner = items[p.held].h2 >= 0;
           float solo = lerpf(tune::HEAVY_ALONE_SPEED, 0.62f, cd.strength);
           spd *= partner ? 0.72f : solo;
@@ -390,12 +389,11 @@ void Game::updatePlayer(Player& p, float dt) {
           int t2 = resolveGrabTarget(p, reach);
           if (t2 >= 0 && p.grabCd <= 0) {
             Item& it = items[t2];
-            const ItemDef& d = itemDef(it.id);
             if (it.st == IState::Held) { it.h2 = p.idx; p.held = t2; sfx(Sfx::Grab, p.pos, 1.4f, 0.8f); pop("TEAM LIFT!", it.pos + v3(0, 2, 0), Color{255, 200, 80, 255}, 1.f); }
             else {
               it.st = IState::Held; it.h1 = p.idx; it.h2 = -1; it.pinned = -1; p.held = t2; it.vel = v3();
               sfx(Sfx::Grab, p.pos, 0.9f + rng.f() * 0.4f, 0.8f);
-              if (d.flags & F_HEAVY) pop("HEAVY! (get a buddy)", it.pos + v3(0, 2, 0), Color{255, 160, 80, 255}, 0.9f);
+              if (goalsHeavy(it)) pop("HEAVY! (get a buddy)", it.pos + v3(0, 2, 0), Color{255, 160, 80, 255}, 0.9f);
               if (it.id == ItemId::Gnome || it.id == ItemId::Flamingo) { sfx(Sfx::Squeak, it.pos, 1.4f, 0.6f); }
               // risky bins
               if ((it.id == ItemId::BinOverflow || it.id == ItemId::BinCompost) && rng.chance(p.kid ? 0.05f : 0.12f)) {
@@ -677,7 +675,7 @@ void Game::updatePlayer(Player& p, float dt) {
   if (p.st != PState::Cab && p.st != PState::Slurp && p.st != PState::Catapult) {
     // collisions with the world
     V3 n;
-    if (world.resolveCircle(p.pos, tune::PLAYER_RADIUS, &n)) {
+    if (!(p.st == PState::Fly && p.pos.y > 4.f) && world.resolveCircle(p.pos, tune::PLAYER_RADIUS, &n)) {   // (a high arc, e.g. the Flush-O-Pult, flies over the houses)
       float vn = p.vel.x * n.x + p.vel.z * n.z;
       if (vn < 0) { p.vel.x -= vn * n.x; p.vel.z -= vn * n.z; }
     }

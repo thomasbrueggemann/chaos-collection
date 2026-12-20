@@ -22,6 +22,7 @@ std::string summaryJson(const Game& g, const char* mode, float wall) {
   j.val("score", g.score);
   j.val("quota", g.quota);
   j.val("medal", g.medal);
+  j.val("gate_need", g.goals.need); j.val("gate_kicks", g.goals.kicks); j.val("gate_grudge", g.goals.grudge); j.val("jobs_done", g.goals.done); j.val("jobs_failed", g.goals.failed); j.val("twist", g.goals.twist); j.val("chaos_level", g.goals.level);
   j.val("truck_progress", g.world.dumpS > 0 ? g.tr.s / g.world.dumpS : 0.f);
   j.val("final_stability", g.tr.stab);
   j.val("reached_dump", g.tr.reachedDump);

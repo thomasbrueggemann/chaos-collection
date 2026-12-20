@@ -67,7 +67,7 @@ int pickTarget(Game& g, Player& p, bool binsOnly, bool allowVolatile) {
     bool bin = isBin(it.id);
     if (binsOnly && !bin) continue;
     if (!bin && d.pts < 10) continue;
-    if ((d.flags & F_HEAVY) && !(mate.joined && mate.ctl != Ctl::Idle && distXZ(mate.pos, it.pos) < 20.f)) continue;
+    if (g.goalsHeavy(it) && !(mate.joined && mate.ctl != Ctl::Idle && distXZ(mate.pos, it.pos) < 20.f)) continue;
     if (d.fuse > 0 && !allowVolatile) continue;
     if (it.id == ItemId::Fence || it.id == ItemId::Hedge || it.id == ItemId::Mailbox) { if (binsOnly) continue; }
     if (mate.joined && mate.ai.target == i && mate.ctl != Ctl::Human) continue;

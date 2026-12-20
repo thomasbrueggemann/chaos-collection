@@ -66,6 +66,7 @@ bool Game::autoMode() const {
 }
 
 bool Game::truckSolidHit(V3 p, float r, V3* push) const {
+  if (tr.pos.y > 1.5f) return false;      // flying (the dump gate's boot): nothing is hit under it
   V3 l = toLocal(p, tr.pos, tr.yaw);
   float hx = tune::TRUCK_WID * 0.5f + r, hz = tune::TRUCK_LEN * 0.5f + r;
   if (std::fabs(l.x) < hx && std::fabs(l.z) < hz) {
@@ -441,6 +442,7 @@ void Game::feedItem(int idx, int by) {
   Item& it = items[idx];
   if (!it.alive) return;
   sinceFeed = 0;
+  goalsFed(it, by);
   const ItemDef& d = itemDef(it.id);
   V3 mouth = hopperMouth();
   bool isBin = (d.flags & F_BIN) != 0;
@@ -703,6 +705,7 @@ void Game::finish(Outcome o) {
     medal = 1;
     if (frac > 0.75f) medal = 2;
     if (frac > 1.0f) medal = 3;
+    if (goals.bronze && medal > 1) medal = 1;   // the gate only let us in grudgingly
   }
 }
 
@@ -758,6 +761,7 @@ void Game::step(float dt) {
   updateStability(dt);
   stabMin = std::min(stabMin, tr.stab);
   updateComedy(dt);
+  goalsUpdate(dt);
   updateBubbles(dt);
   if (phone.on || phone.any) phoneUpdate(dt);
   for (Player& p : pl) p.prev = p.in;

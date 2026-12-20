@@ -70,6 +70,7 @@ void Game::init(const GameCfg& c, const std::array<Player, 2>& players) {
   nHouses = 0;
   for (const Lot& l : world.lots) if (l.stop >= 0) nHouses++;
   quota = (int)(potential * (cfg.difficulty == 0 ? 0.5f : (cfg.difficulty == 1 ? 0.62f : 0.72f)));
+  goalsInit();
 }
 
 void Game::populate() {

@@ -4,6 +4,7 @@
 #include "core/tuning.hpp"
 #include "core/util.hpp"
 #include "sim/defs.hpp"
+#include "sim/goals.hpp"
 #include "sim/phonecall.hpp"
 #include "sim/secrets.hpp"
 #include "sim/uproot.hpp"
@@ -282,6 +283,9 @@ struct GameCfg {
   float lift = 0.f;       // how keen test bots are on pulling out trees and lamp posts (0 = never)
   float steal = 0.30f;    // how often test bots and the robot buddy go for precious things
   uint64_t secretsFound = 0;   // the secrets book from the saved profile (bit per id): new ones are preferred
+  int twist = -1;         // shift twist (goals.cpp), -1 none: tests and headless runs keep none unless asked
+  int night = 0;          // 0 a normal shift, n = the n-th night shift (endless extra shifts after the third)
+  int startLevel = 1;     // chaos level the shift starts at
 };
 
 struct Stats {
@@ -434,6 +438,22 @@ struct Game {
   bool upHuge(const Player& p) const { const int i = up.thing[p.idx]; return i >= 0 && up.things[i].k == UpKind::House; }
   bool upBusy() const; float uprootSpeed(const Player& p) const;
   Secrets sec;                                         // hidden scenes and small surprises (secrets.cpp)
+
+  // ---- goals (goals.cpp): hungry dump gate, chaos levels, crew jobs, shift twists ----
+  Goals goals;
+  void goalsInit(); void goalsUpdate(float dt);
+  bool goalsTruck(float dt);                       // true: the truck is in the boot's hands this step (kick sequence), skip normal driving
+  void goalsFed(const Item& it, int by);           // feedItem() hook
+  int goalsNeed() const;                           // bins the gate wants right now (never more than can still be had)
+  int goalsObtainable() const;                     // bins fed so far plus bins still around
+  float goalsChaosMul() const; int goalsExtraAct() const; float goalsParkMul() const; float goalsGrip() const; float goalsCruiseMul() const; float goalsCatchDist(const Player& p) const;
+  bool goalsHeavy(const Item& it) const { return (itemDef(it.id).flags & F_HEAVY) || it.scale > 1.5f; }
+  bool goalsJobPossible(int kind) const;
+  void goalsStartJob(int kind); void goalsEndJob(bool ok);
+  void goalsKickStart(); void goalsKickLand();
+  void goalsTwistUpdate(float dt); void goalsJobsUpdate(float dt); void goalsLevelUpdate(float dt); void goalsCount(float dt);
+  void goalsGoldenFx(float dt);
+  static const char* jobName(int kind);
 
   // ---- API ----
   void init(const GameCfg& c, const std::array<Player, 2>& players);

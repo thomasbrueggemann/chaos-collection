@@ -63,7 +63,6 @@ static void cat(const Sx& s, Color col, Color lo, float tail) {
   s.cap(0, 0.35f, -0.38f, 0.14f, 0.95f, 0.14f, col, -0.5f, tail);
   s.eyes(0, 0.8f, 0.5f, 0.12f, 0.13f, s.blink(1));
 }
-static void arm(const Sx& s, float x, float y, float z, float ang, Color col, float len = 0.35f) { s.cap(x, y, z, 0.1f, len, 0.1f, col, 0, ang); }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 static void sGnomeClub(const Sx& s) {

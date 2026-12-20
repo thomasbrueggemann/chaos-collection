@@ -11,6 +11,7 @@
 #include "ui/draw.hpp"
 #include "ui/hud.hpp"
 #include "ui/secrets_hud.hpp"
+#include "ui/goals_hud.hpp"
 #include <functional>
 #include <map>
 #include <memory>
@@ -67,6 +68,7 @@ class App {
   bool buddyMode = false;
   int buddyOrderPick = 0;
   int shiftPick = 1;
+  int sessShifts = 0, lastTwist = -1, nextNight = 0;   // goals: shifts played this session, the last twist, and the night shift to start next (0: a normal one)
   Game game;                   // the shift in progress
   Game stage;                  // scratch game used only to draw the garage/title truck
   bool gameLive = false;

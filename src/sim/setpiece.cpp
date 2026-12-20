@@ -51,6 +51,7 @@ static Zone& addZone(Game& g, ZoneKind k, V3 pos, float r, float life) {
 
 float Game::slipAt(V3 p) const {
   float m = 0;
+  if (goals.twist == (int)Twist::Butter && goals.on && distXZ(p, tr.pos) < 90.f && std::fabs(world.route.latOf(p, world.route.project(p, tr.s))) < 6.f) m = 0.55f;   // BUTTER STREET
   for (const Zone& z : zones) {
     if (!z.alive || (z.k != ZoneKind::Foam && z.k != ZoneKind::Goo)) continue;
     float rr = z.r * std::min(1.f, z.grow);

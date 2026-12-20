@@ -1,5 +1,6 @@
 #include "render/scene.hpp"
 #include "render/chaos_props.hpp"
+#include "render/goals_props.hpp"
 #include "render/uproot_props.hpp"
 #include "render/secrets_props.hpp"
 #include "render/phone_fx.hpp"
@@ -753,6 +754,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   }
   if (game.phone.any || game.phone.st != PhSt::Idle) { drawPhoneExtras(c, game, exAnim); drawPhoneWorld(c, game); }
   drawChaosProps(c, game);
+  drawGoalsProps(c, game);
   drawUprooted(c, game, m);
   drawSecrets(c, game, m);
   if (!hid("actors")) for (const Actor& a : game.actors) if (a.alive) drawActor(c, a);
