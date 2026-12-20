@@ -180,6 +180,9 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --bots [--bot-seconds N]         windowed: let scripted bots play (and exit after N seconds)
   --phone-fake                     a pretend phone: P connects, picks up and hangs up, 1 2 3 decide. With --bots or --headless the
                                    answers come by themselves (seeded); without it headless runs have no calls
+  --bench SECONDS                  plays --scene from a fixed seed in a hidden window and prints the time per picture and the longest ones;
+                                   --bench-paced runs it at 60 Hz with the sound mixer on, silently. All scenes: tests/bench.sh build/chaos
+                                   CC_AUDIOLOG=1 prints what the sound card saw (gaps, underruns) at the end
   --headless                       no window; combine with --bots | --idle | --solo | --handover; prints a JSON summary
         --seed S --shift 1..3 --difficulty 0..2 (easy/normal/hard) --seconds N --chaos X --skill 0..1 --expect win|lose
 ```

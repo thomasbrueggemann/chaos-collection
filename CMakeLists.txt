@@ -42,7 +42,7 @@ add_library(chaoslib STATIC ${CC_SOURCES})
 target_include_directories(chaoslib PUBLIC src)
 target_link_libraries(chaoslib PUBLIC raylib ${CC_SDL2_TARGET})
 if(APPLE)
-  target_link_libraries(chaoslib PUBLIC "-framework OpenGL")
+  target_link_libraries(chaoslib PUBLIC "-framework OpenGL" "-framework CoreAudio")
 endif()
 # raylib/SDL headers are third-party: keep their warnings out of our build
 get_target_property(RL_INC raylib INTERFACE_INCLUDE_DIRECTORIES)

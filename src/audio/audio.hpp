@@ -37,7 +37,7 @@ class Audio {
   int curMusic_ = -1, wantMusic_ = -1;
   float musicFade_ = 0, tempo_ = 1;
   float engineVol_ = 0, engineRpm_ = 0; bool engineOn_ = false;
-  bool hush_ = false; float hushGain_ = 1.f, duck_ = 1.f, duckTo_ = 1.f;
+  bool hush_ = false, hushDone_ = false; float hushWait_ = 0, duck_ = 1.f, duckTo_ = 1.f;
   void stopAll();
   float clock_ = 0;
   int active_ = 0;

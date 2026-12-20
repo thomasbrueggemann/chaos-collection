@@ -7,6 +7,9 @@
 #include <cstdlib>
 #include <cmath>
 #include <thread>
+#ifdef __APPLE__
+#include <CoreAudio/CoreAudio.h>
+#endif
 
 namespace cc {
 
@@ -19,9 +22,10 @@ struct Mixer {
   std::vector<Loop> loops;                       // by MusicKind; fixed before the callback is attached
   std::atomic<int> music{-1}; std::atomic<bool> restart{false};
   std::atomic<float> musicVol{0}, musicSpeed{1}, engVol{0}, engSpeed{1};
-  double at = 0, engAt = 0; int cur = -1; float mv = 0, ms = 1, ev = 0, es = 1, gain = 1;
+  std::atomic<float> master{0}, heard{0};        // the volume asked for, and where the sound card is on its way there
+  double at = 0, engAt = 0; int cur = -1; float mv = 0, ms = 1, ev = 0, es = 1, gain = 1, out = 0;
   // what the sound card saw (CC_AUDIOLOG prints it)
-  std::atomic<long> calls{0}, late{0}, loud{0}; std::atomic<float> worst{0}; std::chrono::steady_clock::time_point last{}; unsigned lastN = 0;
+  std::atomic<long> calls{0}, late{0}, loud{0}, holes{0}; std::atomic<float> worst{0}; std::chrono::steady_clock::time_point last{}; unsigned lastN = 0;
 } mix;
 
 float tap(const Loop& l, double& at, float speed) {
@@ -43,7 +47,7 @@ void mixMore(void* data, unsigned frames) {
   mix.last = now; mix.lastN = frames;
   const int want = mix.music.load();
   if (want != mix.cur || mix.restart.exchange(false)) { mix.cur = want; mix.at = 0; }
-  const float tv = mix.musicVol, ts = mix.musicSpeed, te = mix.engVol, tp = mix.engSpeed;
+  const float tv = mix.musicVol, ts = mix.musicSpeed, te = mix.engVol, tp = mix.engSpeed, tm = mix.master;
   for (unsigned k = 0; k < frames; k++) {
     mix.mv += (tv - mix.mv) * 0.002f; mix.ms += (ts - mix.ms) * 0.0005f; mix.ev += (te - mix.ev) * 0.002f; mix.es += (tp - mix.es) * 0.001f;
     float add = 0;
@@ -53,9 +57,25 @@ void mixMore(void* data, unsigned frames) {
     // twenty sounds at once would be cut off at the top (crackle): turn everything down quickly and come back slowly
     const float peak = std::max(std::fabs(l), std::fabs(r)) * mix.gain;
     if (peak > 0.92f) { mix.gain *= 0.92f / peak; if (peak > 1.2f) mix.loud++; } else mix.gain += (1.f - mix.gain) * 0.00004f;
-    o[2 * k] = l * mix.gain; o[2 * k + 1] = r * mix.gain;
+    mix.out += clampf(tm - mix.out, -1.f / 2000, 1.f / 240);   // 42 ms from full to nothing, 5 ms back; raylib's own master volume jumps once per block, which clicks
+    o[2 * k] = l * mix.gain * mix.out; o[2 * k + 1] = r * mix.gain * mix.out;
   }
+  mix.heard = mix.out;
 }
+
+#ifdef __APPLE__
+// The system's own count of blocks that came too late: the only sure sign of a stutter. It watches whatever output was the default at the start.
+OSStatus hole(AudioObjectID, UInt32, const AudioObjectPropertyAddress*, void*) { mix.holes++; return noErr; }
+void watchHoles() {
+  AudioObjectPropertyAddress a{kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+  AudioObjectID dev = 0; UInt32 n = sizeof dev;
+  if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &a, 0, nullptr, &n, &dev) != noErr) return;
+  a.mSelector = kAudioDeviceProcessorOverload;
+  AudioObjectAddPropertyListener(dev, &a, hole, nullptr);
+}
+#else
+void watchHoles() {}
+#endif
 }  // namespace
 
 static Wave toWave(const Pcm& p, std::vector<short>& store) {
@@ -82,7 +102,8 @@ bool Audio::init(bool enable) {
   mix.loops.clear();
   for (int i = 0; i < (int)MusicKind::COUNT; i++) { Pcm p = synthMusic((MusicKind)i); mix.loops.push_back({std::move(p.s), i != (int)MusicKind::Results}); }
   AttachAudioMixedProcessor(mixMore);
-  SetMasterVolume(master);
+  if (std::getenv("CC_AUDIOLOG")) watchHoles();
+  applyVolumes();
   return true;
 }
 
@@ -107,18 +128,19 @@ void Audio::shutdown() {
 }
 
 void Audio::report() const {
-  std::fprintf(stderr, "audio: %ld blocks, %ld gaps, longest %.0f ms, %ld overloads softened, %ld sounds\n", mix.calls.load(), mix.late.load(), mix.worst.load() * 1000.f, mix.loud.load(), totalPlayed);
+  std::fprintf(stderr, "audio: %ld blocks, %ld gaps, %ld underruns, longest %.0f ms, %ld overloads softened, %ld sounds\n", mix.calls.load(), mix.late.load(), mix.holes.load(), mix.worst.load() * 1000.f, mix.loud.load(), totalPlayed);
 }
 
 void Audio::applyVolumes() {
   if (!enabled) return;
-  SetMasterVolume(master * hushGain_);
+  mix.master = hush_ ? 0.f : master;
 }
 
 void Audio::setHush(bool on) {
   if (on == hush_) return;
-  hush_ = on;
-  if (!on) { stopAll(); hushGain_ = 1.f; applyVolumes(); }   // whatever is left belongs to before the call
+  hush_ = on; hushDone_ = false; hushWait_ = 0;
+  if (!on) stopAll();   // whatever is left belongs to before the call
+  applyVolumes();
 }
 
 void Audio::stopAll() {
@@ -172,9 +194,9 @@ void Audio::update(float dt) {
   clock_ += dt;
   playedThisFrame = 0;
   duck_ = duckTo_ < duck_ ? std::max(duckTo_, duck_ - dt * 4.f) : std::min(duckTo_, duck_ + dt * 2.f);
-  if (hush_) {
-    if (hushGain_ > 0) { hushGain_ = std::max(0.f, hushGain_ - std::max(dt, 0.001f) / HUSH); applyVolumes(); if (hushGain_ <= 0) stopAll(); }
-    if (hushGain_ <= 0) return;                              // and it stays that way: no music, no engine
+  if (hush_) {                                               // the mixer is fading out; stop things only once nobody can hear them being cut
+    if (!hushDone_ && (mix.heard <= 0.f || (hushWait_ += dt) >= HUSH)) { stopAll(); hushDone_ = true; }
+    return;                                                  // and it stays that way: no music, no engine
   }
   // count active voices (cheap: a few dozen sounds)
   active_ = 0;
