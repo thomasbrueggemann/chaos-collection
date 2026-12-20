@@ -37,7 +37,8 @@ struct Goals {
   // ---- the hungry gate ----
   int want = 0;              // what the gate asked for at the start of the shift
   int need = 0;              // what it wants now: never more than are still to be had
-  int kicks = 0, autoArr = 0;
+  int kicks = 0;
+  float hungryT = 0;         // > 0: the banner "the gate wants N more" is up
   bool open = false;         // enough bins: the gate smiles and lets the truck in
   bool grudge = false, bronze = false;
   Kick kp = Kick::None; float kT = 0;

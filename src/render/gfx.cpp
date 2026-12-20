@@ -291,8 +291,8 @@ Quality Quality::preset(int level) {
   Quality q; q.level = std::clamp(level, 0, 3);
   switch (q.level) {
     case 0: q.shadowRes = 0; q.msaa = 0; q.ssao = false; q.bloom = false; q.tufts = 250; q.maxLights = 4; q.shadowSoft = 1.f; break;
-    case 1: q.shadowRes = 1024; q.msaa = 2; q.ssao = false; q.bloom = true; q.tufts = 700; q.maxLights = 6; q.shadowSoft = 1.4f; break;
-    case 2: q.shadowRes = 2048; q.msaa = 2; q.ssao = true; q.bloom = true; q.tufts = 1400; q.maxLights = 8; q.shadowSoft = 1.0f; break;
+    case 1: q.shadowRes = 1024; q.msaa = 2; q.ssao = false; q.bloom = true; q.tufts = 550; q.maxLights = 6; q.shadowSoft = 1.4f; break;
+    case 2: q.shadowRes = 2048; q.msaa = 2; q.ssao = true; q.bloom = true; q.tufts = 1000; q.maxLights = 8; q.shadowSoft = 1.0f; break;
     default: q.shadowRes = 4096; q.msaa = 4; q.ssao = true; q.bloom = true; q.tufts = 2600; q.shadowSoft = 0.8f; break;
   }
   return q;

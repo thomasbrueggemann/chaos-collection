@@ -34,8 +34,10 @@ static const char* levelWord(int l) {
 const char* goalsLevelWord(int l) { return levelWord(l); }
 
 // ---------------------------------------------------------------- the gate
+// What counts for the gate: everything the truck has eaten. Big things fill more: a car or a shed is worth 2, a house 5.
+int Game::goalsFedCount() const { return st.itemsFed + up.eaten[(int)UpKind::Car] + up.eaten[(int)UpKind::Shed] + 4 * up.eaten[(int)UpKind::House]; }
 int Game::goalsObtainable() const {
-  int n = st.binsFed;
+  int n = goalsFedCount();
   for (const Item& it : items) if (fullBin(it)) n++;
   return n;
 }
@@ -107,8 +109,9 @@ void Game::goalsKickStart() {
   // back to the first house that still has bins (the stop in front of it)
   std::vector<int> perLot(world.lots.size(), 0);
   for (const Item& it : items) if (fullBin(it) && it.lot >= 0 && it.lot < (int)perLot.size()) perLot[it.lot]++;
-  int stop = -1;
-  for (int i = 0; i < (int)world.stops.size() && stop < 0; i++) if (perLot[world.stops[i].lot] > 0) stop = i;
+  // ... but no further than needed: the nearest houses that together have enough (and a few to spare)
+  int stop = -1, found = 0; const int missing = G.need - goalsFedCount() + 3;
+  for (int i = (int)world.stops.size() - 1; i >= 0 && found < missing; i--) if (perLot[world.stops[i].lot] > 0) { stop = i; found += perLot[world.stops[i].lot]; }
   if (stop < 0) for (int i = 0; i < (int)world.stops.size() && stop < 0; i++) if (world.lots[world.stops[i].lot].binsLeft > 0) stop = i;
   if (stop < 0) stop = 0;
   G.kStop = stop;
@@ -156,16 +159,14 @@ bool Game::goalsTruck(float dt) {
   if (!G.on || outcome != Outcome::Running) return false;
   if (G.kp == Kick::None) {
     if (G.open || T.s < world.dumpS - 3.f) return false;
-    if (st.binsFed >= G.need) { G.open = true; return false; }           // full enough: the gate smiles
-    const bool byAuto = autoMode();
-    if (byAuto && G.autoArr >= 2) {                                      // Gary's third arrival: let him through, grumbling
-      G.autoArr++; G.open = true; G.grudge = true; G.bronze = true;
+    if (goalsFedCount() >= G.need) { G.open = true; return false; }      // full enough: the gate smiles
+    if (G.kicks >= 1) {                                                  // once is funny, twice is annoying: the second time it lets everybody in, grumbling
+      G.open = true; G.grudge = true; G.bronze = true;
       say(100, "FINE. IN YOU GO. DON'T TELL ANYONE.", 3.4f, true);
       pop("...FINE.", G.gatePos + v3(0, 9.5f, 0), Color{255, 200, 120, 255}, 1.6f);
       sfx(Sfx::Squeak, G.gatePos, 0.5f, 0.8f);
       return false;
     }
-    if (byAuto) G.autoArr++;
     goalsKickStart();
   }
   G.kT += dt;
@@ -462,7 +463,7 @@ void Game::goalsJobsUpdate(float dt) {
     return;
   }
   // between jobs: not while the world is busy with something big or the truck is in trouble
-  if (tr.panic || phone.any) return;
+  if (tr.panic || phone.st != PhSt::Idle || phone.mashT > 0) return;
   G.nextJob -= dt;
   if (G.nextJob > 0 || setPieceActive() || t < 20.f) return;
   int opts[JOB_COUNT], n = 0;
@@ -578,8 +579,12 @@ void Game::goalsUpdate(float dt) {
   if (!G.on) return;
   // the gate and its mood
   G.need = goalsNeed();
-  G.fedFrac = G.need > 0 ? sat((float)st.binsFed / G.need) : 1.f;
-  const bool full = st.binsFed >= G.need;
+  G.fedFrac = G.need > 0 ? sat((float)goalsFedCount() / G.need) : 1.f;
+  const bool full = goalsFedCount() >= G.need;
+  // say it before it happens, and again after the kick, big and in the middle: how many are missing
+  const bool soon = outcome == Outcome::Running && !full && !G.open && (G.kp != Kick::None || (G.kicks == 0 && world.dumpS - tr.s < 130.f));
+  if (soon && G.hungryT <= 0 && G.kp == Kick::None) { say(100, "STOP! THE GATE IS STILL HUNGRY!", 3.4f, true); sfx(Sfx::Rumble, G.gatePos, 0.8f, 0.7f); }
+  G.hungryT = soon ? 7.f : (full || G.open ? 0.f : std::max(0.f, G.hungryT - dt));
   if (G.kp == Kick::None) {
     float near = sat(1.f - (distXZ(tr.pos, G.gatePos) - 40.f) / 80.f);
     float want = full ? 1.f : -0.9f * near;

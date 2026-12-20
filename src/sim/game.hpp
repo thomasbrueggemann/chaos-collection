@@ -450,7 +450,7 @@ struct Game {
   bool goalsTruck(float dt);                       // true: the truck is in the boot's hands this step (kick sequence), skip normal driving
   void goalsFed(const Item& it, int by);           // feedItem() hook
   int goalsNeed() const;                           // bins the gate wants right now (never more than can still be had)
-  int goalsObtainable() const;                     // bins fed so far plus bins still around
+  int goalsObtainable() const; int goalsFedCount() const;                     // bins fed so far plus bins still around
   float goalsChaosMul() const; int goalsExtraAct() const; float goalsParkMul() const; float goalsGrip() const; float goalsCruiseMul() const; float goalsCatchDist(const Player& p) const;
   bool goalsHeavy(const Item& it) const { return (itemDef(it.id).flags & F_HEAVY) || it.scale > 1.5f; }
   bool goalsJobPossible(int kind) const;

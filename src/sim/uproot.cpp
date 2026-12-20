@@ -135,17 +135,17 @@ void Game::uprootPlace() {
   static const Color sheds[] = {{176, 120, 74, 255}, {120, 160, 120, 255}, {196, 98, 76, 255}, {110, 150, 190, 255}};
   for (const Lot& L : world.lots) {
     const float ry = W.yawAt(L.s);
-    if (R.chance(0.55f)) for (int k = 0; k < 8; k++) {        // on the drive, nose to the street or backed in
+    if (R.chance(0.42f)) for (int k = 0; k < 8; k++) {        // on the drive, nose to the street or backed in
       const V3 p = W.posAt(L.s + R.range(-8.f, 8.f), L.side * R.range(10.4f, 11.8f));
       if (!free(p, 2.35f, 2.9f)) continue;
       put(PropKind::Car, p, L.yaw + (R.chance(0.5f) ? PI_F : 0.f) + R.range(-0.12f, 0.12f), cars[R.i(7)], 0.95f, 2.15f, 0, R.i(3)); break;
     }
-    if (R.chance(0.45f)) for (int k = 0; k < 8; k++) {        // between two houses
+    if (R.chance(0.35f)) for (int k = 0; k < 8; k++) {        // between two houses
       const V3 p = W.posAt(L.s + 9.2f + R.range(-1.6f, 1.6f), L.side * R.range(12.5f, 15.5f));
       if (!free(p, 1.75f, 2.2f)) continue;
       put(PropKind::Shed, p, L.yaw + R.range(-0.15f, 0.15f), sheds[R.i(4)], 1.3f, 1.1f, 0, R.i(3)); break;
     }
-    if (R.chance(0.4f)) for (int k = 0; k < 5; k++) {
+    if (R.chance(0.25f)) for (int k = 0; k < 5; k++) {
       const V3 p = W.posAt(L.s + R.range(-9.f, 9.f), L.side * 5.5f);
       if (!free(p, 1.2f, 1.5f)) continue;
       put(PropKind::Sign, p, ry + PI_F, Color{60, 120, 220, 255}, 0, 0, 0.15f, 1 + R.i(4)); break;

@@ -21,13 +21,12 @@ static void glDriveTo(Game& g, float before) {
 }
 
 static void testGoalsGate() {
-  // 1. a hand-driven truck is kicked back and can never get through without the bins
+  // 1. an empty hand-driven truck is kicked back once, not further than needed, and gets in the second time (bronze at most)
   {
     Game g = glGame(11, 1, -1, Ctl::Human);
     g.enterTruck(g.pl[0], Seat::Driver);
     CHECK(g.goals.want >= 2 && g.goals.need == g.goals.want);
-    const float firstStopS = g.world.stops[0].s;
-    for (int round = 0; round < 3; round++) {
+    for (int round = 0; round < 1; round++) {
       glDriveTo(g, 16.f);
       bool kicked = false; float maxY = 0;
       for (int i = 0; i < 60 * 12 && g.outcome == Outcome::Running; i++) {
@@ -39,17 +38,26 @@ static void testGoalsGate() {
       }
       CHECK(kicked); CHECK(g.outcome == Outcome::Running);
       CHECK(maxY > 8.f);                                                          // a high arc
-      CHECK(g.tr.s < g.world.dumpS - 100.f && std::fabs(g.tr.s - (firstStopS - 15.f)) < 8.f);   // back at the first house that still has bins
-      CHECK(g.tr.nextStop == 0 && g.tr.ap == Ap::Drive && std::fabs(g.tr.speed) < 0.5f && g.tr.pos.y < 0.2f);
+      CHECK(g.tr.s < g.world.dumpS - 40.f && g.tr.s > g.world.stops[0].s + 20.f);   // a part of the way back, not the whole street
+      CHECK(g.tr.nextStop == g.goals.kStop && g.tr.ap == Ap::Drive && std::fabs(g.tr.speed) < 0.5f && g.tr.pos.y < 0.2f);
       CHECK(g.pl[0].seat == Seat::Driver && distXZ(g.pl[0].pos, g.tr.pos) < 5.f);   // the driver flew along
       CHECK(glSane(g));
     }
-    CHECK(g.goals.kicks == 3 && g.outcome == Outcome::Running);
-    // 2. with enough bins the same drive wins
-    g.st.binsFed = g.goals.need;
+    CHECK(g.goals.hungryT > 0.f);                                                   // and the screen says what is missing
+    // 2. the second arrival is let in, full or not
     glDriveTo(g, 16.f);
     for (int i = 0; i < 60 * 12 && g.outcome == Outcome::Running; i++) { g.pl[0].in.a = true; g.step(tune::SIM_DT); g.events.clear(); }
-    CHECK(g.outcome == Outcome::Win && g.goals.kicks == 3 && g.goals.open);
+    CHECK(g.outcome == Outcome::Win && g.goals.kicks == 1 && g.goals.grudge && g.medal <= 1);
+  }
+  // 2b. anything the truck eats counts, not only bins: no kick, no grumbling
+  for (int kind = 0; kind < 3; kind++) {
+    Game g = glGame(11, 1, -1, Ctl::Human); g.enterTruck(g.pl[0], Seat::Driver);
+    if (kind == 0) g.st.itemsFed = g.goals.need;
+    if (kind == 1) { g.up.eaten[(int)UpKind::Tree] = g.st.itemsFed = g.goals.need; }
+    if (kind == 2) { const int n = (g.goals.need + 4) / 5; g.up.eaten[(int)UpKind::House] = g.st.itemsFed = n; }
+    glDriveTo(g, 16.f);
+    for (int i = 0; i < 60 * 12 && g.outcome == Outcome::Running; i++) { g.pl[0].in.a = true; g.step(tune::SIM_DT); g.events.clear(); }
+    CHECK(g.outcome == Outcome::Win && g.goals.kicks == 0 && !g.goals.grudge);
   }
   // 3. the gate never wants more bins than are still to be had
   {
@@ -58,17 +66,17 @@ static void testGoalsGate() {
     for (Item& it : g.items) if (it.alive && (itemDef(it.id).flags & F_BIN)) g.killItem((int)(&it - g.items.data()));
     glStep(g, 0.1f);
     CHECK(g.goalsNeed() == 0 && g.goals.need == 0 && want > 0);
-    Game h = glGame(12, 2); h.st.binsFed = 4; int keep = 2;
+    Game h = glGame(12, 2); h.st.itemsFed = 4; int keep = 2;
     for (size_t i = 0; i < h.items.size(); i++) if (h.items[i].alive && (itemDef(h.items[i].id).flags & F_BIN) && h.items[i].id != ItemId::BinEmpty) { if (keep > 0) keep--; else h.killItem((int)i); }
     CHECK(h.goalsNeed() <= 6);
   }
   // 4. easy asks for less than hard, and the numbers are sensible
   { Game e = glGame(13, 1, -1, Ctl::Idle, 0.f, 0), h = glGame(13, 1, -1, Ctl::Idle, 0.f, 2); CHECK(e.goals.want < h.goals.want); }
-  // 5. an idle crew with chaos off is still carried to the dump (third arrival is let through grudgingly, bronze at most)
+  // 5. an idle crew with chaos off is still carried to the dump (the second arrival is let through grudgingly, bronze at most)
   for (int sh = 1; sh <= 3; sh++) {
     Game g = glGame(11, sh);
     for (int i = 0; i < 60 * 1500 && g.outcome == Outcome::Running; i++) { g.step(tune::SIM_DT); g.events.clear(); }
-    CHECK(g.outcome == Outcome::Win); CHECK(g.goals.grudge && g.goals.kicks == 2 && g.medal == 1);
+    CHECK(g.outcome == Outcome::Win); CHECK(g.goals.grudge && g.goals.kicks == 1 && g.medal == 1);
     CHECK(!g.nanFound && !g.outOfWorld && g.maxStuck < 30.f);
   }
   // 6. a crew that feeds enough walks straight in (no kick), at full medals
@@ -136,9 +144,10 @@ static void testGoalsJobs() {
     glStep(g, 0.1f); int s0 = g.score; g.score += 10; glStep(g, 0.05f); CHECK(g.score - s0 >= 20 && g.score - s0 < 25);
     glStep(g, 16.f); CHECK(g.goals.golden == 0.f); }
   // a failed job: harmless, the streak is gone, next job comes later
-  { Game g = glGame(33, 1, -1, Ctl::Idle, 0.02f); g.goals.nextJob = 1e9f; g.goals.streak = 2; float stab = g.tr.stab;
-    g.goalsStartJob((int)JobKind::Honk); glStep(g, g.goals.job.limit + 1.f);
-    CHECK(!g.goals.job.active && g.goals.failed == 1 && g.goals.streak == 0 && g.goals.result == -1 && g.tr.stab >= stab - 0.5f && glSane(g)); }
+  { Game g = glGame(33, 1, -1, Ctl::Idle, 0.02f), same = glGame(33, 1, -1, Ctl::Idle, 0.02f); g.goals.nextJob = same.goals.nextJob = 1e9f; g.goals.streak = 2;
+    g.goalsStartJob((int)JobKind::Honk); for (int i = 0; i < 130 && g.goals.job.active; i++) { glStep(g, 1.f); glStep(same, 1.f); }   // (its clock may pause)
+    CHECK(!g.goals.job.active && g.goals.failed == 1 && g.goals.streak == 0 && g.goals.result == -1 && glSane(g));
+    CHECK(g.tr.stab >= same.tr.stab - 0.5f); }                                       // the same street without the job: no difference for the truck
   // jobs are offered every so often, only possible ones, never the same twice in a shift
   { Game g = glGame(34, 2, -1, Ctl::Bot, 1.f);
     std::vector<int> seen; bool wasActive = false;

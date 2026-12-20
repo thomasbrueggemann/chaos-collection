@@ -52,11 +52,11 @@ static void testClear() {
     }
     clStep(g, 60 * 5); CHECK(!clActor(g, ActorKind::Dino)); CHECK(g.clr.beaten == 1); }
   // ---- 2. raccoon: a tickle makes it drop the loot ----
-  { Game g = clGame(64); g.pl[0].ctl = Ctl::Human;
+  { Game g = clGame(67); g.pl[0].ctl = Ctl::Human;
     Player& p = g.pl[0];
     int k = g.spawnItem(ItemId::Banana, p.pos + v3(0.3f, 0, 0), v3(), -1); g.items[k].owned = false;
     clTap(g, 0, Btn::A); CHECK(p.held == k);
-    g.startEvent(0); Actor* a = clActor(g, ActorKind::Raccoon); CHECK(a);
+    g.startEvent(0); Actor* a = clActor(g, ActorKind::Raccoon); CHECK(a); if (a) a->target = 0;      // after the one with the banana, not the other
     for (int i = 0; i < 60 * 6 && a && a->state != 1; i++) { clStep(g); a = clActor(g, ActorKind::Raccoon); }
     CHECK(a && a->state == 1); CHECK(g.items[k].st == IState::Stolen);
     if (a) { clOther(g, 0, a->pos); clFace(g, 0, a->pos, 1.5f); clStep(g, 1); a = clActor(g, ActorKind::Raccoon); clFace(g, 0, a->pos, 1.5f); clTap(g, 0, Btn::R, 2); }

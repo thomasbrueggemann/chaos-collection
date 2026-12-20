@@ -179,7 +179,7 @@ void World::generate(uint64_t seed, int sh, bool) {
     for (const Stop& st : stops) if (distXZ(pp, st.pos) < 7.f) tooClose = true;
     if (!tooClose) addProp(PropKind::Bush, pp, 0.8f, rng.range(0.8f, 1.2f), jitter(rng, Color{70, 170, 70, 255}, 15));
   }
-  for (int i = 0; i < 90; i++) {  // flower patches and rocks, no collision
+  for (int i = 0; i < 50; i++) {  // flower patches and rocks, no collision
     float s = rng.range(6, L);
     float lat = rng.sign() * rng.range(7.5f, 14.f);
     PropKind k = rng.chance(0.7f) ? PropKind::Flowers : PropKind::Rock;

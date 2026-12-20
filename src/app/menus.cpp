@@ -1182,8 +1182,8 @@ void App::sceneSetup() {
     for (int i = 0; i < 2; i++) {
       Player& p = game.pl[i]; p.ctl = Ctl::Idle; p.pos = R.posAt(s - 8.f - i * 3.f, 5.5f - i * 4.f); p.yaw = p.visYaw = p.camYaw = game.tr.yaw; p.camZoom = -2.f;
     }
-    if (mode == "happy") game.st.binsFed = 99;
-    if (mode == "angry") game.st.binsFed = 3;
+    if (mode == "happy") game.st.itemsFed = 99;
+    if (mode == "angry") game.st.itemsFed = 3;
     if (mode == "job") { game.goals.nextJob = 0.f; game.goals.streak = 2; for (int i = 0; i < 40 * 60 && !game.goals.job.active; i++) { game.step(tune::SIM_DT); game.events.clear(); game.goals.nextJob = 0.f; } game.goals.streak = 2; if (std::getenv("CC_JOB")) game.goalsStartJob(std::atoi(std::getenv("CC_JOB"))); game.goals.golden = mode == "job" && std::getenv("CC_GOLD") ? 9.f : 0.f; }
     if (mode == "level") { game.goals.level = 3; game.goals.lvlBanner = 3.5f; }
     game.introT = std::getenv("CC_INTRO") ? 0.5f : 10.f;

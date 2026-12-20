@@ -95,7 +95,7 @@ void Game::populate() {
       if (served) potential += itemDef(id).pts + kBinContents[it.content].bonus;
     }
     // yard items
-    int ny = served ? rng.irange(3, 5) : rng.irange(2, 3);
+    int ny = served ? rng.irange(2, 4) : rng.irange(1, 2);   // a few good things, with lawn to see between them
     for (int y = 0; y < ny; y++) {
       ItemId id = pickYard(rng, cfg.shift);
       float lat = rng.range(9.6f, 12.8f);
@@ -113,18 +113,18 @@ void Game::populate() {
     {
       V3 mp = world.route.posAt(L.s + 5.2f, L.side * 7.0f);
       int k = spawnItem(ItemId::Mailbox, mp, v3(), li); items[k].st = IState::Planted; items[k].yaw = L.yaw;
-      for (int h = 0; h < 2; h++) {
+      for (int h = 0, n = rng.chance(0.5f) ? 2 : 1; h < n; h++) {
         V3 hp = world.route.posAt(L.s + (h == 0 ? -7.f : 7.f), L.side * 9.3f);
         int q = spawnItem(ItemId::Hedge, hp, v3(), li); items[q].st = IState::Planted; items[q].yaw = L.yaw;
       }
-      if (rng.chance(0.7f)) {
+      if (rng.chance(0.45f)) {
         for (float a = -5.5f; a <= 5.5f; a += 2.0f) {
           if (std::fabs(a - 0.5f) < 2.0f) continue;
           V3 fp = world.route.posAt(L.s + a, L.side * 8.8f);
           int q = spawnItem(ItemId::Fence, fp, v3(), li); items[q].st = IState::Planted; items[q].yaw = world.route.yawAt(L.s) + PI_F * 0.5f; items[q].bonus = true;
         }
       }
-      if (rng.chance(0.65f)) {
+      if (rng.chance(0.45f)) {
         V3 gp = world.route.posAt(L.s + rng.range(-3.f, 3.f), L.side * rng.range(10.f, 12.5f));
         int q = spawnItem(rng.chance(0.55f) ? ItemId::Gnome : ItemId::Flamingo, gp, v3(), li); items[q].st = IState::Planted;
       }

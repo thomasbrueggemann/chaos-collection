@@ -102,15 +102,15 @@ void drawGoalsHud(const Game& g, Rectangle full, const HudLayout& L, float time)
   // ---- the bin pill right of the route bar: how many bins the gate wants
   {
     Rectangle d = L.dash;
-    const bool enough = g.st.binsFed >= G.need || G.open;
-    char buf[24]; std::snprintf(buf, sizeof buf, "%d/%d", std::min(g.st.binsFed, 99), G.need);
+    const bool enough = g.goalsFedCount() >= G.need || G.open;
+    char buf[24]; std::snprintf(buf, sizeof buf, "%d/%d", std::min(g.goalsFedCount(), G.need), G.need);
     const float tsz = 36 * S, tw = textWidth(buf, tsz);
     const float h = 54.f * S, w = 54.f * S + tw;
     Rectangle p{d.x + d.width + 8.f * S, d.y + (d.height - h) * 0.5f, w, h};
     float bump = G.kp == Kick::None ? 0.f : std::fabs(std::sin(time * 14.f)) * 5.f * S;
     Color bg = enough ? C(40, 120, 70, 240) : (G.kp != Kick::None ? C(190, 50, 50, 245) : C(60, 55, 100, 240));
     panel(Rectangle{p.x, p.y - bump, p.width, p.height}, bg, 0.35f, enough ? C(120, 255, 160) : INK, 3.f);
-    binIcon(p.x + 24 * S, p.y - bump + h * 0.45f, 15 * S, enough ? C(110, 220, 140) : C(150, 190, 160));
+    drawGateFace(p.x + 24 * S, p.y - bump + h * 0.5f, 17 * S, enough ? 1.f : -0.5f, 0.f, time);
     text(buf, p.x + 46 * S, p.y - bump + 6 * S, tsz, enough ? C(170, 255, 190) : WHITE, Left);
   }
   // ---- chaos level pips and the twist badge, top right
@@ -173,6 +173,19 @@ void drawGoalsHud(const Game& g, Rectangle full, const HudLayout& L, float time)
       bar(Rectangle{b.x + 10 * S, b.y + b.height - 12 * S, b.width - 20 * S, 7 * S}, sat(G.golden / 15.f), C(255, 255, 255), C(200, 140, 20));
       text("GOLDEN TRUCK 2x", b.x + b.width * 0.5f, b.y + 1 * S, 26 * S, C(120, 60, 0), Center, C(255, 240, 180), 2.f);
     }
+  }
+  // ---- the gate is still hungry: before the truck gets there, and after the boot
+  if (G.hungryT > 0 && g.outcome == Outcome::Running) {
+    const float a = smooth(G.hungryT / 0.5f), k = S * 1.15f, left = (float)std::max(1, G.need - g.goalsFedCount());
+    const std::string t = "THE GATE WANTS " + std::to_string((int)left) + " MORE!", u = "FEED THE TRUCK ANYTHING: TRASH, TREES, HOUSES!";
+    const float sz = fitSize(t, 58 * k, full.width * 0.6f), sz2 = fitSize(u, 28 * k, full.width * 0.6f), w = std::max(textWidth(t, sz), textWidth(u, sz2)) + 170 * k, h = 124 * k;
+    Rectangle r{full.x + (full.width - w) * 0.5f, full.y + full.height * 0.27f, w, h};
+    DrawRectangleRounded(Rectangle{r.x - 5, r.y - 5, r.width + 10, r.height + 10}, 0.3f, 8, withAlpha(INK, a));
+    DrawRectangleRounded(r, 0.28f, 8, withAlpha(C(225, 70, 55), a));
+    if (a > 0.6f) drawGateFace(r.x + 66 * k, r.y + h * 0.5f, 46 * k, -1.f, 0.5f + 0.5f * std::sin(time * 8.f), time);
+    const float cx = r.x + 125 * k + (r.width - 150 * k) * 0.5f;
+    text(t, cx, r.y + 10 * k, sz, withAlpha(WHITE, a), Center, withAlpha(INK, a), 4.f * S);
+    text(u, cx, r.y + 80 * k, sz2, withAlpha(C(255, 240, 170), a), Center, withAlpha(INK, a), 3.f * S);
   }
   // ---- the chaos level banner and the twist banner
   if (G.lvlBanner > 0 && g.outcome == Outcome::Running) {

@@ -93,7 +93,7 @@ struct Quality {
   int msaa = 4;           // 0, 2, 4
   bool ssao = true;
   bool bloom = true;
-  int tufts = 1400;
+  int tufts = 1000;
   int maxLights = 12;   // point lights per view (each costs per pixel at night)
   float shadowSoft = 1.0f;
   static Quality preset(int level);
