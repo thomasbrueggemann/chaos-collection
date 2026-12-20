@@ -172,15 +172,16 @@ static Mesh genTorus(float minor = 0.14f, int seg = 28, int ring = 12) {
 
 // rounded box: unit cube whose edges and corners are rounded with per-axis radii (bx,by,bz in unit space), so a box
 // scaled to any size can keep one physical bevel. Normals follow the ellipsoid; hull = smooth normal.
-static Mesh genRBox(float bx, float by, float bz) {
+static Mesh genRBox(float bx, float by, float bz, int steps = 3) {   // steps: facets from the flat side to the edge
   Mb mb; float h = 0.5f;
   float bb[3] = {bx, by, bz};
+  const int N = steps * 2 + 2;
   for (int axis = 0; axis < 3; axis++) for (int sgn = -1; sgn <= 1; sgn += 2) {
     int a1 = (axis + 1) % 3, a2 = (axis + 2) % 3;
     int base = mb.count();
-    auto grid = [&](int ax) { float b = bb[ax]; return std::array<float, 8>{-h, -h + b / 3, -h + 2 * b / 3, -h + b, h - b, h - 2 * b / 3, h - b / 3, h}; };
+    auto grid = [&](int ax) { float b = bb[ax]; std::array<float, 8> g{}; for (int k = 0; k <= steps; k++) { g[(size_t)k] = -h + b * k / steps; g[(size_t)(N - 1 - k)] = h - b * k / steps; } return g; };
     auto g1 = grid(a1), g2 = grid(a2);
-    for (int i = 0; i < 8; i++) for (int j = 0; j < 8; j++) {
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) {
       float q[3]; q[axis] = sgn * h; q[a1] = g1[i]; q[a2] = g2[j];
       float c[3], u[3];
       float l2 = 0;
@@ -192,16 +193,16 @@ static Mesh genRBox(float bx, float by, float bz) {
       for (int k = 0; k < 3; k++) { pc[k] = c[k] + u[k] * bb[k]; nn[k] = u[k] / std::max(bb[k], 1e-4f); }
       float nl = std::sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]);
       n = V3{nn[0] / nl, nn[1] / nl, nn[2] / nl}; p = V3{pc[0], pc[1], pc[2]};
-      mb.vert(p, n, n, (float)i / 7.f, (float)j / 7.f);
+      mb.vert(p, n, n, (float)i / (N - 1.f), (float)j / (N - 1.f));
     }
     float fn[3] = {0, 0, 0}; fn[axis] = (float)sgn;
     auto P = [&](int idx) { return V3{mb.v[idx * 3], mb.v[idx * 3 + 1], mb.v[idx * 3 + 2]}; };
-    V3 pA = P(base), pB = P(base + 8), pC = P(base + 1);
+    V3 pA = P(base), pB = P(base + N), pC = P(base + 1);
     V3 e1{pB.x - pA.x, pB.y - pA.y, pB.z - pA.z}, e2{pC.x - pA.x, pC.y - pA.y, pC.z - pA.z};
     V3 cr{e1.y * e2.z - e1.z * e2.y, e1.z * e2.x - e1.x * e2.z, e1.x * e2.y - e1.y * e2.x};
     bool flip = cr.x * fn[0] + cr.y * fn[1] + cr.z * fn[2] < 0;
-    for (int i = 0; i < 7; i++) for (int j = 0; j < 7; j++) {
-      int v00 = base + i * 8 + j, v10 = base + (i + 1) * 8 + j, v01 = base + i * 8 + j + 1, v11 = base + (i + 1) * 8 + j + 1;
+    for (int i = 0; i < N - 1; i++) for (int j = 0; j < N - 1; j++) {
+      int v00 = base + i * N + j, v10 = base + (i + 1) * N + j, v01 = base + i * N + j + 1, v11 = base + (i + 1) * N + j + 1;
       if (!flip) { mb.tri(v00, v10, v11); mb.tri(v00, v11, v01); } else { mb.tri(v00, v11, v10); mb.tri(v00, v01, v11); }
     }
   }
@@ -326,31 +327,33 @@ void gpuProfReport() {
   for (auto& e : gProfAcc) std::fprintf(stderr, "gpu %-10s %.2f ms/frame\n", e.first.c_str(), e.second / gProfFrames);
 }
 
+bool Gfx::loadProg(int mode, bool fade) {
+  const std::string head = "#version 330\n#define uMode " + std::to_string(mode) + (fade ? "\n#define FADE\n" : "\n") + kSceneHead;
+  Prog& p = prog_[mode][fade];
+  p.sh = LoadShaderFromMemory((head + kSceneVs).c_str(), (head + kSceneFs).c_str());
+  if (!IsShaderValid(p.sh) || p.sh.id == rlGetShaderIdDefault()) { std::fprintf(stderr, "shader compile failed (mode %d)\n", mode); return false; }
+  p.base = GetShaderLocation(p.sh, "uBase"); p.rb = GetShaderLocation(p.sh, "uRB");
+  glUniformBlockBinding(p.sh.id, glGetUniformBlockIndex(p.sh.id, "Frame"), 0);
+  const int inst = 1, shadow = 2; rlEnableShader(p.sh.id);
+  if (int l = GetShaderLocation(p.sh, "uInst"); l >= 0) rlSetUniform(l, &inst, SHADER_UNIFORM_INT, 1);
+  if (int l = GetShaderLocation(p.sh, "uShadow"); l >= 0) rlSetUniform(l, &shadow, SHADER_UNIFORM_INT, 1);
+  rlDisableShader();
+  return true;
+}
+
 bool Gfx::init() {
-  scene_ = LoadShaderFromMemory(kSceneVs, kSceneFs);
+  for (int m : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 20}) if (!loadProg(m, false)) return false;
+  for (int m : {0, 1, 7, 10, 11, 12, 13}) if (!loadProg(m, true)) return false;
+  glGenBuffers(INST_RING, ubo_); glGenVertexArrays(1, &fullVao_);
   postShader = LoadShaderFromMemory(kPostVs, kPostFs);
   brightShader_ = LoadShaderFromMemory(kPostVs, kBrightFs);
   blurShader_ = LoadShaderFromMemory(kPostVs, kBlurFs);
-  if (!IsShaderValid(scene_) || !IsShaderValid(postShader) || !IsShaderValid(brightShader_) || !IsShaderValid(blurShader_)) { std::fprintf(stderr, "shader compile failed\n"); return false; }
-  scene_.locs[SHADER_LOC_MATRIX_MVP] = GetShaderLocation(scene_, "mvp");
-  scene_.locs[SHADER_LOC_VERTEX_POSITION] = GetShaderLocationAttrib(scene_, "vertexPosition");
-  scene_.locs[SHADER_LOC_VERTEX_TEXCOORD01] = GetShaderLocationAttrib(scene_, "vertexTexCoord");
-  scene_.locs[SHADER_LOC_VERTEX_NORMAL] = GetShaderLocationAttrib(scene_, "vertexNormal");
-  scene_.locs[SHADER_LOC_VERTEX_COLOR] = GetShaderLocationAttrib(scene_, "vertexColor");
-  mat_ = LoadMaterialDefault();
-  mat_.shader = scene_;
-  auto L = [&](const char* n) { return GetShaderLocation(scene_, n); };
-  lMode = L("uMode"); lBase = L("uBase"); lRB = L("uRB"); lInst = L("uInst"); lSunDir = L("uSunDir"); lSunCol = L("uSunCol");
-  lAmbSky = L("uAmbSky"); lAmbGround = L("uAmbGround"); lFogCol = L("uFogCol");
-  lFogRange = L("uFogRange"); lCam = L("uCam"); lRim = L("uRim");
-  lRimCol = L("uRimCol"); lOutline = L("uOutlinePx"); lViewport = L("uViewport");
-  lTime = L("uTime"); lWet = L("uWet"); lTint = L("uTint"); lGlowK = L("uGlowK"); lWind = L("uWind");
-  lShadow = L("uShadow"); lLightVP = L("uLightVP"); lShadowOn = L("uShadowOn"); lShadowSoft = L("uShadowSoft");
-  lFocus = L("uFocus"); lFadeR = L("uFadeR"); lFS = L("uFS[0]"); lNFS = L("uNFS"); lLP = L("uLP[0]"); lLC = L("uLC[0]"); lNL = L("uNL");
+  if (!IsShaderValid(postShader) || !IsShaderValid(brightShader_) || !IsShaderValid(blurShader_)) { std::fprintf(stderr, "shader compile failed\n"); return false; }
   auto P = [&](const char* n) { return GetShaderLocation(postShader, n); };
   pExposure = P("uExposure"); pSat = P("uSat"); pCon = P("uCon"); pVig = P("uVig"); pTint = P("uTint"); pFlash = P("uFlash");
+  { const int one = 1, two = 2, three = 3; SetShaderValue(postShader, P("texture1"), &one, SHADER_UNIFORM_INT); SetShaderValue(postShader, P("texture2"), &two, SHADER_UNIFORM_INT); SetShaderValue(postShader, P("texture3"), &three, SHADER_UNIFORM_INT); }
   pRes = P("uRes"); pDamage = P("uDamage"); pDesat = P("uDesat"); pLift = P("uLift"); pGain = P("uGain"); pBloom = P("uBloom");
-  pSsao = P("uSsao"); pNearFar = P("uNearFar"); pTime = P("uTime"); pTex1 = P("texture1"); pTex2 = P("texture2"); pTex3 = P("texture3");
+  pSsao = P("uSsao"); pNearFar = P("uNearFar"); pTime = P("uTime");
   bThresh = GetShaderLocation(brightShader_, "uThreshold"); bTexel = GetShaderLocation(brightShader_, "uTexel");
   blDir = GetShaderLocation(blurShader_, "uDir");
   // primitives in enum order
@@ -367,18 +370,25 @@ bool Gfx::init() {
   meshes_.push_back(genWedge());             // P_WEDGE
   meshes_.push_back(genTuft());              // P_TUFT
   meshes_.push_back(genTorus(0.055f, 36, 10)); // P_HOOP
-  ready = true;
+  const Mesh low[P_BUILTIN_COUNT][2] = {{}, {genSphere(16, 10), genSphere(10, 6)}, {genCyl(16), genCyl(10)}, {genCone(14), genCone(8)}, {}, {genDisc(16), genDisc(10)}, {}, {genSphere(16, 12, true), genSphere(10, 8, true)},
+                                        {genTorus(0.14f, 18, 8), genTorus(0.14f, 12, 5)}, {genCyl(14, 0.28f, 0.5f), genCyl(8, 0.28f, 0.5f)}, {}, {}, {genTorus(0.055f, 24, 6), genTorus(0.055f, 16, 4)}};
+  for (int p = 0; p < P_BUILTIN_COUNT; p++) for (int k = 0; k < 2; k++) lod_[p][k] = low[p][k].vertexCount ? addMesh(low[p][k]) : p;
+  additive = std::getenv("CC_ADDITIVE") != nullptr;
+  warm_ = 1; ready = true;
   return true;
 }
 
 void Gfx::shutdown() {
+  if (fullVao_) { glDeleteVertexArrays(1, &fullVao_); fullVao_ = 0; }
+  if (ubo_[0]) { glDeleteBuffers(INST_RING, ubo_); ubo_[0] = 0; }
   for (unsigned& t : instTex_) { if (t) rlUnloadTexture(t); t = 0; }
   if (shFbo_) { glDeleteFramebuffers(1, &shFbo_); shFbo_ = 0; }
   if (shTex_) { glDeleteTextures(1, &shTex_); shTex_ = 0; }
   for (Bloom& b : bloom_) { freeTarget(b.half); freeTarget(b.quarter); freeTarget(b.quarterB); freeTarget(b.eighth); freeTarget(b.eighthB); }
   for (Mesh& m : meshes_) UnloadMesh(m);
   meshes_.clear();
-  if (ready) { UnloadShader(scene_); UnloadShader(postShader); UnloadShader(brightShader_); UnloadShader(blurShader_); }
+  for (auto& pr : prog_) for (Prog& p : pr) if (p.sh.id) { UnloadShader(p.sh); p = Prog{}; }
+  if (ready) { UnloadShader(postShader); UnloadShader(brightShader_); UnloadShader(blurShader_); }
   ready = false;
 }
 
@@ -389,7 +399,7 @@ int Gfx::addMesh(Mesh m) { meshes_.push_back(m); return (int)meshes_.size() - 1;
 // rbox() therefore returns a virtual id that add() resolves.
 int Gfx::rbox(float bx, float by, float bz) {
   auto q = [](float b) { return std::clamp((int)std::lround(b * 200.f), 1, 100); };
-  if (rboxUnit_ < 0) rboxUnit_ = addMesh(genRBox(0.25f, 0.25f, 0.25f));
+  if (rboxUnit_ < 0) { rboxUnit_ = addMesh(genRBox(0.25f, 0.25f, 0.25f)); rboxLow_ = addMesh(genRBox(0.25f, 0.25f, 0.25f, 1)); }
   return kRBoxVirt + (q(bx) * 128 + q(by)) * 128 + q(bz);
 }
 
@@ -422,6 +432,7 @@ void Gfx::setCull(const Camera3D& cam, int w, int h) {
   // sun shadows from just outside the frustum still fall into view: widen by the shadow length of a tall object
   float sy = std::max(0.25f, std::fabs(nrm(light.sunDir).y));
   cullMargin_ = quality.shadowRes > 0 ? std::min(34.f, 9.f / sy) : 2.f;
+  shadowFrame(cam.target, f);
   // side planes (inward normals): left, right, bottom, top, near
   V3 left = nrm(r + f * (th * asp)), right = nrm(r * -1.f + f * (th * asp));
   V3 bottom = nrm(u + f * th), top = nrm(u * -1.f + f * th);
@@ -430,19 +441,42 @@ void Gfx::setCull(const Camera3D& cam, int w, int h) {
   cullPl_[5][0] = 0; cullPl_[5][1] = 0; cullPl_[5][2] = 0; cullPl_[5][3] = 1e9f;
 }
 
+// the square of ground the sun's depth map covers: its centre and its two axes
+void Gfx::shadowFrame(V3 focus, V3 camFwd) {
+  V3 L = nrm(light.sunDir), up = std::fabs(L.y) > 0.95f ? V3{0, 0, 1} : V3{0, 1, 0};
+  shCtr_ = focus + V3{camFwd.x, 0, camFwd.z} * (shadowRange * 0.28f);
+  shR_ = nrm(Vector3CrossProduct(V3{-L.x, -L.y, -L.z}, up)); shU_ = Vector3CrossProduct(shR_, V3{-L.x, -L.y, -L.z});
+}
+
+// how far a point is from everything that dissolves (see fadeVis in the shader)
+float Gfx::fadeDist(V3 w) const {
+  float best = 1e9f;
+  for (int i = 0; i < nFadeSpheres; i++) best = std::min(best, Vector3Length(w - V3{fadeSpheres[i][0], fadeSpheres[i][1], fadeSpheres[i][2]}) - fadeSpheres[i][3]);
+  if (fadeRadius > 0.f) {
+    const V3 ab = fadeFocus - cullCam_, q = w - cullCam_; const float t = clampf(Vector3DotProduct(q, ab) / std::max(1e-4f, Vector3DotProduct(ab, ab)), 0.f, 1.f);
+    best = std::min(best, Vector3Length(q - ab * t) - fadeRadius);
+  }
+  return best;
+}
+
 void Gfx::add(int mesh, const Xf& where, Color c, Mode mode, float extra) {
+  if (mode == Mode::Add && !additive) return;
   if (pre.on && (mode == Mode::Shadow || mode == Mode::Add) && pre.flat) return;
   if (pre.on && pre.keep && !pre.keep(where.t)) return;
   const Xf xf = pre.on ? pre.xf * where : where;
+  float bevel = 0.f;
   if (mesh >= kRBoxVirt) {
     int key = mesh - kRBoxVirt;
     float fx = (key / 16384) / 200.f, fy = ((key / 128) % 128) / 200.f, fz = (key % 128) / 200.f;
     float sx = Vector3Length(xf.x), sy = Vector3Length(xf.y), sz = Vector3Length(xf.z);
     float r = std::min({fx * sx, fy * sy, fz * sz, 0.5f * std::min({sx, sy, sz})});
     int qr = std::clamp((int)std::lround(r * 100.f), 1, 99);
-    extra += 64.f * qr;
+    extra += 64.f * qr; bevel = qr * 0.01f;
     mesh = rboxUnit_;
   }
+  const bool casts = mode == Mode::Toon || mode == Mode::Soft || mode == Mode::Lit, melts = casts || mode == Mode::Foliage || mode == Mode::Glass;
+  int share = casts ? S_BOTHF : (melts ? S_VIEWF : S_VIEW);
+  if (fadeRadius <= 0.f && !nFadeSpheres) share = casts ? S_BOTH : S_VIEW;
   if (cullOn_ && mode != Mode::Sky && mode != Mode::SkyV) {
     const Bound& bd = boundOf(mesh);
     float sc = std::max({Vector3Length(xf.x), Vector3Length(xf.y), Vector3Length(xf.z)});
@@ -451,27 +485,37 @@ void Gfx::add(int mesh, const Xf& where, Color c, Mode mode, float extra) {
       V3 w = xf.t + xf.x * bd.c.x + xf.y * bd.c.y + xf.z * bd.c.z;
       V3 d = w - cullCam_;
       float dist = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-      bool keep = true;
-      if (rad * cullK_ < 1.1f * dist) keep = false;                                  // under about a pixel: invisible
-      else for (int i = 0; i < 5 && keep; i++) {
+      bool keep = rad * cullK_ >= 1.1f * dist;                                       // under about a pixel: invisible
+      const float grow = 0.1f + 0.01f * dist + (mode == Mode::Foliage ? 0.6f : 0.f);   // the outline, and grass in the wind, reach beyond the mesh
+      bool seen = keep;
+      for (int i = 0; i < 5 && keep; i++) {
         float dd = cullPl_[i][0] * w.x + cullPl_[i][1] * w.y + cullPl_[i][2] * w.z + cullPl_[i][3];
         if (dd < -(rad + (i == 4 ? 0.f : cullMargin_))) keep = false;
+        if (dd < -(rad + grow)) seen = false;
       }
-      if (!keep && (mode == Mode::Shadow || mode == Mode::Alpha || mode == Mode::Glow || mode == Mode::Add || mode == Mode::Glass)) { /* same rules */ }
       if (!keep) { culled++; return; }
+      bool shaded = casts && quality.shadowRes > 0;                                  // can it throw a shadow into the sun's map?
+      if (shaded) { const V3 q = w - shCtr_; const float R = shadowRange + rad + 0.5f; shaded = std::fabs(Vector3DotProduct(q, shR_)) < R && std::fabs(Vector3DotProduct(q, shU_)) < R; }
+      if (!seen && !shaded) { culled++; return; }
+      const bool melt = melts && seen && share >= S_BOTHF && fadeDist(w) < rad + grow;
+      share = !seen ? S_SHADOW : (melt ? (shaded ? S_BOTHF : S_VIEWF) : (shaded ? S_BOTH : S_VIEW));
+      // small on the screen: fewer corners, chosen so that the silhouette moves by less than about a quarter of a pixel
+      const float px = 0.5f * sc * cullK_ / std::max(0.1f, dist);
+      if (mesh < P_BUILTIN_COUNT) { if (px < 5.f) mesh = lod_[mesh][1]; else if (px < 13.f) mesh = lod_[mesh][0]; }
+      else if (mesh == rboxUnit_ && bevel * cullK_ < 3.f * dist) mesh = rboxLow_;
     }
   }
   size_t need = (size_t)(mesh + 1) * (int)Mode::COUNT;
   if (batches_.size() < need) batches_.resize(need);
   int key = mesh * (int)Mode::COUNT + (int)mode;
   Batch& b = batches_[key];
-  if (b.m.empty()) used_.push_back(key);
+  if (!b.used) { b.used = true; used_.push_back(key); }
   Matrix m{};
   m.m0 = xf.x.x; m.m1 = xf.x.y; m.m2 = xf.x.z; m.m3 = c.r / 255.f;
   m.m4 = xf.y.x; m.m5 = xf.y.y; m.m6 = xf.y.z; m.m7 = c.g / 255.f;
   m.m8 = xf.z.x; m.m9 = xf.z.y; m.m10 = xf.z.z; m.m11 = c.b / 255.f;
   m.m12 = xf.t.x; m.m13 = xf.t.y; m.m14 = xf.t.z; m.m15 = extra;
-  b.m.push_back(m);
+  b.m[share].push_back(m);
 }
 
 void Gfx::prim(int p, V3 pos, V3 size, Color c, float yaw, Mode m, float extra) {
@@ -480,8 +524,15 @@ void Gfx::prim(int p, V3 pos, V3 size, Color c, float yaw, Mode m, float extra) 
 }
 
 void Gfx::clearBatches() {
-  if (std::getenv("CC_BATCHDBG")) { static int fr = 0; if (++fr % 120 == 0) { int rb = 0, other = 0, rbI = 0, otherI = 0; for (int k : used_) { int mesh = k / (int)Mode::COUNT; bool isR = mesh >= P_TUFT + 1 && false; (void)isR; if (mesh > (int)P_TUFT) { rb++; rbI += batches_[k].m.size(); } else { other++; otherI += batches_[k].m.size(); } } std::fprintf(stderr, "batches: dynamic-meshes %d (%d inst)  primitives %d (%d inst)\n", rb, rbI, other, otherI); } }
-  for (int k : used_) { batches_[k].m.clear(); batches_[k].base = -1; }
+  static const bool dbg = std::getenv("CC_BATCHDBG") != nullptr; static int fr = 0;   // developer: what the triangles are spent on
+  if (dbg && ++fr % 120 == 0) {
+    std::vector<std::array<long, 4>> per; for (int k : used_) { long n = 0, s = (long)batches_[k].m[S_SHADOW].size(); for (auto& v : batches_[k].m) n += (long)v.size(); const Mesh& ms = meshes_[k / (int)Mode::COUNT]; per.push_back({n * ms.triangleCount, k, n, s}); }
+    std::sort(per.rbegin(), per.rend()); long sum = 0; for (auto& p : per) sum += p[0];
+    std::fprintf(stderr, "batches %zu, %ld k triangles:", per.size(), sum / 1000);
+    for (size_t i = 0; i < 14 && i < per.size(); i++) std::fprintf(stderr, " mesh%ld/%ld %ldx(%ld shadow only)=%ldk", per[i][1] / (int)Mode::COUNT, per[i][1] % (int)Mode::COUNT, per[i][2], per[i][3], per[i][0] / 1000);
+    std::fprintf(stderr, "\n");
+  }
+  for (int k : used_) { for (auto& v : batches_[k].m) v.clear(); batches_[k].used = false; }
   used_.clear();
   staged_ = false;
   cullOn_ = false;
@@ -489,68 +540,42 @@ void Gfx::clearBatches() {
 
 void Gfx::beginFrame() {}
 
-void Gfx::setMode(int m) { rlSetUniform(lMode, &m, SHADER_UNIFORM_INT, 1); }
+void Gfx::use(int mode, bool fade) { now_ = &prog_[mode][fade]; rlEnableShader(now_->sh.id); }
 
-void Gfx::uniforms(Camera3D cam, int vw, int vpH) {
-  const Light& L = light;
-  V3 sd = nrm(L.sunDir);
-  rlSetUniform(lSunDir, &sd, SHADER_UNIFORM_VEC3, 1);
-  rlSetUniform(lSunCol, &L.sunCol, SHADER_UNIFORM_VEC3, 1);
-  rlSetUniform(lAmbSky, &L.ambSky, SHADER_UNIFORM_VEC3, 1);
-  rlSetUniform(lAmbGround, &L.ambGround, SHADER_UNIFORM_VEC3, 1);
-  rlSetUniform(lFogCol, &L.fogCol, SHADER_UNIFORM_VEC3, 1);
-  float fr[2] = {L.fogNear, L.fogFar};
-  rlSetUniform(lFogRange, fr, SHADER_UNIFORM_VEC2, 1);
-  rlSetUniform(lCam, &cam.position, SHADER_UNIFORM_VEC3, 1);
-  rlSetUniform(lRim, &L.rim, SHADER_UNIFORM_FLOAT, 1);
-  rlSetUniform(lRimCol, &L.rimCol, SHADER_UNIFORM_VEC3, 1);
-  rlSetUniform(lTime, &L.time, SHADER_UNIFORM_FLOAT, 1);
-  rlSetUniform(lWet, &L.wet, SHADER_UNIFORM_FLOAT, 1);
-  rlSetUniform(lGlowK, &L.glowK, SHADER_UNIFORM_FLOAT, 1);
-  float wnd[2] = {L.wind.x, L.wind.y};
-  rlSetUniform(lWind, wnd, SHADER_UNIFORM_VEC2, 1);
-  V3 white{1, 1, 1};
-  rlSetUniform(lTint, &white, SHADER_UNIFORM_VEC3, 1);
-  float px = L.outlinePx * (vpH / 1080.f > 0.6f ? vpH / 1080.f : 0.6f);
-  rlSetUniform(lOutline, &px, SHADER_UNIFORM_FLOAT, 1);
-  float vp[2] = {(float)vw, (float)vpH};
-  rlSetUniform(lViewport, vp, SHADER_UNIFORM_VEC2, 1);
-  float on = shadowValid_ ? 1.f : 0.f;
-  rlSetUniform(lShadowOn, &on, SHADER_UNIFORM_FLOAT, 1);
-  float soft = quality.shadowSoft * 1.5f / std::max(1, shRes_) * (shadowRange / 46.f) * (shRes_ >= 2048 ? 2.0f : 1.0f);
-  rlSetUniform(lShadowSoft, &soft, SHADER_UNIFORM_FLOAT, 1);
-  rlSetUniformMatrix(lLightVP, lightVP_);
-  int sh = 2;
-  rlSetUniform(lShadow, &sh, SHADER_UNIFORM_INT, 1);
-  // lamps: the 12 that matter most to this camera
-  float lp[12 * 4] = {0}, lc[12 * 4] = {0};
-  int n = 0;
-  for (const PointLight& pl : L.lamps) {
-    if (n >= std::min(12, quality.maxLights)) break;
-    lp[n * 4] = pl.pos.x; lp[n * 4 + 1] = pl.pos.y; lp[n * 4 + 2] = pl.pos.z; lp[n * 4 + 3] = pl.radius;
-    lc[n * 4] = pl.col.x; lc[n * 4 + 1] = pl.col.y; lc[n * 4 + 2] = pl.col.z; lc[n * 4 + 3] = 1.f;
-    n++;
+// everything the scene programs know about this view (the block Frame in shaders.cpp); cam is null in the shadow pass
+void Gfx::uniforms(const Camera3D* cam, int vw, int vpH, const Matrix& mvp) {
+  struct { float16 mvp, lvp; float fs[8][4], lp[12][4], lc[12][4], f[11][4]; } u{};
+  u.mvp = MatrixToFloatV(mvp); u.f[0][3] = light.time;
+  if (cam) {
+    const Light& L = light;
+    auto put = [&](int i, V3 v, float w) { u.f[i][0] = v.x; u.f[i][1] = v.y; u.f[i][2] = v.z; u.f[i][3] = w; };
+    u.lvp = MatrixToFloatV(lightVP_);
+    std::memcpy(u.fs, fadeSpheres, sizeof u.fs);
+    int n = 0;   // lamps: the 12 that matter most to this camera
+    for (const PointLight& pl : L.lamps) {
+      if (n >= std::min(12, quality.maxLights)) break;
+      const float lp[4] = {pl.pos.x, pl.pos.y, pl.pos.z, pl.radius}, lc[4] = {pl.col.x, pl.col.y, pl.col.z, 1.f};
+      std::memcpy(u.lp[n], lp, sizeof lp); std::memcpy(u.lc[n], lc, sizeof lc); n++;
+    }
+    const float soft = quality.shadowSoft * 1.5f / std::max(1, shRes_) * (shadowRange / 46.f) * (shRes_ >= 2048 ? 2.0f : 1.0f);
+    put(0, nrm(L.sunDir), L.time); put(1, L.sunCol, L.rim); put(2, L.ambSky, L.wet); put(3, L.ambGround, L.glowK); put(4, L.fogCol, shadowValid_ ? 1.f : 0.f);
+    put(5, cam->position, soft); put(6, L.rimCol, fadeRadius); put(7, V3{1, 1, 1}, L.outlinePx * std::max(0.6f, vpH / 1080.f)); put(8, fadeFocus, (float)n);
+    put(9, V3{L.fogNear, L.fogFar, (float)vw}, (float)vpH); put(10, V3{L.wind.x, L.wind.y, (float)nFadeSpheres}, 0.f);
   }
-  rlSetUniform(lLP, lp, SHADER_UNIFORM_VEC4, 12);
-  rlSetUniform(lLC, lc, SHADER_UNIFORM_VEC4, 12);
-  rlSetUniform(lNL, &n, SHADER_UNIFORM_INT, 1);
-  rlSetUniform(lFocus, &fadeFocus, SHADER_UNIFORM_VEC3, 1);
-  rlSetUniform(lFadeR, &fadeRadius, SHADER_UNIFORM_FLOAT, 1);
-  rlSetUniform(lFS, fadeSpheres, SHADER_UNIFORM_VEC4, 8);
-  rlSetUniform(lNFS, &nFadeSpheres, SHADER_UNIFORM_INT, 1);
+  uboIdx_ = (uboIdx_ + 1) % INST_RING;
+  glBindBuffer(GL_UNIFORM_BUFFER, ubo_[uboIdx_]); glBufferData(GL_UNIFORM_BUFFER, sizeof u, &u, GL_STREAM_DRAW);
+  glBindBufferBase(GL_UNIFORM_BUFFER, 0, ubo_[uboIdx_]);
 }
 
-void Gfx::drawBatch(int mesh, Batch& b) {
-  if (b.m.empty() || b.base < 0) return;
+void Gfx::drawBatch(int mesh, const Batch& b, int from, int to) {
+  const int base = b.base[from], n = b.base[to + 1] - base;
+  if (n <= 0) return;
   const Mesh& ms = meshes_[mesh];
-  int n = (int)b.m.size();
-  rlSetUniform(lBase, &b.base, SHADER_UNIFORM_INT, 1);
-  int rb = mesh == rboxUnit_ ? 1 : 0;
-  rlSetUniform(lRB, &rb, SHADER_UNIFORM_INT, 1);
+  rlSetUniform(now_->base, &base, SHADER_UNIFORM_INT, 1);
+  int rb = mesh == rboxUnit_ || mesh == rboxLow_ ? 1 : 0;
+  rlSetUniform(now_->rb, &rb, SHADER_UNIFORM_INT, 1);
   rlEnableVertexArray(ms.vaoId);
-  if (ms.indices) rlDrawVertexArrayElementsInstanced(0, ms.triangleCount * 3, 0, n);
-  else rlDrawVertexArrayInstanced(0, ms.vertexCount, n);
-  rlDisableVertexArray();
+  rlDrawVertexArrayElementsInstanced(0, ms.triangleCount * 3, 0, n);
   drawCalls++; instances += n;
 }
 
@@ -569,39 +594,54 @@ void Gfx::stageInstances() {
       rlTextureParameters(t, RL_TEXTURE_WRAP_T, RL_TEXTURE_WRAP_CLAMP);
     }
   }
+  if (warm_ > 0) {                        // one speck of everything, so that the card's programs are all built while loading
+    warm_--;
+    for (int m = 0; m < (int)Mode::COUNT; m++) {
+      const int key = P_BOX * (int)Mode::COUNT + m; if (batches_.size() <= (size_t)key) batches_.resize((size_t)key + 1);
+      Batch& b = batches_[key]; if (!b.used) { b.used = true; used_.push_back(key); }
+      Matrix s{}; s.m13 = -500.f; b.m[m == (int)Mode::Foliage || m == (int)Mode::Glass ? S_VIEWF : S_BOTHF].push_back(s); b.m[S_BOTH].push_back(s);
+    }
+  }
   stage_.clear();
   const size_t cap = (size_t)INST_W / 4 * INST_H;
   for (int key : used_) {
     Batch& b = batches_[key];
-    if (stage_.size() + b.m.size() > cap) { b.base = -1; continue; }
-    b.base = (int)stage_.size();
-    for (const Matrix& m : b.m) {   // field-name order (m0..m15), like MatrixToFloatV
-      float16 f = MatrixToFloatV(m);
-      std::memcpy(&stage_.emplace_back(), f.v, sizeof(Matrix));
+    for (int s = 0; s < SHARES; s++) {
+      b.base[s] = (int)stage_.size();
+      if (stage_.size() + b.m[s].size() > cap) continue;
+      for (const Matrix& m : b.m[s]) {   // field-name order (m0..m15), like MatrixToFloatV
+        float16 f = MatrixToFloatV(m);
+        std::memcpy(&stage_.emplace_back(), f.v, sizeof(Matrix));
+      }
     }
+    b.base[SHARES] = (int)stage_.size();
   }
   int rows = (int)((stage_.size() + 511) / 512);
   if (rows == 0) rows = 1;
   stage_.resize((size_t)rows * 512);
-  instIdx_ = (instIdx_ + 1) % 4;
+  instIdx_ = (instIdx_ + 1) % INST_RING;
   rlUpdateTexture(instTex_[instIdx_], 0, 0, INST_W, rows, RL_PIXELFORMAT_UNCOMPRESSED_R32G32B32A32, stage_.data());
 }
 
 void Gfx::bindInstances() {
   rlActiveTextureSlot(1);
   rlEnableTexture(instTex_[instIdx_]);
-  int slot = 1;
-  rlSetUniform(lInst, &slot, SHADER_UNIFORM_INT, 1);
   rlActiveTextureSlot(2);
   glBindTexture(GL_TEXTURE_2D, shTex_);
   rlActiveTextureSlot(0);
 }
 
-void Gfx::drawModes(std::initializer_list<Mode> modes, int uniformMode, bool depthOnly) {
-  (void)depthOnly;
-  for (Mode m : modes) {
-    if (uniformMode >= 0) setMode(uniformMode); else setMode(shaderMode(m));
-    for (int key : used_) if (key % (int)Mode::COUNT == (int)m) drawBatch(key / (int)Mode::COUNT, batches_[key]);
+// the picture: first what can't dissolve (no discard: the card skips whatever is hidden), then the few pieces that may
+void Gfx::drawModes(std::initializer_list<Mode> modes, int as) {
+  for (Mode m : modes) for (int fade = 0; fade < 2; fade++) {
+    const int sm = as >= 0 ? as : shaderMode(m); if (!prog_[sm][fade].sh.id) continue;
+    bool any = false;
+    for (int key : used_) if (key % (int)Mode::COUNT == (int)m) {
+      const Batch& b = batches_[key]; const int from = fade ? S_BOTHF : S_BOTH, to = fade ? S_VIEWF : S_VIEW;
+      if (b.base[to + 1] <= b.base[from]) continue;
+      if (!any) { use(sm, fade); any = true; }
+      drawBatch(key / (int)Mode::COUNT, b, from, to);
+    }
   }
 }
 
@@ -638,13 +678,10 @@ void Gfx::shadowPass(V3 focus, V3 camFwd, int vw, int vh) {
   shadowValid_ = false;
   stageInstances();
   if (quality.shadowRes <= 0) return;
-  float R = shadowRange;
-  V3 L = nrm(light.sunDir);
-  V3 center = focus + V3{camFwd.x, 0, camFwd.z} * (R * 0.28f);
-  V3 up = std::fabs(L.y) > 0.95f ? V3{0, 0, 1} : V3{0, 1, 0};
-  V3 f = V3{-L.x, -L.y, -L.z};
-  V3 r = nrm(Vector3CrossProduct(f, up));
-  V3 u = Vector3CrossProduct(r, f);
+  const float R = shadowRange;
+  shadowFrame(focus, camFwd);
+  const V3 L = nrm(light.sunDir), r = shR_, u = shU_, up = std::fabs(L.y) > 0.95f ? V3{0, 0, 1} : V3{0, 1, 0};
+  V3 center = shCtr_;
   float texel = 2.f * R / (float)shRes_;
   float cx = Vector3DotProduct(center, r), cy = Vector3DotProduct(center, u);
   center = center + r * (std::floor(cx / texel) * texel - cx) + u * (std::floor(cy / texel) * texel - cy);
@@ -664,12 +701,14 @@ void Gfx::shadowPass(V3 focus, V3 camFwd, int vw, int vh) {
   glPolygonOffset(2.0f, 3.0f);
   glDisable(GL_CULL_FACE);
   glDisable(GL_BLEND);
-  rlEnableShader(scene_.id);
-  rlSetUniformMatrix(scene_.locs[SHADER_LOC_MATRIX_MVP], lightVP_);
+  uniforms(nullptr, 0, 0, lightVP_);
   bindInstances();
-  float tm = light.time;
-  rlSetUniform(lTime, &tm, SHADER_UNIFORM_FLOAT, 1);
-  drawModes({Mode::Toon, Mode::Soft, Mode::Lit}, 20);
+  use(20, false);
+  for (int key : used_) {
+    const Mode m = (Mode)(key % (int)Mode::COUNT); if (m != Mode::Toon && m != Mode::Soft && m != Mode::Lit) continue;
+    drawBatch(key / (int)Mode::COUNT, batches_[key], S_SHADOW, S_BOTH); drawBatch(key / (int)Mode::COUNT, batches_[key], S_BOTHF, S_BOTHF);
+  }
+  rlDisableVertexArray();
   rlDisableShader();
   glDisable(GL_POLYGON_OFFSET_FILL);
   glEnable(GL_CULL_FACE);
@@ -682,35 +721,30 @@ void Gfx::shadowPass(V3 focus, V3 camFwd, int vw, int vh) {
 void Gfx::flush(Camera3D cam, int vw, int vpH) {
   rlDrawRenderBatchActive();
   stageInstances();
-  rlEnableShader(scene_.id);
-  uniforms(cam, vw, vpH);
-  rlSetUniformMatrix(scene_.locs[SHADER_LOC_MATRIX_MVP], MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection()));
+  uniforms(&cam, vw, vpH, MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection()));
   bindInstances();
   // 0. backdrop: hills, clouds, sun (no depth, no fog)
   rlDisableDepthTest(); rlDisableDepthMask();
-  drawModes({Mode::SkyV, Mode::Sky}, -1);
+  drawModes({Mode::SkyV, Mode::Sky});
   rlEnableDepthTest(); rlEnableDepthMask();
   // 1. outlines (front faces culled so only the extruded back hull shows)
   rlSetCullFace(RL_CULL_FACE_FRONT);
-  setMode(10);
-  for (int key : used_) if (key % (int)Mode::COUNT == (int)Mode::Toon) drawBatch(key / (int)Mode::COUNT, batches_[key]);
-  setMode(11);
-  for (int key : used_) if (key % (int)Mode::COUNT == (int)Mode::Soft) drawBatch(key / (int)Mode::COUNT, batches_[key]);
+  drawModes({Mode::Toon}, 10); drawModes({Mode::Soft}, 11);
   rlSetCullFace(RL_CULL_FACE_BACK);
   // 2. fills
-  drawModes({Mode::Toon, Mode::Soft, Mode::VColor, Mode::Lit}, -1);
+  drawModes({Mode::Toon, Mode::Soft, Mode::VColor, Mode::Lit});
   rlDisableBackfaceCulling();
-  drawModes({Mode::Foliage}, -1);
+  drawModes({Mode::Foliage});
   // 3. soft shadows and transparent effects (no depth writes)
   rlDisableDepthMask();
   rlSetBlendMode(RL_BLEND_ALPHA);
-  drawModes({Mode::Shadow, Mode::Glow, Mode::Alpha, Mode::Glass}, -1);
+  drawModes({Mode::Shadow, Mode::Glow, Mode::Alpha, Mode::Glass});
   rlSetBlendMode(RL_BLEND_ADDITIVE);
-  drawModes({Mode::Add}, -1);
+  drawModes({Mode::Add});
   rlSetBlendMode(RL_BLEND_ALPHA);
   rlEnableBackfaceCulling();
   rlEnableDepthMask();
-  rlDisableShader();
+  rlDisableVertexArray(); rlDisableShader();
   rlActiveTextureSlot(0);
 }
 
@@ -724,6 +758,7 @@ RenderTexture2D Target::rt() const {
 }
 
 Target Gfx::makeTarget(int w, int h, bool wantHdr, int samples) {
+  warm_ = 2;
   Target t; t.w = w; t.h = h; t.hdr = wantHdr;
   if (samples > 0) { GLint mx = 0; glGetIntegerv(GL_MAX_SAMPLES, &mx); samples = std::min<int>(samples, mx); }
   t.samples = samples;
@@ -793,21 +828,29 @@ void Gfx::toScreen() {
   rlMatrixMode(RL_PROJECTION); rlLoadIdentity(); rlOrtho(0, outW_, outH_, 0, 0.0, 1.0); rlMatrixMode(RL_MODELVIEW); rlLoadIdentity();
 }
 
+// Every post step is one triangle without a vertex buffer. (Drawn through raylib's batch each of them refilled the same buffer, which
+// cut the frame into some thirty pieces; the driver only lets a few of those wait, so the processor stood still until the card was done.)
+void Gfx::fullPass(const Shader& sh, unsigned tex, const Target& dst) {
+  glBindFramebuffer(GL_FRAMEBUFFER, dst.fbo); glViewport(0, 0, dst.w, dst.h);
+  rlEnableShader(sh.id);
+  rlActiveTextureSlot(0); glBindTexture(GL_TEXTURE_2D, tex);
+  glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
 void Gfx::blurPass(Target& src, Target& dst, V2 dir) {
-  BeginTextureMode(dst.rt());
-  BeginShaderMode(blurShader_);
   float d[2] = {dir.x / (float)src.w, dir.y / (float)src.h};
-  SetShaderValue(blurShader_, blDir, d, SHADER_UNIFORM_VEC2);
-  Texture2D tex{src.color, src.w, src.h, 1, 7};
-  DrawTexturePro(tex, Rectangle{0, 0, (float)src.w, -(float)src.h}, Rectangle{0, 0, (float)dst.w, (float)dst.h}, Vector2{0, 0}, 0.f, WHITE);
-  EndShaderMode();
-  EndTextureMode();
+  rlEnableShader(blurShader_.id); rlSetUniform(blDir, d, SHADER_UNIFORM_VEC2, 1);
+  fullPass(blurShader_, src.color, dst);
 }
 
 void Gfx::drawTargetToScreen(const Target& t, Rectangle dst, float flash, float damage, float desat, int slot) {
   if (postHook) { postHook(*this, t, dst); return; }
   const Light& L = light;
   slot = std::clamp(slot, 0, 1);
+  rlDrawRenderBatchActive();
+  GLint vp[4]; glGetIntegerv(GL_VIEWPORT, vp);            // the window's, set by EndTextureMode
+  glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST);
+  glBindVertexArray(fullVao_);
   bool doBloom = quality.bloom && L.bloom > 0.f;
   Bloom& B = bloom_[slot];
   if (doBloom) {
@@ -821,15 +864,9 @@ void Gfx::drawTargetToScreen(const Target& t, Rectangle dst, float flash, float 
       B.w = t.w; B.h = t.h;
     }
     auto down = [&](unsigned srcTex, int sw, int sh, Target& d, float thr) {
-      BeginTextureMode(d.rt());
-      BeginShaderMode(brightShader_);
       float tx[2] = {1.f / sw, 1.f / sh};
-      SetShaderValue(brightShader_, bTexel, tx, SHADER_UNIFORM_VEC2);
-      SetShaderValue(brightShader_, bThresh, &thr, SHADER_UNIFORM_FLOAT);
-      Texture2D tex{srcTex, sw, sh, 1, 7};
-      DrawTexturePro(tex, Rectangle{0, 0, (float)sw, -(float)sh}, Rectangle{0, 0, (float)d.w, (float)d.h}, Vector2{0, 0}, 0.f, WHITE);
-      EndShaderMode();
-      EndTextureMode();
+      rlEnableShader(brightShader_.id); rlSetUniform(bTexel, tx, SHADER_UNIFORM_VEC2, 1); rlSetUniform(bThresh, &thr, SHADER_UNIFORM_FLOAT, 1);
+      fullPass(brightShader_, srcTex, d);
     };
     down(t.color, t.w, t.h, B.half, L.bloomThreshold);
     down(B.half.color, B.half.w, B.half.h, B.quarter, 0.f);
@@ -839,7 +876,8 @@ void Gfx::drawTargetToScreen(const Target& t, Rectangle dst, float flash, float 
     blurPass(B.eighth, B.eighthB, V2{2.5f, 0}); blurPass(B.eighthB, B.eighth, V2{0, 2.5f});
   }
   gpuMark("bloom");
-  toScreen();
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  if (out_.fbo) { toScreen(); vp[0] = vp[1] = 0; vp[2] = out_.w; vp[3] = out_.h; }
   float vig = L.vignette;
   float bl = doBloom ? L.bloom : 0.f;
   float ss = (quality.ssao ? 1.f : 0.f) * 0.85f;
@@ -861,15 +899,19 @@ void Gfx::drawTargetToScreen(const Target& t, Rectangle dst, float flash, float 
   SetShaderValue(postShader, pTime, &L.time, SHADER_UNIFORM_FLOAT);
   float res[2] = {(float)t.w, (float)t.h};
   SetShaderValue(postShader, pRes, res, SHADER_UNIFORM_VEC2);
-  BeginShaderMode(postShader);
-  Texture2D b1{doBloom ? B.quarter.color : t.color, 1, 1, 1, 7}, b2{doBloom ? B.eighth.color : t.color, 1, 1, 1, 7}, dp{t.depth, 1, 1, 1, 7};
-  SetShaderValueTexture(postShader, pTex1, b1);
-  SetShaderValueTexture(postShader, pTex2, b2);
-  SetShaderValueTexture(postShader, pTex3, dp);
-  Texture2D tex{t.color, t.w, t.h, 1, 7};
-  DrawTexturePro(tex, Rectangle{0, 0, (float)t.w, -(float)t.h}, dst, Vector2{0, 0}, 0.f, WHITE);
-  EndShaderMode();
-  rlDrawRenderBatchActive();
+  const unsigned in[4] = {t.color, doBloom ? B.quarter.color : t.color, doBloom ? B.eighth.color : t.color, t.depth};
+  for (int i = 0; i < 4; i++) { glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, in[i]); }
+  // the part of the window this view fills, in pixels from the bottom
+  const float kx = vp[2] / (float)(out_.fbo ? outW_ : GetScreenWidth()), ky = vp[3] / (float)(out_.fbo ? outH_ : GetScreenHeight());
+  const int x0 = (int)std::lround(dst.x * kx), x1 = (int)std::lround((dst.x + dst.width) * kx), y0 = (int)std::lround(dst.y * ky), y1 = (int)std::lround((dst.y + dst.height) * ky);
+  glViewport(vp[0] + x0, vp[1] + vp[3] - y1, x1 - x0, y1 - y0);
+  rlEnableShader(postShader.id);
+  glBindVertexArray(fullVao_);
+  glDrawArrays(GL_TRIANGLES, 0, 3);
+  glBindVertexArray(0); rlDisableShader();
+  for (int i = 3; i >= 0; i--) { glActiveTexture(GL_TEXTURE0 + i); glBindTexture(GL_TEXTURE_2D, 0); }
+  glViewport(vp[0], vp[1], vp[2], vp[3]);
+  glEnable(GL_BLEND);
   gpuMark("post");
 }
 

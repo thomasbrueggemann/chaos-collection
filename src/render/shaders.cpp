@@ -4,8 +4,43 @@
 
 namespace cc {
 
+// What every scene program needs to know about this view: one buffer, filled once per view. uMode (see Mode in gfx.hpp; 10/11 outline
+// toon/soft, 20 shadow depth) is a constant of each program, and only the FADE programs may throw pixels away: an Apple graphics card
+// skips hidden surfaces only as long as a shader has no `discard`, and most of the picture is hidden surfaces.
+const char* kSceneHead = R"GLSL(
+layout(std140) uniform Frame {
+  mat4 mvp;                 // view * projection (model is per instance); light view-projection in the shadow pass
+  mat4 uLightVP;
+  vec4 uFS[8];              // whole-object fade volumes (trees and bushes between the camera and the player)
+  vec4 uLP[12];
+  vec4 uLC[12];
+  vec4 F[11];
+};
+#define uSunDir F[0].xyz
+#define uTime F[0].w
+#define uSunCol F[1].xyz
+#define uRim F[1].w
+#define uAmbSky F[2].xyz
+#define uWet F[2].w
+#define uAmbGround F[3].xyz
+#define uGlowK F[3].w
+#define uFogCol F[4].xyz
+#define uShadowOn F[4].w
+#define uCam F[5].xyz
+#define uShadowSoft F[5].w
+#define uRimCol F[6].xyz
+#define uFadeR F[6].w
+#define uTint F[7].xyz
+#define uOutlinePx F[7].w
+#define uFocus F[8].xyz
+#define uNL int(F[8].w)
+#define uFogRange F[9].xy
+#define uViewport F[9].zw
+#define uWind F[10].xy
+#define uNFS int(F[10].z)
+)GLSL";
+
 const char* kSceneVs = R"GLSL(
-#version 330
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec3 vertexNormal;
@@ -13,12 +48,6 @@ in vec4 vertexColor;
 uniform sampler2D uInst;    // all instance matrices of this view: 4 RGBA32F texels per instance
 uniform int uBase;
 uniform int uRB;            // 1 while drawing the shared rounded-box mesh (bevel radius packed in extra)
-uniform mat4 mvp;           // view * projection (model is per instance); light view-projection in the shadow pass
-uniform int uMode;          // see Mode in gfx.hpp. 10/11 outline toon/soft, 20 shadow depth
-uniform float uOutlinePx;
-uniform vec2 uViewport;
-uniform float uTime;
-uniform vec2 uWind;
 out vec3 vN;
 out vec3 vW;
 out vec3 vCol;
@@ -54,6 +83,9 @@ void main() {
     wp = vec4(M[3].xyz + R * lp, 1.0);
     vpos = lp / S;
   }
+#if uMode == 20
+  gl_Position = mvp * wp;     // depth only: nothing else is looked at
+#else
   if (uMode == 12) {         // wind in grass tufts: bend grows with height above the root
     float h = vertexPosition.y;
     float ph = dot(M[3].xz, vec2(0.71, 0.93)) + uTime * 2.3;
@@ -83,11 +115,14 @@ void main() {
     clip.z += 0.0008 * clip.w;
   }
   gl_Position = clip;
+#endif
 }
 )GLSL";
 
 const char* kSceneFs = R"GLSL(
-#version 330
+#if uMode == 20
+void main() {}
+#else
 in vec3 vN;
 in vec3 vW;
 in vec3 vCol;
@@ -97,32 +132,7 @@ in vec4 vVC;
 in vec3 vLocal;
 in vec3 vNL;
 in float vDepth;
-uniform int uMode;
-uniform vec3 uSunDir;
-uniform vec3 uSunCol;
-uniform vec3 uAmbSky;
-uniform vec3 uAmbGround;
-uniform vec3 uFogCol;
-uniform vec2 uFogRange;
-uniform vec3 uCam;
-uniform float uRim;
-uniform vec3 uRimCol;
-uniform float uTime;
-uniform float uWet;
-uniform vec3 uTint;
-uniform float uGlowK;
-uniform vec2 uWind;
 uniform sampler2DShadow uShadow;
-uniform mat4 uLightVP;
-uniform float uShadowOn;
-uniform float uShadowSoft;
-uniform vec4 uLP[12];
-uniform vec4 uLC[12];
-uniform int uNL;
-uniform vec3 uFocus;
-uniform float uFadeR;
-uniform vec4 uFS[8];      // whole-object fade volumes (trees and bushes between the camera and the player)
-uniform int uNFS;
 out vec4 fragColor;
 
 // ---------------------------------------------------------------- noise
@@ -378,11 +388,10 @@ void shade() {
   float ex4 = floor(vExtra * 0.25 + 0.001);
   int mat = int(ex4);
   float flash = clamp(vExtra - ex4 * 4.0, 0.0, 1.0);
-  if (uMode == 20) { fragColor = vec4(1.0); return; }
-  if (uMode == 0 || uMode == 1 || uMode == 7 || uMode == 10 || uMode == 11 || uMode == 12 || uMode == 13) {
-    float vis = fadeVis();
-    if (vis < 0.999 && vis < ign(gl_FragCoord.xy)) { gKill = true; return; }
-  }
+#ifdef FADE
+  float vis = fadeVis();
+  if (vis < 0.999 && vis < ign(gl_FragCoord.xy)) { gKill = true; return; }
+#endif
   if (uMode == 10 || uMode == 11) {
     // outline: dark ink tinted by the base colour so it stays friendly, melting into haze at distance
     vec3 ink = vCol * 0.2 + vec3(0.03, 0.02, 0.06);
@@ -421,7 +430,7 @@ void shade() {
   if (uMode == 13) {                      // translucent lit glass / decals: alpha in extra, shaded by the normal
     vec3 N = normalize(vN);
     vec3 V = normalize(uCam - vW);
-    float fr = pow(1.0 - abs(dot(N, V)), 2.5);
+    float fr = pow(max(1.0 - abs(dot(N, V)), 0.0), 2.5);   // rounding can make it negative, and a pixel that is no number blooms over the whole street
     vec3 refl = envSky(reflect(-V, N));
     vec3 c = mix(vCol, refl, 0.25 + 0.6 * fr);
     float streak = smoothstep(0.05, 0.0, abs(fract((vLocal.x * 0.8 + vLocal.y * 0.7) * 0.8) - 0.35) - 0.06);
@@ -536,18 +545,19 @@ void shade() {
   fragColor = vec4(fogIt(lit), 1.0);
 }
 
+#ifdef FADE
 void main() { shade(); if (gKill) discard; }
+#else
+void main() { shade(); }
+#endif
+#endif
 )GLSL";
 
+// one triangle that covers the whole target, made from the vertex number: no vertex buffer to fill
 const char* kPostVs = R"GLSL(
 #version 330
-in vec3 vertexPosition;
-in vec2 vertexTexCoord;
-in vec4 vertexColor;
-uniform mat4 mvp;
 out vec2 fragTexCoord;
-out vec4 fragColor;
-void main() { fragTexCoord = vertexTexCoord; fragColor = vertexColor; gl_Position = mvp * vec4(vertexPosition, 1.0); }
+void main() { vec2 p = vec2((gl_VertexID & 1) * 4 - 1, (gl_VertexID & 2) * 2 - 1); fragTexCoord = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }
 )GLSL";
 
 // bright pass + downsample (also used as plain downsample with threshold 0)
@@ -591,7 +601,6 @@ void main() {
 const char* kPostFs = R"GLSL(
 #version 330
 in vec2 fragTexCoord;
-in vec4 fragColor;
 uniform sampler2D texture0;   // HDR scene
 uniform sampler2D texture1;   // bloom (near)
 uniform sampler2D texture2;   // bloom (wide)

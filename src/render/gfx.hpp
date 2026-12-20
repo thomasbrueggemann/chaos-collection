@@ -141,6 +141,10 @@ class Gfx {
   void clearBatches();
   void beginFrame();
   int drawCalls = 0, instances = 0;
+  // Additive effects (Mode::Add: rain, lamp halos, sparkles, hearts). They have never been on the screen: rlSetBlendMode left the old code
+  // without a shader program. Everything was tuned by eye without them and lamps at night glare with them, so they stay off until somebody
+  // tunes them; CC_ADDITIVE=1 shows them.
+  bool additive = false;
   // hooks for later graphics passes
   std::function<void(Gfx&, Camera3D, const Target&)> shadowPassHook;
   std::function<void(Gfx&, const Target&, Rectangle dst)> postHook;
@@ -162,29 +166,37 @@ class Gfx {
 
  private:
   Target out_; int outW_ = 0, outH_ = 0;
+  void fullPass(const Shader& sh, unsigned tex, const Target& dst);   // one post step: the whole of `dst` from `tex`
+  unsigned fullVao_ = 0;
   static constexpr int INST_W = 2048, INST_H = 128;   // 65536 instances per view
-  unsigned instTex_[4] = {0, 0, 0, 0};
+  static constexpr int INST_RING = 8;                 // four frames of two views: never write what the card still reads
+  unsigned instTex_[INST_RING] = {};
   int instIdx_ = 0;
   std::vector<Matrix> stage_;
-  int lBase = -1, lInst = -1, lRB = -1;
-  Shader scene_{};
+  // one program per mode, with and without see-through pixels
+  struct Prog { Shader sh{}; int base = -1, rb = -1; };
+  static constexpr int PROGS = 21;
+  Prog prog_[PROGS][2]; const Prog* now_ = nullptr;
+  unsigned ubo_[INST_RING] = {}; int uboIdx_ = 0;
+  bool loadProg(int mode, bool fade);
+  int warm_ = 0;                                      // the next views use every program once, so none is compiled in mid-game
   Shader brightShader_{}, blurShader_{};
-  Material mat_{};
-  int lMode = -1, lSunDir = -1, lSunCol = -1, lAmbSky = -1, lAmbGround = -1, lFogCol = -1, lFogRange = -1, lCam = -1, lRim = -1, lRimCol = -1,
-      lOutline = -1, lViewport = -1, lTime = -1, lWet = -1, lTint = -1, lGlowK = -1, lWind = -1, lShadow = -1, lLightVP = -1, lShadowOn = -1,
-      lShadowSoft = -1, lLP = -1, lLC = -1, lNL = -1, lFocus = -1, lFadeR = -1, lFS = -1, lNFS = -1;
   int pExposure = -1, pSat = -1, pCon = -1, pVig = -1, pTint = -1, pFlash = -1, pRes = -1, pDesat = -1, pLift = -1, pGain = -1, pBloom = -1,
-      pSsao = -1, pNearFar = -1, pTime = -1, pTex1 = -1, pTex2 = -1, pTex3 = -1;
+      pSsao = -1, pNearFar = -1, pTime = -1;
   int bThresh = -1, bTexel = -1, blDir = -1;
   std::vector<Mesh> meshes_;
   struct Bound { V3 c{}; float r = 0; bool ready = false; };
   std::vector<Bound> bounds_;
   const Bound& boundOf(int mesh);
   bool cullOn_ = false; V3 cullCam_{}; float cullK_ = 0, cullMargin_ = 0; float cullPl_[6][4] = {};
-  std::map<int, int> rboxCache_;
+  V3 shCtr_{}, shR_{}, shU_{}; void shadowFrame(V3 focus, V3 camFwd); float fadeDist(V3 w) const;
+  int lod_[P_BUILTIN_COUNT][2] = {}, rboxLow_ = -1;   // the same shapes with fewer corners, for when they are small on the screen
   int rboxUnit_ = -1;
   static constexpr int kRBoxVirt = 1 << 24;
-  struct Batch { std::vector<Matrix> m; int base = -1; };
+  // Instances of one mesh and mode, sorted by who needs them, so that every pass draws one run: the sun's map S_SHADOW..S_BOTH (and
+  // S_BOTHF), the picture S_BOTH..S_VIEW, and the pieces that may dissolve in front of the player S_BOTHF..S_VIEWF.
+  enum Share { S_SHADOW, S_BOTH, S_VIEW, S_BOTHF, S_VIEWF, SHARES };
+  struct Batch { std::vector<Matrix> m[SHARES]; int base[SHARES + 1] = {}; bool used = false; };
   std::vector<Batch> batches_;   // index = mesh * MODES + mode
   std::vector<int> used_;
   bool staged_ = false;
@@ -196,12 +208,12 @@ class Gfx {
   struct Bloom { Target half, quarter, quarterB, eighth, eighthB; int w = 0, h = 0; };
   Bloom bloom_[2];
   void ensureShadow();
-  void setMode(int m);
-  void uniforms(Camera3D cam, int w, int h);
-  void drawBatch(int mesh, Batch& b);
+  void use(int mode, bool fade);
+  void uniforms(const Camera3D* cam, int w, int h, const Matrix& mvp);
+  void drawBatch(int mesh, const Batch& b, int from, int to);
   void stageInstances();
   void bindInstances();
-  void drawModes(std::initializer_list<Mode> modes, int uniformMode, bool depthOnly = false);
+  void drawModes(std::initializer_list<Mode> modes, int as = -1);
   void blurPass(Target& src, Target& dst, V2 dir);
 };
 
