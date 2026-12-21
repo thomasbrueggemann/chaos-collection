@@ -20,7 +20,7 @@ Xf inverse(const Xf& a) {
 static bool leafy(UpKind k) { return upLeafy(k); }
 // how it is carried: size, sideways tilt (to the right), backward tilt, height of the hands, quarter turn (a car goes crosswise)
 struct Hold { float s, side, back, hand, turn; };
-static Hold hold(UpKind k) {
+static Hold holdOf(UpKind k) {
   switch (k) {
     case UpKind::Tree: case UpKind::Pine: return {0.78f, 1.08f, 0, 2.02f, 0};
     case UpKind::Lamp: return {0.9f, 1.5f, 0, 1.86f, 0};
@@ -28,17 +28,21 @@ static Hold hold(UpKind k) {
     case UpKind::Bush: return {0.9f, 0.1f, 0, 2.0f, 0};
     case UpKind::Car: return {0.85f, 0, -0.16f, 1.95f, 1.5708f};
     case UpKind::Shed: return {0.85f, 0, -0.06f, 1.98f, 0};
+    case UpKind::Stuff: return {0.9f, 0.1f, 0, 2.02f, 0};
+    case UpKind::Big: return {0.7f, 0, -0.06f, 1.98f, 0};
+    case UpKind::Tower: return {0.4f, 0, -0.05f, 2.0f, 0};
     default: return {0.46f, 0, -0.05f, 2.0f, 3.1416f};      // a house, front door towards whoever looks from behind
   }
 }
+static Hold hold(const UpThing& u) { Hold h = holdOf(u.k); if (u.carry > 0) h.s = u.carry; return h; }
 constexpr float kSwallow = -1.12f;
-static bool flatEater(UpKind k) { return upBig(k) || k == UpKind::Bush; }            // goes in upright instead of roots first
+static bool flatEater(UpKind k) { return upBig(k) || k == UpKind::Bush || k == UpKind::Stuff; }            // goes in upright instead of roots first
 static Xf toward(float yaw, float ang) { return Xf::RY(yaw) * Xf::RX(ang) * Xf::RY(-yaw); }   // leans the top towards `yaw`
 static float restTilt(UpKind k) { return k == UpKind::Tree || k == UpKind::Pine ? 1.02f : (k == UpKind::Lamp || k == UpKind::Sign ? 1.5f : (k == UpKind::House ? 0.05f : 0.f)); }
 
 // foot of the thing -> world, upright = identity rotation in its own frame
 static Xf thingXf(const Game& g, const UpThing& u, float time) {
-  const Hold h = hold(u.k); const bool big = upBig(u.k), house = u.k == UpKind::House;
+  const Hold h = hold(u); const bool big = upBig(u.k), house = u.k == UpKind::House;
   switch (u.st) {
     case UpSt::Strain: {
       const float pr = sat(u.prog), jerk = std::fabs(std::sin(time * (7.f + pr * 6.f))), tr = std::sin(time * 41.f) * (house ? 0.004f : 0.012f) * (0.3f + pr), m = house ? 0.22f : (big ? 0.5f : 1.f);
@@ -66,7 +70,7 @@ static Xf thingXf(const Game& g, const UpThing& u, float time) {
       }
       return Xf::T(u.pos) * Xf::RY(u.lie) * Xf::RX(lerpf(0.2f, restTilt(u.k), k * k)) * Xf::RY(u.yaw0 + (big ? h.turn : 0.f)) * Xf::S(h.s);
     }
-    case UpSt::Rest: return Xf::T(u.pos + V3{0, leafy(u.k) ? 0.1f : (big ? 0.f : 0.2f), 0}) * Xf::RY(u.lie) * Xf::RX(restTilt(u.k) + u.wob * 0.1f) * Xf::RY(u.yaw0 + (big ? h.turn : 0.f)) * Xf::S(h.s);
+    case UpSt::Rest: return Xf::T(u.pos + V3{0, leafy(u.k) ? 0.1f : (big || u.k == UpKind::Stuff ? 0.f : 0.2f), 0}) * Xf::RY(u.lie) * Xf::RX(restTilt(u.k) + u.wob * 0.1f) * Xf::RY(u.yaw0 + (big ? h.turn : 0.f)) * Xf::S(h.s);
     default: {   // in the mouth: three bites make it shorter and thinner
       const float gt = u.t / upDef(u.k).gulp; float eat = 0; for (float at : {0.24f, 0.5f, 0.76f}) eat += smooth((gt - at) / 0.08f) / 3.f;
       const float chew = std::sin(time * 26.f) * 0.06f; const V3 m = g.hopperMouth(), f = fwdFromYaw(g.tr.yaw);
@@ -81,7 +85,7 @@ static Xf thingXf(const Game& g, const UpThing& u, float time) {
 }
 
 bool uprootLampPos(const Game& g, const UpThing& u, V3& out) {
-  if (u.k != UpKind::Lamp || u.st == UpSt::Done || u.st == UpSt::Gulp) return false;
+  if (u.k != UpKind::Lamp || u.st == UpSt::Done || u.st == UpSt::Gulp || g.world.props[u.idx].kind != PropKind::Lamp) return false;
   out = thingXf(g, u, g.t).apply(V3{1.05f, 4.0f, 0}); out.y = std::max(out.y, 0.6f); return true;
 }
 
@@ -116,6 +120,11 @@ static void drawNest(DrawCtx& c, const Xf& f) {
 static void drawUnderside(DrawCtx& c, const Xf& f, UpKind k, float sc, int seed) {
   if (k == UpKind::Car) {      // oil drips, a bent exhaust
     for (int i = 0; i < 3; i++) { const float t = std::fmod(c.time * 1.3f + i * 0.33f, 1.f); const V3 p = f.apply(V3{0.3f - i * 0.3f, 0.2f, 0.6f - i * 0.8f}); c.g.add(P_SPHERE, Xf::T(p.x, p.y - t * t * 1.9f, p.z) * Xf::S(0.11f, 0.18f, 0.11f), C(40, 34, 38), Mode::Toon); }
+    return;
+  }
+  if (k == UpKind::Stuff || k == UpKind::Big || k == UpKind::Tower) {      // a few clods that still hold on
+    const float r = k == UpKind::Stuff ? 0.18f : 0.7f, s = k == UpKind::Stuff ? 0.2f : 0.45f;
+    for (int i = 0; i < 5; i++) { const float a = i * 1.257f + seed; c.g.add(P_SPHERE, f * Xf::T(std::cos(a) * r, -0.05f, std::sin(a) * r) * Xf::S(s * (0.7f + 0.5f * h01(i + seed))), i % 2 ? kDirt : kDirt2, Mode::Toon); }
     return;
   }
   if (k == UpKind::Shed) { for (int i = 0; i < 4; i++) c.g.add(P_BOX, f * Xf::T(-0.9f + i * 0.6f, -0.06f, 0) * Xf::S(0.3f, 0.1f, 2.2f), C(140, 96, 60), Mode::Toon, exOf(0, MAT_WOOD)); return; }
@@ -163,30 +172,33 @@ static void drawLiftedHouse(DrawCtx& c, const Lot& l, int li, const Mood& m, con
 }
 
 static void drawThing(DrawCtx& c, const Game& g, const UpThing& u, const Mood& m) {
+  const PropKind p0 = u.idx < UP_LOT ? g.world.props[u.idx].kind : PropKind::COUNT;
   const Xf f = thingXf(g, u, c.time); UpSpot q; if (!upSpot(g.world, u.idx, q)) return; const float sc = q.scale;
   if (u.k == UpKind::House) drawLiftedHouse(c, g.world.lots[u.idx - UP_LOT], u.idx - UP_LOT, m, f);
   else {
     const Prop& p = g.world.props[u.idx];
     c.g.pre = Gfx::Pre{}; c.g.pre.on = true; c.g.pre.flat = u.st != UpSt::Strain; c.g.pre.xf = f * inverse(Xf::T(p.pos) * Xf::RY(p.yaw));
+    const V3 cam = c.cam; if (u.st != UpSt::Strain) c.cam = inverse(c.g.pre.xf).apply(cam);      // how much detail: by where it is now, not where it stood
     drawProp(c, p, m);
-    c.g.pre.on = false;
+    c.cam = cam; c.g.pre.on = false;
   }
   const int seed = u.idx % 1000;
-  if (u.st == UpSt::Strain) {      // the ground bulges and cracks around it
+  if (u.st == UpSt::Strain && !q.rooted) {}      // it only stood there: nothing to crack
+  else if (u.st == UpSt::Strain) {      // the ground bulges and cracks around it
     const float pr = sat(u.prog); const int n = q.box ? (u.k == UpKind::House ? 34 : 16) : 9;
     for (int i = 0; i < n; i++) {
       V3 at; float big = 1.f;
       if (q.box) { const float a = i * TAU_F / n, cx = std::cos(a), cz = std::sin(a), k = 1.f / std::max(std::fabs(cx), std::fabs(cz)); at = toWorld(V3{cx * k * (q.hx + 0.2f), 0, cz * k * (q.hz + 0.2f)}, u.root, u.yaw0); big = u.k == UpKind::House ? 2.2f : 1.f; }
-      else { const float a = i * 0.7f + seed, r = (leafy(u.k) && u.k != UpKind::Bush ? 0.75f * sc : 0.45f) + 0.25f * pr; at = u.root + V3{std::cos(a) * r, 0, std::sin(a) * r}; }
+      else { const float a = i * 0.7f + seed, r = (leafy(u.k) && u.k != UpKind::Bush ? 0.75f * sc : std::max(0.45f, upBig(u.k) ? q.r : 0.f)) + 0.25f * pr; at = u.root + V3{std::cos(a) * r, 0, std::sin(a) * r}; }
       c.g.add(P_SPHERE, Xf::T(at.x, -0.05f + 0.16f * pr * big, at.z) * Xf::S((0.3f + 0.3f * h01(i + seed)) * (0.4f + pr) * big), i % 2 ? kDirt : kDirt2, Mode::Toon);
     }
-    if (pr > 0.35f && !upBig(u.k)) drawUnderside(c, f, u.k, sc * 0.9f, seed);
+    if (pr > 0.35f && !upBig(u.k)) drawUnderside(c, f, u.k, sc * (u.mul < 0.5f ? 0.3f : 0.9f), seed);
   } else if (u.st != UpSt::Gulp) {
-    if (u.st != UpSt::Rest || !upBig(u.k)) drawUnderside(c, f, u.k, sc, seed);
+    if (q.rooted && (u.st != UpSt::Rest || !(upBig(u.k) || u.k == UpKind::Stuff))) drawUnderside(c, f, u.k, u.mul < 0.5f ? sc * 0.35f : sc, seed);
     const float w = u.k == UpKind::House ? 5.5f : (upBig(u.k) ? 3.f : 1.6f);
     c.g.add(P_DISC, Xf::T(f.t.x, 0.035f, f.t.z) * Xf::S(w, 1, w), C(0, 0, 0), Mode::Shadow, 0.35f);
   }
-  if ((u.k == UpKind::Tree || u.k == UpKind::Pine) && u.st != UpSt::Gulp) {      // somebody lives up there
+  if ((u.k == UpKind::Tree || u.k == UpKind::Pine) && u.st != UpSt::Gulp && p0 != PropKind::Palm) {      // somebody lives up there
     const V3 top = f.apply(V3{0, (u.k == UpKind::Pine ? 7.3f : 5.9f) * sc, 0});
     const Xf n = Xf::T(top) * Xf::RY(u.yaw + seed) * Xf::RZ(u.wob * 0.4f); drawNest(c, n); drawBird(c, n * Xf::T(0, 0.15f, 0), seed, true);
   }
@@ -246,10 +258,21 @@ static void drawFoundations(DrawCtx& c, const Game& g, const Lot& l, int li, con
   for (const UpTent& t : g.up.tents) if (t.lot == li) drawFamily(c, g, t, l, m);
 }
 
-static void drawHole(DrawCtx& c, const Prop& p, int idx, bool bare) {
+static void drawHole(DrawCtx& c, const World& w, const Prop& p, int idx, bool bare) {
   if (p.kind == PropKind::Car || p.kind == PropKind::Shed) { drawUnderBig(c, p, idx, bare); return; }
-  const bool sign = p.kind == PropKind::Sign, bush = p.kind == PropKind::Bush;
-  const V3 o = p.pos; const bool lamp = p.kind == PropKind::Lamp; const float R = lamp ? 0.62f : (sign ? 0.36f : (bush ? 0.7f : 0.95f) * p.scale);
+  UpSpot sp; if (!upSpot(w, idx, sp) || !sp.rooted) return;
+  if (sp.k == UpKind::Stuff || sp.k == UpKind::Big || sp.k == UpKind::Tower || (sp.k == UpKind::Bush && sp.mul < 0.5f)) {      // a patch of loose earth
+    const float R = sp.k == UpKind::Stuff || sp.k == UpKind::Bush ? 0.42f : std::max(0.9f, sp.r * 0.95f);
+    c.g.add(P_DISC, Xf::T(p.pos.x, 0.05f, p.pos.z) * Xf::S(R * 2.4f, 1, R * 2.4f), kDirt2, Mode::Lit);
+    for (int i = 0; i < 9; i++) { const float a = i * 0.698f + idx, s = std::min(0.5f, R * (0.3f + 0.25f * h01(idx * 7 + i))); c.g.add(P_SPHERE, Xf::T(p.pos.x + std::cos(a) * R, s * 0.15f, p.pos.z + std::sin(a) * R) * Xf::S(s * 1.2f, s * 0.7f, s), i % 2 ? kDirt : kDirt2, Mode::Toon); }
+    if (p.kind == PropKind::Hydrant) for (int i = 0; i < 14; i++) {      // the pipe is still on
+      const float t = std::fmod(c.time * 1.1f + i / 14.f, 1.f), a = i * 2.4f;
+      c.g.add(P_SPHERE, Xf::T(p.pos.x + std::cos(a) * t * 0.8f, 0.2f + 3.f * t - 3.2f * t * t, p.pos.z + std::sin(a) * t * 0.8f) * Xf::S(0.17f), C(140, 200, 255), Mode::Soft);
+    }
+    return;
+  }
+  const bool sign = p.kind == PropKind::Sign, bush = sp.k == UpKind::Bush;
+  const V3 o = p.pos; const bool lamp = sp.k == UpKind::Lamp; const float R = lamp ? 0.62f : (sign ? 0.36f : (bush ? 0.7f : 0.95f) * p.scale);
   c.g.add(P_DISC, Xf::T(o.x, 0.05f, o.z) * Xf::S(R * 2.5f, 1, R * 2.5f), kDirt2, Mode::Lit);
   c.g.add(P_DISC, Xf::T(o.x, 0.075f, o.z) * Xf::S(R * 1.6f, 1, R * 1.6f), kHole, Mode::Lit);
   for (int i = 0; i < 11; i++) {
@@ -373,7 +396,7 @@ bool drawStreetSign(DrawCtx& c, const Prop& p) {
 void drawUprooted(DrawCtx& c, const Game& g, const Mood& m) {
   if (!g.up.used()) return;
   for (const UpThing& u : g.up.things) if (u.st != UpSt::Done && distXZ(u.pos, c.cam) < 85.f) drawThing(c, g, u, m);
-  for (int i = 0; i < (int)g.world.props.size(); i++) if (g.world.props[i].gone == 2 && distXZ(g.world.props[i].pos, c.cam) < 70.f) drawHole(c, g.world.props[i], i, g.sec.sceneOf(i) >= 0);
+  for (int i = 0; i < (int)g.world.props.size(); i++) if (g.world.props[i].gone == 2 && distXZ(g.world.props[i].pos, c.cam) < 70.f) drawHole(c, g.world, g.world.props[i], i, g.sec.sceneOf(i) >= 0);
   for (int i = 0; i < (int)g.world.lots.size(); i++) if (g.world.lots[i].gone == 2 && distXZ(g.world.lots[i].center, c.cam) < 100.f) drawFoundations(c, g, g.world.lots[i], i, m);
   for (const UpThing& u : g.up.things) if (u.st == UpSt::Strain && u.k == UpKind::House) {       // the garden while the house is being pulled
     const Lot& l = g.world.lots[u.idx - UP_LOT]; c.g.pre = Gfx::Pre{}; c.g.pre.on = true; c.g.pre.keep = [&l](V3 p) { return !ofHouse(l, p); }; drawHouse(c, l, u.idx - UP_LOT, m); c.g.pre.on = false; c.g.pre.keep = nullptr;

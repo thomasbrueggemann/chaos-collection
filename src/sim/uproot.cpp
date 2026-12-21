@@ -20,23 +20,56 @@ const UpDef& upDef(UpKind k) {
     {"CAR",     3.0f, 0.50f, 120, 0.45f, 0.30f, 1.7f, 0.55f, 1.60f},
     {"SHED",    3.0f, 0.50f, 110, 0.45f, 0.00f, 1.7f, 0.55f, 1.60f},
     {"HOUSE",   7.0f, 0.62f, 250, 0.50f, 0.00f, 1.9f, 0.60f, 2.60f},
+    {"STUFF",   0.7f, 0.95f, 10, 0.05f, 0.00f, 1.5f, 0.40f, 0.90f},
+    {"BIG",     2.4f, 0.55f, 90, 0.35f, 0.00f, 1.8f, 0.55f, 1.60f},
+    {"TOWER",   4.5f, 0.55f, 180, 0.50f, 0.00f, 2.0f, 0.60f, 2.20f},
   };
   return d[std::clamp((int)k, 0, (int)UpKind::COUNT - 1)];
 }
 
 bool upSpot(const World& w, int idx, UpSpot& o) {
   if (idx >= UP_LOT) {
+    o.mul = 1; o.carry = 0; o.rooted = true;
     if (!UP_HOUSES) return false;
     const int li = idx - UP_LOT; if (li >= (int)w.lots.size()) return false;
     const Lot& l = w.lots[li]; o.k = UpKind::House; o.pos = V3{l.center.x, 0, l.center.z}; o.yaw = l.yaw; o.box = true; o.hx = l.hw; o.hz = l.hd; o.r = 0; o.scale = 1.f; o.col = l.wall; o.gone = l.gone;
     return true;
   }
+  o.mul = 1; o.carry = 0; o.rooted = true;
   if (idx < 0 || idx >= (int)w.props.size()) return false;
   const Prop& p = w.props[idx];
   switch (p.kind) {
     case PropKind::Tree: o.k = UpKind::Tree; break; case PropKind::Pine: o.k = UpKind::Pine; break; case PropKind::Lamp: o.k = UpKind::Lamp; break;
     case PropKind::Sign: o.k = UpKind::Sign; break; case PropKind::Bush: o.k = UpKind::Bush; break; case PropKind::Car: o.k = UpKind::Car; break; case PropKind::Shed: o.k = UpKind::Shed; break;
-    default: return false;
+    default: {   // all the other scenery: {kind, pulling time, size on the shoulders, leaves a hole}
+      auto as = [&](UpKind k, float mul, float carry, bool rooted) { o.k = k; o.mul = mul; o.carry = carry; o.rooted = rooted; };
+      switch (p.kind) {
+        case PropKind::Palm: o.k = UpKind::Tree; break;
+        case PropKind::SnowPine: o.k = UpKind::Pine; o.carry = 0.78f / std::max(1.f, p.scale * 0.8f); break;
+        case PropKind::Neon: case PropKind::FarmPole: o.k = UpKind::Lamp; break;
+        case PropKind::TramPole: if (p.variant == 0) o.k = UpKind::Lamp; else as(UpKind::Big, 1.f, 0.7f, false); break;
+        case PropKind::Flowers: as(UpKind::Bush, 0.35f, 0.9f, true); break;
+        case PropKind::Corn: as(UpKind::Big, 0.6f, 0.45f, true); break;
+        case PropKind::Rock: as(UpKind::Stuff, 1.3f, 1.f, true); break;
+        case PropKind::Hydrant: as(UpKind::Stuff, 1.8f, 1.f, true); break;
+        case PropKind::Mailpost: case PropKind::Rail: as(UpKind::Stuff, 1.f, 0.8f, true); break;
+        case PropKind::Cone: as(UpKind::Stuff, 0.4f, 1.f, false); break;
+        case PropKind::Barrier: case PropKind::Crate: as(UpKind::Stuff, 0.7f, 0.95f, false); break;
+        case PropKind::Parasol: case PropKind::SkiRack: as(UpKind::Stuff, 0.8f, 0.85f, false); break;
+        case PropKind::PumpkinPatch: as(UpKind::Stuff, 1.3f, 0.6f, true); break;
+        case PropKind::Snowman: if (p.variant >= 10) o.k = UpKind::Bush; else as(UpKind::Stuff, 1.2f, 0.85f, false); break;      // 10 up: snowed-in holly
+        case PropKind::BeachDeco: if (p.variant % 16 == 11) as(UpKind::Big, 0.6f, 0.45f, false); else as(UpKind::Stuff, 0.6f, 0.9f, false); break;   // 11: the volleyball net
+        case PropKind::CityBit: if (p.variant == 4) as(UpKind::Big, 1.3f, 0.5f, true); else as(UpKind::Stuff, p.variant == 5 ? 1.8f : 1.f, 0.85f, false); break;   // 4: the fountain, 5: a vending machine
+        case PropKind::HayStack: as(UpKind::Big, 0.8f, 0.6f, false); break;
+        case PropKind::Boat: as(UpKind::Big, 0.9f, 0.75f, false); break;
+        case PropKind::Tractor: as(UpKind::Big, 1.2f, 0.7f, false); break;
+        case PropKind::Stall: case PropKind::FarmStand: case PropKind::Awning: as(UpKind::Big, 1.f, 0.7f, false); break;
+        case PropKind::Kiosk: case PropKind::Lifeguard: as(UpKind::Big, 1.2f, 0.62f, false); break;
+        case PropKind::Silo: as(UpKind::Tower, 1.f, 0.42f, true); break;
+        case PropKind::Windmill: as(UpKind::Tower, 1.2f, 0.34f, true); break;
+        default: return false;      // flat things (puddles, leaves), the dump and its gate, the pier (people are on it), flags high over the road
+      }
+    }
   }
   o.pos = p.pos; o.yaw = p.yaw; o.box = p.boxed; o.hx = p.hx; o.hz = p.hz; o.r = p.r; o.scale = p.scale; o.col = p.col; o.gone = p.gone;
   return true;
@@ -59,10 +92,10 @@ static int aimAt(const Game& g, const Player& p) {
     if (d > upDef(q.k).reach * (p.kid ? 1.5f : 1.f)) return;
     const V3 to = normXZ((q.box && d > 0.05f ? e : q.pos) - p.pos); const float face = to.x * f.x + to.z * f.z;
     if (d > 1.1f && face < (p.kid ? -0.2f : 0.25f)) return;
-    const float s = d - face + (q.k == UpKind::House ? 0.8f : 0.f);            // the tree beside the house comes first
+    const float s = d - face + (q.k == UpKind::House ? 0.8f : (q.k == UpKind::Stuff ? 0.25f : 0.f));      // the tree beside the house comes first, and before the flower pot at its foot
     if (s < bs) { bs = s; best = i; }
   };
-  for (int i = 0; i < (int)g.world.props.size(); i++) look(i, g.world.props[i].pos, 6.f);
+  for (int i = 0; i < (int)g.world.props.size(); i++) look(i, g.world.props[i].pos, 7.f);
   for (int i = 0; i < (int)g.world.lots.size(); i++) look(UP_LOT + i, g.world.lots[i].center, 13.f);
   return best;
 }
@@ -218,7 +251,7 @@ static void startPull(Game& g, Player& p, int prop) {
   for (int i = 0; i < (int)g.up.things.size(); i++) if (g.up.things[i].idx == prop && g.up.things[i].st == UpSt::Strain) ti = i;
   if (ti < 0) {
     UpThing u; u.k = q.k;
-    u.idx = prop; u.pos = u.root = q.pos; u.yaw = u.yaw0 = q.yaw;
+    u.mul = q.mul; u.carry = q.carry; u.idx = prop; u.pos = u.root = q.pos; u.yaw = u.yaw0 = q.yaw;
     for (int i = 0; i < (int)g.up.things.size() && ti < 0; i++) if (g.up.things[i].st == UpSt::Done) ti = i;   // reuse a slot
     if (ti < 0) { ti = (int)g.up.things.size(); g.up.things.push_back(u); } else g.up.things[ti] = u;
     setGone(g, prop, 1);
@@ -240,8 +273,8 @@ bool Game::uprootInput(Player& p, const PadFrame& in, float dt) {
     if (u.st == UpSt::Strain) {
       if (in.z && !p.prev.z) { uprootDrop(p); return false; }
       const float strong = lerpf(0.85f, 1.3f, charDef(p.ch).strength) * (p.kid ? 1.6f : 1.f);
-      if (in.a) u.prog += dt * strong / d.need;
-      if (pa) u.prog += 0.095f * strong / d.need;                            // hammering the button is just as good as holding it
+      if (in.a) u.prog += dt * strong / (d.need * u.mul);
+      if (pa) u.prog += 0.095f * strong / (d.need * u.mul);                            // hammering the button is just as good as holding it
       if (in.a) u.t = 0;                                           // t: time since anybody pulled
       // both hands on it: stand right at the trunk and look at it
       UpSpot q; upSpot(world, u.idx, q); const V3 e = edgeOf(q, p.pos); V3 away = normXZ(p.pos - e); if (lenXZ(away) < 0.5f) away = normXZ(p.pos - q.pos);
@@ -274,7 +307,10 @@ bool Game::uprootInput(Player& p, const PadFrame& in, float dt) {
   if (p.held >= 0) { up.arm[i] = 0; return false; }
   const bool useful = distXZ(p.pos, hopperPos()) < 3.5f && !tr.hv.empty();
   const bool item = useful || resolveGrabTarget(p, (p.kid ? tune::GRAB_REACH_KID : tune::GRAB_REACH) * charDef(p.ch).grabMul) >= 0;
-  const int lying = item ? -1 : lieAt(*this, p), aim = item || lying >= 0 ? -1 : aimAt(*this, p);
+  const int lying = item ? -1 : lieAt(*this, p); int aim = item || lying >= 0 ? -1 : aimAt(*this, p);
+  if (aim >= 0 && aim < UP_LOT) {                                  // a found secret next to a bench or some flowers keeps its button
+    UpSpot q; upSpot(world, aim, q); if ((q.k == UpKind::Stuff || q.k == UpKind::Big || q.mul < 0.5f) && secretsPrompt(*this, p) >= 0) aim = -1;
+  }
   int bell = -1;
   if (!item && lying < 0 && aim < 0) for (int k = 0; k < (int)up.tents.size(); k++) if (up.tents[k].bell < 0 && distXZ(p.pos, familyDoor(up.tents[k])) < 2.6f) bell = k;
   up.aim[i] = lying >= 0 ? -2 - lying : (bell >= 0 ? -500000 - bell : aim);
@@ -325,15 +361,38 @@ static void houseOut(Game& g, UpThing& u) {
   g.up.talk = 12.f;
 }
 
+// all the other scenery: what the neighbours say when it walks off
+static void sceneryOut(Game& g, UpThing& u) {
+  const Prop& p = g.world.props[u.idx]; voice(g, g.pl[u.h], u.k == UpKind::Stuff ? 1.2f : 1.4f, u.k == UpKind::Stuff ? 0.5f : 0.8f);
+  switch (p.kind) {
+    case PropKind::Hydrant: {
+      g.fx(FxKind::Water, u.root + v3(0, 0.6f, 0), 30, v3(0, 11, 0), Color{140, 200, 255, 255}, 1.4f); g.sfx(Sfx::Splash, u.root, 0.8f, 1.f);
+      static const char* l[] = {"Free shower!", "Did it just rain UP?"}; neighbour(g, u.root, l, 2); break; }
+    case PropKind::Snowman: { static const char* l[] = {"He had a NAME!", "Bring him back before spring!", "That was my best carrot!"}; neighbour(g, u.root, l, 3); break; }
+    case PropKind::Rock: { static const char* l[] = {"My pet rock! He was asleep!", "Careful, he bites!"}; neighbour(g, u.root, l, 2); break; }
+    case PropKind::Boat: { static const char* l[] = {"The sea is the OTHER way!", "Ahoy! That is not how you sail!"}; neighbour(g, u.root, l, 2); break; }
+    case PropKind::Lifeguard: { static const char* l[] = {"Who guards the lifeguard?", "No running with the tower!"}; neighbour(g, u.root, l, 2); break; }
+    case PropKind::Kiosk: { static const char* l[] = {"The ice cream is leaving!", "I still had a scoop in there!"}; neighbour(g, u.root, l, 2); break; }
+    case PropKind::Stall: case PropKind::FarmStand: case PropKind::Awning: { static const char* l[] = {"Take-away, I see!", "I was still choosing!", "Is that the delivery service?"}; neighbour(g, u.root, l, 3); break; }
+    case PropKind::Tractor: { g.sfx(Sfx::HornClassic, u.root, 0.7f, 0.9f); static const char* l[] = {"I was just about to plough!", "Mind the clutch!"}; neighbour(g, u.root, l, 2); break; }
+    case PropKind::Windmill: case PropKind::Silo: { g.say(100, "THAT IS NOT A SNACK. THAT IS A LANDMARK.", 3.6f, true); g.garyCd = 5.f; g.doShake(0.7f); static const char* l[] = {"You need a permit for that!", "Well, that improves the view!"}; neighbour(g, u.root, l, 2, true); break; }
+    case PropKind::CityBit: { static const char* l[] = {"I was about to sit there!", "Moving day already?", "The city will want that back!"}; neighbour(g, u.root, l, 3); break; }
+    default: { static const char* l[] = {"Oh! Spring cleaning?", "Was that not nailed down?", "You missed a spot!", "Take two, they are small!"}; neighbour(g, u.root, l, 4); }
+  }
+  if (u.k != UpKind::Stuff) g.sfx(Sfx::Clang, u.root, 0.6f, 0.8f);
+}
+
 static void popOut(Game& g, int ti) {
   UpThing& u = g.up.things[ti]; Player& p = g.pl[u.h]; Rng& R = g.up.rng;
   setGone(g, u.idx, 2); g.up.pulled++;
   if (u.h2 >= 0) { g.pl[u.h2].squash = -0.4f; if (!upBig(u.k)) { g.up.thing[u.h2] = -1; u.h2 = -1; } }       // two can stay under the really big ones
   u.st = UpSt::Carry; u.t = 0; u.step = 0; u.from = u.root; u.wobV = R.sign() * 5.f; p.squash = -0.6f;
-  g.sfx(Sfx::Pop, u.root, 0.55f, 1.2f); g.sfx(Sfx::Sproing, u.root, 0.8f, 0.9f); g.doShake(0.35f);
-  g.pop("POP!", u.root + v3(0, 4.6f, 0), kYel, 1.9f);
-  g.fx(FxKind::Dust, u.root + v3(0, 0.3f, 0), 18, v3(0, 5, 0), Color{140, 96, 60, 255}, 1.2f);
+  g.sfx(Sfx::Pop, u.root, 0.55f, 1.2f); g.sfx(Sfx::Sproing, u.root, 0.8f, 0.9f); g.doShake(u.k == UpKind::Stuff || u.mul < 0.5f ? 0.1f : 0.35f);
+  const bool light = u.k == UpKind::Stuff || u.mul < 0.5f;
+  g.pop("POP!", u.root + v3(0, light ? 3.2f : 4.6f, 0), kYel, light ? 1.2f : 1.9f);
+  g.fx(FxKind::Dust, u.root + v3(0, 0.3f, 0), light ? 8 : 18, v3(0, 5, 0), Color{140, 96, 60, 255}, 1.2f);
   if (u.k == UpKind::House) houseOut(g, u);
+  else if (u.k == UpKind::Stuff || u.k == UpKind::Big || u.k == UpKind::Tower) sceneryOut(g, u);
   else if (u.k == UpKind::Car) {
     g.sfx(Sfx::Beeper, u.root, 1.4f, 1.f); g.up.alarm = 0.5f; voice(g, p, 1.4f);
     static const char* l[] = {"Did anyone see my car?", "I still have 12 minutes on the meter!", "It was ONLY in second gear!"}; neighbour(g, u.root, l, 3);
@@ -368,7 +427,10 @@ static void gulped(Game& g, UpThing& u) {                          // swallowed:
   if (u.k == UpKind::Car) { g.sfx(Sfx::HornClassic, T.pos, 0.9f, 1.f); T.hornT = 0.6f; }
   if (u.k == UpKind::House) { g.up.digest = 45.f; g.fx(FxKind::Confetti, m + v3(0, 2, 0), 60, v3(0, 9, 0)); g.sfx(Sfx::Fanfare, T.pos, 1.1f, 0.8f); g.doShake(0.7f); g.gary(Line::FedGood, 0.1f); g.say(100, "I ATE A HOUSE. A WHOLE HOUSE. WITH CURTAINS.", 4.2f, true); g.garyCd = 6.f; }
   if (u.k == UpKind::Car || u.k == UpKind::Shed) { static const char* cl[] = {"CRUNCHY. A BIT OILY.", "BEEP BEEP. THAT WAS MY TUMMY.", "I AM WHAT I EAT. VROOM."}, *sl[] = {"WOODY, WITH A HINT OF GNOME.", "I NEEDED MORE STORAGE ANYWAY."}; g.say(100, u.k == UpKind::Car ? cl[g.up.rng.i(3)] : sl[g.up.rng.i(2)], 3.4f, true); g.garyCd = 5.f; }
-  if (g.garyCd <= 0 && u.k != UpKind::Sign) {
+  if (u.k == UpKind::Stuff || u.k == UpKind::Big || u.k == UpKind::Tower) {
+    static const char* s[] = {"A STARTER. HOW NICE.", "CRUNCHY ON THE OUTSIDE.", "WAS THAT A TRICK QUESTION?", "ONE MORE LIKE THAT, PLEASE."}, *b[] = {"MAIN COURSE!", "I WILL FEEL THAT TOMORROW.", "FURNITURE. MY FAVOURITE FOOD GROUP."}, *w[] = {"I AM NOW A SKYSCRAPER. INSIDE.", "TALL. DARK. DELICIOUS."};
+    if (u.k == UpKind::Stuff ? g.garyCd <= 0 : true) { g.say(100, u.k == UpKind::Stuff ? s[g.up.rng.i(4)] : (u.k == UpKind::Big ? b[g.up.rng.i(3)] : w[g.up.rng.i(2)]), 3.4f, true); g.garyCd = u.k == UpKind::Stuff ? 9.f : 5.f; }
+  } else if (g.garyCd <= 0 && u.k != UpKind::Sign) {
     static const char* tl[] = {"MMM. SALAD.", "FIBRE. GOOD FOR ME.", "NEXT TIME WITHOUT THE SQUIRREL.", "I AM NOW 12% FOREST."}, *ll[] = {"LIGHT SNACK. GET IT?", "I FEEL SO BRIGHT TODAY.", "TASTES LIKE 60 WATTS."};
     g.say(100, u.k == UpKind::Lamp ? ll[g.up.rng.i(3)] : tl[g.up.rng.i(4)], 3.4f, true); g.garyCd = 5.f;
   }
@@ -382,6 +444,7 @@ static void burp(Game& g, bool second) {
   UpBit b;
   switch ((UpKind)U.lump) {
     case UpKind::Lamp: b.k = UpBitKind::Bulb; break; case UpKind::Sign: b.k = UpBitKind::Cone; break; case UpKind::Car: b.k = second ? UpBitKind::Wheel : UpBitKind::Tyre; break;
+    case UpKind::Stuff: b.k = UpBitKind::Cone; break; case UpKind::Big: b.k = UpBitKind::Tyre; break; case UpKind::Tower: b.k = UpBitKind::Tile; break;
     case UpKind::Shed: b.k = UpBitKind::Rake; break; case UpKind::House: b.k = second ? UpBitKind::Tile : UpBitKind::Door; break; default: b.k = UpBitKind::Nest;
   }
   b.pos = m; b.vel = rotY(v3(R.range(-1.5f, 1.5f), 8.5f, R.range(-5.f, -3.5f)), g.tr.yaw); b.spin = R.range(5.f, 9.f); b.yaw = R.f() * TAU_F;
@@ -406,7 +469,8 @@ void Game::updateUproot(float dt) {
         if (want > u.step && u.h >= 0) {
           u.step = want; Player& p = pl[u.h];
           static const char* w[] = {"", "HNNNNG!", "", "ALMOST...!"}, *hw[] = {"", "HNNNNNNNG!!", "WHAT DID THEY EAT?!", "IT... MOVES...!"}; if (u.k == UpKind::House) w[1] = hw[1], w[2] = hw[2], w[3] = hw[3]; else w[1] = "HNNNNG!", w[2] = "", w[3] = "ALMOST...!";
-          if (*w[want]) pop(w[want], p.pos + v3(0, 2.7f, 0), want == 3 ? kYel : kOrg, 0.95f + 0.1f * want); voice(*this, p, 0.75f + want * 0.2f); sfx(Sfx::TugCreak, u.root, 0.7f + 0.25f * want, 0.9f);
+          const bool easy = upDef(u.k).need * u.mul < 1.f;
+          if (*w[want] && !easy) pop(w[want], p.pos + v3(0, 2.7f, 0), want == 3 ? kYel : kOrg, 0.95f + 0.1f * want); voice(*this, p, 0.75f + want * 0.2f); sfx(Sfx::TugCreak, u.root, 0.7f + 0.25f * want, 0.9f);
           fx(FxKind::Dust, u.root + v3(0, 0.2f, 0), 5 + want * 2, v3(0, 2, 0), Color{140, 96, 60, 255}); u.wobV += R.sign() * (2.f + want);
           if (upLeafy(u.k)) fx(FxKind::Leaf, u.root + v3(0, u.k == UpKind::Bush ? 1.f : 3.8f, 0), 3 + want * 2, v3(0, 1, 0), colOf(*this, u)); else if (u.k == UpKind::Lamp) fx(FxKind::Spark, u.root + v3(0, 0.3f, 0), 3 * want);
           if (upBig(u.k)) { sfx(Sfx::Rattle, u.root, 0.7f + 0.1f * want, 0.8f); doShake(0.1f * want); }

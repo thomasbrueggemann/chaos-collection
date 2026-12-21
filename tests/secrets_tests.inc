@@ -33,7 +33,7 @@ static void testSecrets() {
   // cars and sheds always hide something, the rest about 60%; nothing in the practice yard
   { int liftable = 0, hidden = 0, bigAll = 0, bigHid = 0;
     for (uint64_t s = 1; s <= 12; s++) { const Game g = secGame(s);
-      for (int i = 0; i < (int)g.world.props.size(); i++) { UpSpot q; if (!upSpot(g.world, i, q)) continue; const bool big = q.k == UpKind::Car || q.k == UpKind::Shed;
+      for (int i = 0; i < (int)g.world.props.size(); i++) { UpSpot q; if (!upSpot(g.world, i, q)) continue; const PropKind pk = g.world.props[i].kind; if (pk != PropKind::Tree && pk != PropKind::Pine && pk != PropKind::Bush && pk != PropKind::Lamp && pk != PropKind::Sign && pk != PropKind::Car && pk != PropKind::Shed) continue; const bool big = q.k == UpKind::Car || q.k == UpKind::Shed;
         if (big) { bigAll++; bigHid += g.sec.sceneOf(i) >= 0; } else { liftable++; hidden += g.sec.sceneOf(i) >= 0; } } }
     CHECK(bigAll > 10 && bigHid == bigAll); const float r = (float)hidden / std::max(1, liftable); CHECK(r > 0.5f && r < 0.7f);
     CHECK(secGame(3, 1, 0, true).sec.holes.empty() && secGame(3, 1, 0, true).sec.surp.empty()); }

@@ -249,7 +249,8 @@ void Game::updatePlayer(Player& p, float dt) {
   PadFrame in = hasIn ? p.in : PadFrame{};
 
   // ---- camera ----
-  float camRot = (in.cr ? 1.f : 0.f) - (in.cl ? 1.f : 0.f);
+  // like the N64 games: C-right swings the camera round to the right (the view turns left), C-left to the left
+  float camRot = (in.cl ? 1.f : 0.f) - (in.cr ? 1.f : 0.f);
   if (p.ctl == Ctl::Human && p.st != PState::Cab) {
     // C-right tap cycles the buddy order in solo mode, so camera only turns after a short hold
     if (in.cl || in.cr) p.camHold += dt; else p.camHold = 0;

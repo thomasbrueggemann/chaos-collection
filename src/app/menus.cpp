@@ -1237,6 +1237,25 @@ void App::sceneSetup() {
     sceneT0 = game.t;
     return;
   }
+  // ---- every sort of scenery of this place on player 1's and 2's shoulders in turn, a new pair every second (--shift N) ----
+  if (sc == "liftshow") {
+    startShift(args.shift); game.cfg.chaos = 0.f; game.cfg.steal = 0.f;
+    std::vector<int> show; std::vector<int> keys;
+    for (int i = 0; i < (int)game.world.props.size(); i++) { UpSpot q; if (!upSpot(game.world, i, q)) continue; const Prop& P = game.world.props[i]; const int key = (int)P.kind * 32 + P.variant % 16; if (std::find(keys.begin(), keys.end(), key) != keys.end()) continue; keys.push_back(key); show.push_back(i); }
+    const float s0 = game.world.stops[0].s + 14.f; const float yaw = game.world.route.yawAt(s0);
+    for (int i = 0; i < 2; i++) { Player& q = game.pl[i]; q.ctl = Ctl::Idle; q.st = PState::Walk; q.pos = game.world.route.posAt(s0, i ? 2.f : -2.f); q.pos.y = 0; q.yaw = q.visYaw = yaw + 2.4f; q.camYaw = yaw; }
+    sceneT0 = game.t;
+    sceneHold = [this, show]() {
+      const int k = (int)(game.t - sceneT0) * 2; if ((int)game.up.things.size() < 2) game.up.things.resize(2);
+      for (int i = 0; i < 2; i++) {
+        if (k + i >= (int)show.size()) continue;
+        const int id = show[k + i]; UpSpot q; upSpot(game.world, id, q); UpThing& u = game.up.things[i];
+        if (u.idx != id) { u = UpThing{}; u.k = q.k; u.idx = id; u.root = u.from = q.pos; u.yaw0 = q.yaw; u.mul = q.mul; u.carry = q.carry; game.world.props[id].gone = 2; std::printf("liftshow %d s, player %d: kind %d variant %d\n", k / 2, i + 1, (int)game.world.props[id].kind, game.world.props[id].variant); }
+        u.st = UpSt::Carry; u.t = 1.f; u.h = i; u.h2 = -1; u.yaw = game.pl[i].visYaw; game.up.thing[i] = i;
+      }
+    };
+    return;
+  }
   // ---- lift anything: player 1 pulls out something near the truck and feeds it (CC_LIFT = PropKind number, 0 tree, 2 lamp) ----
   if (sc == "lift") {
     startShift(args.shift); game.cfg.chaos = 0.f; game.cfg.steal = 0.f;

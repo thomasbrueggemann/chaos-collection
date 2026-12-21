@@ -6,9 +6,11 @@
 
 namespace cc {
 
-enum class UpKind : int { Tree, Pine, Lamp, Sign, Bush, Car, Shed, House, COUNT };
+// Stuff: anything one person carries overhead (cones, benches, snowmen...); Big: two can carry it (stalls, boats, tractors...); Tower: silly big
+// (windmill, silo). What each piece of scenery counts as, how heavy it is and how large it looks on the shoulders: upSpot().
+enum class UpKind : int { Tree, Pine, Lamp, Sign, Bush, Car, Shed, House, Stuff, Big, Tower, COUNT };
 inline bool upLeafy(UpKind k) { return k == UpKind::Tree || k == UpKind::Pine || k == UpKind::Bush; }
-inline bool upBig(UpKind k) { return k == UpKind::Car || k == UpKind::Shed || k == UpKind::House; }   // two can carry it
+inline bool upBig(UpKind k) { return k == UpKind::Car || k == UpKind::Shed || k == UpKind::House || k == UpKind::Big || k == UpKind::Tower; }   // two can carry it
 enum class UpSt : int { Strain, Carry, Fly, Rest, Gulp, Done };
 struct UpDef {
   const char* name;
@@ -26,7 +28,11 @@ struct World;
 // the standing thing itself: a prop, or a whole house (index = UP_LOT + lot)
 constexpr int UP_LOT = 1000000;
 constexpr bool UP_HOUSES = true;       // whole houses too: the carrier walks straight through everything (see Game::uprootCollide)
-struct UpSpot { UpKind k = UpKind::Tree; V3 pos{}; float yaw = 0, r = 0, hx = 0, hz = 0; bool box = false; float scale = 1; Color col{}; int gone = 0; };
+struct UpSpot { UpKind k = UpKind::Tree; V3 pos{}; float yaw = 0, r = 0, hx = 0, hz = 0; bool box = false; float scale = 1; Color col{}; int gone = 0;
+  float mul = 1;            // pulling time compared with its kind
+  float carry = 0;          // size while carried (0: the usual one for its kind)
+  bool rooted = true;       // leaves a hole; otherwise it just stood there
+};
 bool upSpot(const World& w, int idx, UpSpot& out);              // false: cannot be pulled out
 
 struct UpThing {
@@ -43,6 +49,7 @@ struct UpThing {
   float wob = 0, wobV = 0;                       // sideways wobble (a spring)
   float lie = 0;                                 // direction in which it lies on the ground
   int step = 0;                                  // beats already played in this state
+  float mul = 1, carry = 0;                      // see UpSpot
 };
 enum class UpBitKind : int { Nest, Bulb, Cone, Wheel, Tyre, Rake, Door, Tile };
 constexpr int FAM_SCENES = 7;                          // 0 telly, 1 spaghetti, 2 bath, 3 knitting, 4 pillow fort, 5 octopus (rare), 6 newspaper

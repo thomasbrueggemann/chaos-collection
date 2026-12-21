@@ -354,6 +354,7 @@ int main(int argc, char** argv) {
   if (argc > 1 && std::string(argv[1]) == "--snow") { testPlaceSnow(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the Frostbite Village tests only
   if (argc > 1 && std::string(argv[1]) == "--city") { testCity(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the city tests only
   if (argc > 1 && std::string(argv[1]) == "--farm") { testFarm(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the farm tests only
+  if (argc > 1 && std::string(argv[1]) == "--lift") { testLiftScenery(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the scenery lifting tests only
   if (argc > 1 && std::string(argv[1]) == "--houses") { testHouses(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the house tests only
   testConfigRoundTrip();
   testSound();
@@ -368,6 +369,7 @@ int main(int argc, char** argv) {
   testKeys();
   testSetPieces();
   testUproot();
+  testLiftScenery();
   testSecrets();
   testHouses();
   testWonders();

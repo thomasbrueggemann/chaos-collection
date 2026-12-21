@@ -98,3 +98,42 @@ static void testUproot() {
     if (seed == 1) CHECK(sig[0] == sig[1]);
   }
 }
+
+// Nearly everything that stands around can be taken along: every sort of scenery in every place comes out, is carried and is swallowed.
+// Quick run: ./chaos_tests --lift
+static void testLiftScenery() {
+  { // the yellow camera buttons: C-right swings the camera to the right (the view turns left), C-left the other way
+    for (int right = 0; right < 2; right++) { Game g = upGame(); const float y0 = g.pl[0].camYaw; PadFrame f; f.cr = right; f.cl = !right;
+      for (int i = 0; i < 30; i++) { g.setInput(0, f); g.step(tune::SIM_DT); }
+      const float d = angDiff(y0, g.pl[0].camYaw); const V3 v = fwdFromYaw(g.pl[0].camYaw), r = rightOf(y0); CHECK(std::fabs(d) > 0.5f); CHECK((v.x * r.x + v.z * r.z < 0) == (right == 1)); } }
+  int kinds = 0;
+  for (int shift = 1; shift <= SHIFT_COUNT; shift++) {
+    std::vector<int> seen; int can = 0, all = 0;      // seen: kind * 32 + variant
+    for (uint64_t seed = 21; seed < 25; seed++) {
+      Game base = upGame(seed, shift);
+      for (int i = 0; i < (int)base.world.props.size(); i++) {
+        const Prop& p = base.world.props[i]; if (p.kind == PropKind::Puddle || p.kind == PropKind::Leaf || p.kind == PropKind::Gate || p.kind == PropKind::DumpHill) continue;
+        all++; UpSpot q; if (!upSpot(base.world, i, q)) continue;
+        can++; const int key = (int)p.kind * 32 + p.variant % 16; if (std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
+        const float s = base.world.route.project(p.pos); if (s < 25.f || s > base.world.dumpS - 25.f || std::fabs(base.world.route.latOf(p.pos, s)) > 34.f) continue;
+        bool clear = true; for (const Item& it : base.items) if (it.alive && distXZ(it.pos, p.pos) < 4.5f + q.r) clear = false;
+        if (!clear) continue;
+        // stand next to it on some free side where it is the thing A would take
+        Game g = base; upTruckTo(g, i); const float edge = q.box ? std::max(q.hx, q.hz) : q.r; bool ok = false;
+        for (int k = 0; k < 12 && !ok; k++) { upPut(g, 0, i, edge + 0.8f, k * 0.52f); g.pl[1].pos = g.world.route.posAt(8.f, 0); if (g.world.pointInObstacle(g.pl[0].pos, 0.4f)) continue; g.setInput(0, PadFrame{}); g.step(tune::SIM_DT); ok = g.up.aim[0] == i; }
+        if (!ok) continue;
+        seen.push_back(key); kinds++;
+        float t = 0; while (g.up.pulled == 0 && t < 9.f) { upStep(g, 1.f / 60.f, true); t += 1.f / 60.f; }
+        CHECK(g.up.pulled == 1); CHECK(g.world.props[i].gone == 2); CHECK(g.carryingBig(g.pl[0])); if (q.k == UpKind::Stuff) CHECK(t < 2.2f);
+        if (g.up.pulled != 1) { std::printf("lift: shift %d kind %d variant %d not pulled in %.1f s\n", shift, (int)p.kind, p.variant, t); continue; }
+        if (q.r > 0) CHECK(!g.world.pointInObstacle(p.pos));
+        upStep(g, 0.6f); upTruckTo(g, i); const int score = g.score, eaten = g.up.eaten[(int)q.k];
+        g.pl[0].pos = g.hopperPos() + fwdFromYaw(g.tr.yaw) * -4.5f; g.pl[0].pos.y = 0; upStep(g, 0.1f, true); upStep(g, 5.f);
+        CHECK(g.up.eaten[(int)q.k] == eaten + 1); CHECK(g.score > score); CHECK(!g.nanFound && !g.outOfWorld && g.outcome == Outcome::Running);
+      }
+    }
+    std::printf("lift: %s: %d of %d standing things can be picked up, %d sorts tried\n", mood(shift).name, can / 4, all / 4, (int)seen.size());
+    CHECK(can > all * 9 / 10); CHECK((int)seen.size() >= 6);
+  }
+  CHECK(kinds > 60);
+}
