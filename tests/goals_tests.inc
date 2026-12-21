@@ -73,7 +73,7 @@ static void testGoalsGate() {
   // 4. easy asks for less than hard, and the numbers are sensible
   { Game e = glGame(13, 1, -1, Ctl::Idle, 0.f, 0), h = glGame(13, 1, -1, Ctl::Idle, 0.f, 2); CHECK(e.goals.want < h.goals.want); }
   // 5. an idle crew with chaos off is still carried to the dump (the second arrival is let through grudgingly, bronze at most)
-  for (int sh = 1; sh <= 3; sh++) {
+  for (int sh = 1; sh <= SHIFT_COUNT; sh++) {
     Game g = glGame(11, sh);
     for (int i = 0; i < 60 * 1500 && g.outcome == Outcome::Running; i++) { g.step(tune::SIM_DT); g.events.clear(); }
     CHECK(g.outcome == Outcome::Win); CHECK(g.goals.grudge && g.goals.kicks == 1 && g.medal == 1);
@@ -168,7 +168,7 @@ static void testGoalsTwists() {
   CHECK(TWIST_COUNT >= 6);
   for (int t = 0; t < TWIST_COUNT; t++) {
     CHECK(std::string(twistName(t)).size() > 3 && std::string(twistHint(t)).size() > 3);
-    for (int sh = 1; sh <= 3; sh += 2) {
+    for (int sh = 1; sh <= SHIFT_COUNT; sh += 2) {
       Game g = glGame(41 + t, sh, t, Ctl::Bot, 1.f);
       CHECK(g.goals.twist == t);
       for (int i = 0; i < 60 * 150 && g.outcome == Outcome::Running; i++) { g.step(tune::SIM_DT); g.events.clear(); CHECK(glSane(g)); if (!glSane(g)) break; }

@@ -296,7 +296,7 @@ static void testRage() {
     CHECK(g.st.hopperRaids >= 1 || g.score <= scoreFed);
   }
   // 8. bots that steal everything: invariants hold, chasers are always released, truck damage by neighbours is capped
-  for (int seed = 21; seed < 27; seed++) for (int shift = 1; shift <= 3; shift++) {
+  for (int seed = 21; seed < 27; seed++) for (int shift = 1; shift <= SHIFT_COUNT; shift++) {
     GameCfg gc; gc.seed = seed; gc.shift = shift; gc.steal = 1.f;
     std::array<Player, 2> ps; for (int i = 0; i < 2; i++) { ps[i].joined = true; ps[i].ctl = Ctl::Bot; ps[i].ch = i * 2; ps[i].col = i; }
     Game g; g.init(gc, ps);

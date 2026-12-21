@@ -317,7 +317,51 @@ vec3 groundAlbedo(vec3 base, float code, out float wetMask, out float gloss) {
   wetMask = 0.0; gloss = 0.0;
   vec2 xz = vW.xz;
   float lat = vUV.x, along = vUV.y;
-  if (code > 0.7 && code < 0.95) {                 // grass
+  // ---- place grounds (GC_FIELD 208, GC_SAND 215, GC_SNOW 225, GC_WATER 235) ----
+  if (code > 0.9 && code < 0.95) {                 // sea water: rolling swell, glints, foam where it meets the sand
+    float t = uTime;
+    float sw = vn2(xz * 0.08 + vec2(t * 0.05, t * 0.03)) * 0.6 + vn2(xz * 0.31 - vec2(t * 0.11, -t * 0.07)) * 0.4;
+    float ch = vn2(xz * 1.7 + vec2(t * 0.6, t * 0.4)) * 0.5 + vn2(xz * 3.9 - vec2(t * 0.9, t * 0.3)) * 0.5;
+    vec3 c = base * (0.82 + 0.3 * sw);
+    c = mix(c, base * vec3(0.7, 1.15, 1.1), (1.0 - clamp((abs(lat) - 26.0) / 40.0, 0.0, 1.0)) * step(20.0, abs(lat)) * 0.45);   // shallow turquoise near the beach
+    float d = abs(lat) - 26.0;
+    float foam = smoothstep(2.4, 0.0, d + 1.2 * sin(along * 0.11 + t * 1.3) + 0.8 * (ch - 0.5)) * step(-3.0, d);
+    foam += smoothstep(0.78, 0.92, ch) * 0.25;
+    c = mix(c, vec3(0.93, 0.97, 1.0), clamp(foam, 0.0, 1.0) * 0.85);
+    gloss = 0.7 * (1.0 - clamp(foam, 0.0, 1.0));
+    return c;
+  }
+  if (code > 0.86 && code <= 0.9) {                // snow: soft drifts, cold blue hollows, sparkles near the camera
+    float dr = fbm2c(xz * 0.09);
+    float rip = vn2(xz * vec2(0.6, 1.4) + 3.0);
+    vec3 c = base * (0.9 + 0.12 * dr);
+    c = mix(c, c * vec3(0.82, 0.88, 1.06), smoothstep(0.5, 0.25, dr) * 0.6);
+    c *= 0.96 + 0.06 * rip;
+    if (length(vW - uCam) < 30.0) { float sp = h21(floor(xz * 23.0)); c += vec3(0.35) * step(0.985, sp) * (0.5 + 0.5 * sin(uTime * 3.0 + sp * 40.0)); }
+    c = mix(c, c * vec3(0.78, 0.75, 0.7), smoothstep(8.5, 7.2, abs(lat)) * 0.35);       // grey slush where it meets the pavement
+    gloss = 0.08;
+    return c;
+  }
+  if (code > 0.83 && code <= 0.86) {               // beach sand: ripples, shells, darker wet sand by the water
+    float rip = sin(dot(xz, vec2(0.83, 0.55)) * 3.1 + vn2(xz * 0.4) * 4.0) * 0.5 + 0.5;
+    vec3 c = base * (0.9 + 0.12 * fbm2c(xz * 0.12)) * (0.95 + 0.07 * rip);
+    if (length(vW - uCam) < 35.0) c *= 0.94 + 0.1 * vn2(xz * 19.0);
+    float shell = step(0.993, h21(floor(xz * 6.0)));
+    c = mix(c, vec3(0.98, 0.9, 0.86), shell * 0.8);
+    float wetS = smoothstep(19.0, 25.5, abs(lat));
+    c *= 1.0 - 0.32 * wetS;
+    gloss = 0.25 * wetS;
+    return c;
+  }
+  if (code > 0.8 && code <= 0.83) {                // ploughed field: furrows along the road, clods, a green tinge of sprouts
+    float f = sin(lat * 4.2) * 0.5 + 0.5;
+    vec3 c = base * (0.82 + 0.3 * f) * (0.88 + 0.2 * fbm2c(xz * 0.2));
+    float sprout = smoothstep(0.55, 0.75, vn2(xz * 0.05 + 11.0)) * smoothstep(0.6, 0.95, f);
+    c = mix(c, vec3(0.42, 0.55, 0.2), sprout * 0.6);
+    c = mix(c, vec3(0.78, 0.66, 0.32), smoothstep(0.66, 0.8, vn2(xz * 0.03 + 5.0)) * 0.7);   // stubble patches of harvested wheat
+    return c;
+  }
+  if (code > 0.7 && code <= 0.8) {                 // grass
     float patch1 = fbm2c(xz * 0.07);
     float patch2 = vn2(xz * 0.45);
     float dcamG = length(vW - uCam);

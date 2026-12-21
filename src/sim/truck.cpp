@@ -77,6 +77,7 @@ void Game::updateAutopilot(float dt) {
       T.waitHold = 0;
       if (human > tune::LEASH_DIST - 6.f) { want *= lf; if (lf <= 0.05f) { T.waitHold = 1; if (rng.chance(dt * 0.15f)) gary(Line::Waiting, 8.f); } }
       if (T.fx[(int)TFx::Brakes] > 0) want = 9.f;
+      want = std::min(want, placeTruckCap(want));      // a cow on the road, the tram crossing
       if (T.fx[(int)TFx::Boost] > 0) want = std::max(want, 7.f);
       if (hasStop && distToTarget < 1.0f && std::fabs(T.speed) < 1.6f) {
         T.ap = Ap::Park; T.countdown = md.waitTime * (cfg.difficulty == 0 ? 1.3f : (cfg.difficulty == 2 ? 0.85f : 1.f)) * goalsParkMul(); T.waitTotal = T.countdown; T.warned = false;

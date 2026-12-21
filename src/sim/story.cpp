@@ -26,6 +26,9 @@ const char* thing(int id) {
     case ItemId::Scarecrow: return "a scarecrow"; case ItemId::XmasTree: return "a Christmas tree"; case ItemId::Cactus: return "a cactus"; case ItemId::Bench: return "a garden bench"; case ItemId::BirdBath: return "a bird bath";
     case ItemId::Wheelbarrow: return "a wheelbarrow"; case ItemId::Umbrella: return "a garden umbrella"; case ItemId::Unicorn: return "a toy unicorn"; case ItemId::Bongos: return "bongo drums"; case ItemId::Trophy: return "a trophy";
     case ItemId::FlowerPot: return "a flower pot"; case ItemId::Lounger: return "a sun lounger"; case ItemId::Kayak: return "a kayak";
+    case ItemId::BeachBall: return "a beach ball"; case ItemId::Sandcastle: return "a prize sandcastle"; case ItemId::Surfboard: return "a surfboard";
+    case ItemId::HayBale: return "a hay bale"; case ItemId::MilkChurn: return "a milk churn"; case ItemId::Snowman: return "a snowman";
+    case ItemId::Sled: return "a sled"; case ItemId::FruitCrate: return "a crate of fruit"; case ItemId::Lantern: return "a paper lantern";
     default: return "";
   }
 }
@@ -149,7 +152,7 @@ std::vector<std::string> callContext(const Game& g, int sit, Caller who, bool ea
   std::string crew; for (const Player& p : g.pl) if (p.joined) crew += (crew.empty() ? "" : " and ") + crewName(p);
   if (!crew.empty()) add("The garbage crew today: " + crew + ".");
   const Mood& m = mood(g.cfg.shift);
-  add(m.night ? "It is a rainy night." : (m.autumn ? "It is a windy autumn evening." : "It is a sunny morning."));
+  add(m.when);
   if (g.housesServed > 0) add("The crew has emptied the bins of " + std::to_string(g.housesServed) + (g.housesServed == 1 ? " house" : " houses") + " so far.");
   else add("The work has only just started.");
   // only for the ring itself: in a minute these may no longer be true

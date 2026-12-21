@@ -20,7 +20,7 @@ constexpr float RAGE_TRUCK_FLOOR = 40.f;   // ... and never below this
 // larger on the easy first shift where the crew has room to take it, small on the third night.
 float neighbourBite(const Game& g, float base) {
   static const float k[3] = {1.0f, 0.6f, 0.2f};
-  return base * k[std::clamp(g.cfg.shift - 1, 0, 2)] / g.damageMul();
+  return base * shiftK(k, g.cfg.shift) / g.damageMul();
 }
 
 bool preciousOwned(const Item& it) { return it.alive && it.lot >= 0 && it.owned && !it.junk && isPrecious(it.id); }

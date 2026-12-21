@@ -444,6 +444,7 @@ void Game::feedItem(int idx, int by) {
   if (!it.alive) return;
   sinceFeed = 0;
   goalsFed(it, by);
+  placeFed(it, by);
   const ItemDef& d = itemDef(it.id);
   V3 mouth = hopperMouth();
   bool isBin = (d.flags & F_BIN) != 0;
@@ -758,6 +759,7 @@ void Game::step(float dt) {
   updateChaos(dt);
   updateSetPieces(dt);
   updateActors(dt);
+  placeUpdate(dt);
   updateResidents(dt);
   updateRage(dt);
   updateCatchup(dt);

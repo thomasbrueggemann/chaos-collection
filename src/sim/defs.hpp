@@ -25,6 +25,8 @@ enum class ItemId : int {
   Propane, Fireworks, Battery, Barrel, Chilli, Beans, Soap, Disco, Duck, Hose, Bowling, Banana, Pizza,
   Toilet, Pumpkin, Skeleton, Scarecrow, XmasTree, Cactus, Bench, BirdBath, Wheelbarrow, Umbrella,
   Hedge, Unicorn, Bongos, Trophy, FlowerPot, Extinguisher, Sprinkler, Lounger, Mat, Kayak,
+  // place items (drawn in render/places/<place>.cpp)
+  BeachBall, Sandcastle, Surfboard, HayBale, MilkChurn, Snowman, Sled, FruitCrate, Lantern,
   COUNT
 };
 
@@ -89,7 +91,9 @@ struct TruckStyle {
   int body = 0, paint = 0, paint2 = 4, stripe = 1, horn = 0, ornament = 0, wheels = 0, perk = 0;
 };
 
-// ---- Moods (per-shift look) -----------------------------------------------
+// ---- Moods (per-shift look) and places (per-shift street) ---------------------
+// Every shift is its own place: the street is built, dressed and played differently (world.cpp, place.cpp, place_props.cpp).
+enum class Place : int { Suburb, Beach, Farm, Snow, City, Storm, COUNT };
 struct Mood {
   const char* name;
   const char* subtitle;
@@ -101,9 +105,19 @@ struct Mood {
   int houses;
   float waitTime;     // autopilot wait countdown
   float exposure;
+  Place place;
+  bool snow;
+  const char* when;   // one sentence for the phone characters and the story: "It is a sunny morning on Maple Street."
 };
-const Mood& mood(int shift);   // shift 1..3
-constexpr int SHIFT_COUNT = 3;
+const Mood& mood(int shift);   // shift 1..SHIFT_COUNT
+constexpr int SHIFT_COUNT = 6;
+inline Place placeOf(int shift) { return mood(shift).place; }
+// Old three-step tuning tables (first, middle, last shift) spread over all the shifts.
+inline float shiftK(const float (&k)[3], int shift) {
+  float t = clampf((float)(shift - 1) / (float)(SHIFT_COUNT - 1), 0.f, 1.f) * 2.f;
+  int i = std::min(1, (int)t);
+  return k[i] + (k[i + 1] - k[i]) * (t - (float)i);
+}
 
 // ---- Residents ------------------------------------------------------------
 enum class ResKind : int { Bathrobe, GnomeFan, PoolSleeper, Yoga, Griller, Kite, Binocular, Grandma, COUNT };

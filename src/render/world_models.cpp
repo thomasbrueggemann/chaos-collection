@@ -2,6 +2,7 @@
 // garages and driveways, hedges, layered rounded trees, lamps, parked cars, power lines, drains and leaves.
 #include "render/uproot_props.hpp"
 #include "render/models.hpp"
+#include "render/place_props.hpp"
 
 namespace cc {
 
@@ -57,6 +58,7 @@ static void houseWindow(DrawCtx& c, M& m, Gfx& g, float x, float y, float z, flo
 }
 
 void drawHouse(DrawCtx& c, const Lot& l, int idx, const Mood& mood) {
+  if (l.kind != LotKind::House) { drawPlaceBuilding(c, l, idx, mood); return; }
   Gfx& g = c.g;
   Xf base = Xf::T(l.center.x, 0, l.center.z) * Xf::RY(l.yaw);
   M m{g, base, 0, Mode::Toon};
@@ -350,7 +352,7 @@ void drawProp(DrawCtx& c, const Prop& p, const Mood& mood) {
       break;
     case PropKind::Crate:
       m.rboxm(MAT_WOOD, 0, 0.4f, 0, 0.8f, 0.8f, 0.8f, 0.05f, C(170, 120, 70)); break;
-    default: break;
+    default: drawPlaceProp(c, p, mood); break;
   }
 }
 

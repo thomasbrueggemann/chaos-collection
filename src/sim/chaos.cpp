@@ -219,10 +219,11 @@ void Game::updateChaos(float dt) {
   // weights
   float w[EVENT_TYPES];
   for (int i = 0; i < EVENT_TYPES; i++) w[i] = 1.f;
-  w[17] = md.night ? 2.2f : (md.rain ? 1.f : 0.f);
+  w[17] = md.rain ? 2.2f : 0.f;
   w[16] = md.wind > 0.4f ? 2.f : 0.4f;
   w[15] = md.night ? 1.6f : 0.8f;
   w[11] = 0.8f; w[7] = 0.8f; w[8] = 0.9f;
+  placeEventWeights(w);
   if (tr.stab < 30.f) { w[11] = w[17] = w[7] = w[6] = 0.1f; }
   if (lastEvent >= 0) w[lastEvent] = 0.f;
   if (eventCount[4] >= 1) w[4] = 0.f;   // the goose visits once per shift

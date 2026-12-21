@@ -18,8 +18,8 @@ struct Config {
   TruckStyle style;
   int medals = 0;
   int bestShift = 0;                  // highest shift cleared (0 none)
-  int bestScore[3] = {0, 0, 0};
-  int bestMedal[3] = {0, 0, 0};       // 0..3 per shift; `medals` is their sum
+  int bestScore[SHIFT_COUNT] = {};
+  int bestMedal[SHIFT_COUNT] = {};    // 0..3 per shift; `medals` is their sum
   bool screenShake = true;
   bool musicOn = true;
   int quality = 2;                    // 0 low .. 3 ultra

@@ -11,6 +11,8 @@ enum class Sfx : int {
   Voice4, Voice5, Voice6, Ding, Tick, Thunder, Zap, Pop, Kaching, FireworkWhistle,
   Rattle, Ow, Sproing, Flush, Bongo, PianoGliss, Rumble, Slurp, Spit, Whistle, Polka,
   AngryGibber, SlipperWhoosh, SlipperSlap, KettleWhistle, TugCreak,
+  // places (each place's block in synth.cpp)
+  Wave, Gull, Moo, Cluck, IceCrack, SnowCrunch, TramBell, TramHum,
   COUNT
 };
 constexpr int SFX_COUNT = (int)Sfx::COUNT;

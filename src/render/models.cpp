@@ -1,4 +1,5 @@
 #include "render/models.hpp"
+#include "render/place_props.hpp"
 #include <cstdio>
 
 namespace cc {
@@ -363,7 +364,7 @@ void drawItem(DrawCtx& c, const Item& it, int idx) {
       m.box(0.2f, 0.65f, 0.4f, 0.05f, 0.05f, 1.6f, C(220, 220, 230), 0.0f, 0, 0.3f);
       break;
     default:
-      m.sph(0, 0.4f, 0, 0.7f, C(255, 0, 255));
+      if (!drawPlaceItem(c, m, it, idx)) m.sph(0, 0.4f, 0, 0.7f, C(255, 0, 255));
   }
   // fire!
   if (it.fire > 0.05f) {
@@ -539,8 +540,20 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
   Color kerbc = C(170, 168, 164), walk = C(178, 172, 162);
   if (m.night) { kerbc = C(140, 140, 150); walk = C(140, 138, 148); }
   struct Band { float a, b; Color c; float y; unsigned char code; };
-  Band bands[] = {{-4.6f, 4.6f, asph, 0.0f, GC_ASPHALT}, {4.6f, 5.1f, kerbc, 0.14f, GC_KERB}, {5.1f, 7.2f, walk, 0.1f, GC_PAVE}, {7.2f, 60.f, lawn, 0.0f, GC_GRASS},
-                  {-5.1f, -4.6f, kerbc, 0.14f, GC_KERB}, {-7.2f, -5.1f, walk, 0.1f, GC_PAVE}, {-60.f, -7.2f, lawn, 0.0f, GC_GRASS}};
+  // each place has its own ground beyond the pavement: lawns, sand and sea, fields, snow, a paved market square
+  const Place pl = w.place;
+  Color sand = C(232, 208, 160), sea = C(40, 140, 175), snow = C(238, 242, 250), field = C(128, 92, 58), plaza = mixcol(walk, C(150, 120, 105), 0.35f);
+  if (pl == Place::Snow) { lawn = snow; kerbc = C(160, 165, 178); walk = C(190, 192, 204); }
+  std::vector<Band> bands = {{-4.6f, 4.6f, asph, 0.0f, GC_ASPHALT}, {4.6f, 5.1f, kerbc, 0.14f, GC_KERB}, {5.1f, 7.2f, walk, 0.1f, GC_PAVE},
+                             {-5.1f, -4.6f, kerbc, 0.14f, GC_KERB}, {-7.2f, -5.1f, walk, 0.1f, GC_PAVE}};
+  for (int sd = -1; sd <= 1; sd += 2) {
+    auto add = [&](float a, float b, Color c, unsigned char code) { if (sd > 0) bands.push_back({a, b, c, 0.f, code}); else bands.push_back({-b, -a, c, 0.f, code}); };
+    if (pl == Place::Beach && sd == w.seaSide) { add(7.2f, w.seaLat, sand, GC_SAND); add(w.seaLat, w.seaLat + 260.f, sea, GC_WATER); }
+    else if (pl == Place::Farm) { add(7.2f, 23.f, lawn, GC_GRASS); add(23.f, 120.f, field, GC_FIELD); }
+    else if (pl == Place::Snow) add(7.2f, 60.f, snow, GC_SNOW);
+    else if (pl == Place::City) { add(7.2f, 60.f, plaza, GC_PAVE); }
+    else add(7.2f, 60.f, lawn, GC_GRASS);
+  }
   int n = (int)r.pts.size();
   int chunk = 40;
   std::vector<int>& groundMeshes = out.ground;
@@ -549,7 +562,7 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
   for (int s0 = 0; s0 < n - 1; s0 += chunk) {
     int s1 = std::min(n - 1, s0 + chunk);
     Mb b;
-    for (int bi = 0; bi < 7; bi++) {
+    for (int bi = 0; bi < (int)bands.size(); bi++) {
       const Band& bd = bands[bi];
       for (int i = s0; i < s1; i++) {
         const PathPt& A = r.pts[i]; const PathPt& B = r.pts[i + 1];
@@ -563,7 +576,7 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
         int a0 = vtx(b, p0, {0, 1, 0}, bd.c, bd.code, la, A.s), a1 = vtx(b, p1, {0, 1, 0}, bd.c, bd.code, lb, A.s), a2 = vtx(b, p2, {0, 1, 0}, bd.c, bd.code, lb, B.s), a3 = vtx(b, p3, {0, 1, 0}, bd.c, bd.code, la, B.s);
         b.tri(a0, a1, a2); b.tri(a0, a2, a3);
         if (bd.code == GC_KERB) {   // vertical kerb face toward the road, and the drop on the pavement side
-          bool right = bi == 1;
+          bool right = bd.a > 0;
           float xs = right ? bd.a : bd.b;
           V3 nrm = right ? V3{-ra.x, 0, -ra.z} : V3{ra.x, 0, ra.z};
           V3 q0 = A.p + ra * xs, q1 = B.p + rb * xs;
@@ -605,8 +618,13 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
   V3 mn{1e9f, 0, 1e9f}, mx{-1e9f, 0, -1e9f};
   for (const PathPt& p : r.pts) { mn.x = std::min(mn.x, p.p.x); mn.z = std::min(mn.z, p.p.z); mx.x = std::max(mx.x, p.p.x); mx.z = std::max(mx.z, p.p.z); }
   float pad = 700.f;
-  Color fc = mulc(lawn, 0.82f);
-  int a0 = vtx(fg, {mn.x - pad, -0.06f, mn.z - pad}, {0, 1, 0}, fc, GC_PLAIN, 0, 0), a1 = vtx(fg, {mx.x + pad, -0.06f, mn.z - pad}, {0, 1, 0}, fc, GC_PLAIN, 0, 0), a2 = vtx(fg, {mx.x + pad, -0.06f, mx.z + pad}, {0, 1, 0}, fc, GC_PLAIN, 0, 0), a3 = vtx(fg, {mn.x - pad, -0.06f, mx.z + pad}, {0, 1, 0}, fc, GC_PLAIN, 0, 0);
+  Color fc = mulc(lawn, 0.82f); unsigned char fcode = GC_PLAIN;
+  float fy = -0.06f;
+  if (pl == Place::Beach) { fc = sea; fcode = GC_WATER; fy = -0.08f; }      // the open sea beyond the beach (the land side has its own wide bands)
+  else if (pl == Place::Snow) fc = mulc(snow, 0.92f);
+  else if (pl == Place::Farm) fc = mixcol(field, lawn, 0.5f);
+  else if (pl == Place::City) fc = mulc(plaza, 0.8f);
+  int a0 = vtx(fg, {mn.x - pad, fy, mn.z - pad}, {0, 1, 0}, fc, fcode, 0, 0), a1 = vtx(fg, {mx.x + pad, fy, mn.z - pad}, {0, 1, 0}, fc, fcode, 0, 0), a2 = vtx(fg, {mx.x + pad, fy, mx.z + pad}, {0, 1, 0}, fc, fcode, 0, 0), a3 = vtx(fg, {mn.x - pad, fy, mx.z + pad}, {0, 1, 0}, fc, fcode, 0, 0);
   fg.tri(a0, a2, a1); fg.tri(a0, a3, a2);
   groundMeshes.push_back(g.addMesh(fg.upload()));
   // ---- backdrop: three layered rings of rolling hills + a skyline, baked with atmospheric haze ----
@@ -615,17 +633,24 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
   if (m.night) haze = mixcol(m.skyHorizon, m.fog, 0.4f);
   Color hillBase = m.night ? C(28, 42, 62) : (m.autumn ? C(150, 110, 70) : C(92, 140, 120));
   float radii[3] = {820.f, 640.f, 470.f}, heights[3] = {110.f, 80.f, 48.f};
+  if (pl == Place::Snow) { hillBase = C(150, 160, 195); heights[0] = 330.f; heights[1] = 230.f; heights[2] = 120.f; }   // mountains
+  if (pl == Place::City) { heights[0] = 40.f; heights[1] = 25.f; heights[2] = 12.f; }
+  // beach: no hills over the sea (the side of the route's mean heading the sea is on)
+  V3 seaDir{0, 0, 0};
+  if (pl == Place::Beach && w.seaSide != 0) { float my = 0; for (const PathPt& p : r.pts) my += p.yaw; my /= (float)r.pts.size(); seaDir = rightOf(my) * (float)w.seaSide; }
   for (int k = 0; k < 3; k++) {
     Mb hb;
     int N = 120;
     float t = k / 2.f;   // 0 = farthest
     Color col = mixcol(mixcol(hillBase, haze, 0.62f - 0.5f * t), mulc(hillBase, 0.75f), t * 0.35f);
-    Color top = mixcol(col, C(255, 255, 255), m.night ? 0.02f : 0.08f);
+    Color top = mixcol(col, C(255, 255, 255), m.night ? 0.02f : (pl == Place::Snow ? 0.75f : 0.08f));
     for (int i = 0; i <= N; i++) {
       float a = (float)i / N * TAU_F;
       float ph = k * 1.7f;
       float hgt = heights[k] * (0.35f + 0.65f * (0.5f + 0.5f * std::sin(a * 3.f + ph) * std::cos(a * 5.f + ph * 2.f) * 0.8f + 0.25f * std::sin(a * 11.f + ph)));
       float rr = radii[k];
+      if (pl == Place::Snow) hgt *= 0.6f + 0.7f * std::fabs(std::sin(a * 7.f + ph * 3.f));                 // jagged peaks
+      if (seaDir.x != 0 || seaDir.z != 0) hgt = lerpf(hgt, -40.f, smooth(clampf((std::cos(a) * seaDir.x + std::sin(a) * seaDir.z + 0.15f) * 3.f, 0.f, 1.f)));
       V3 pb{std::cos(a) * rr, -30.f, std::sin(a) * rr}, pt{std::cos(a) * rr * 0.97f, hgt, std::sin(a) * rr * 0.97f};
       vtx(hb, pb, {0, 1, 0}, col, 255, 0, 0); vtx(hb, pt, {0, 1, 0}, top, 255, 0, 0);
     }
@@ -639,8 +664,10 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
     Color bc = mixcol(m.night ? C(30, 36, 60) : C(150, 165, 190), haze, m.night ? 0.25f : 0.45f);
     for (int i = 0; i < N; i++) {
       float a = (i + rnd01(i, 3)) / N * TAU_F;
-      float rr = 560.f + rnd01(i, 4) * 40.f;
-      float bw = 14.f + rnd01(i, 5) * 20.f, bh = 18.f + rnd01(i, 6) * 46.f * (rnd01(i, 9) > 0.8f ? 2.2f : 1.f);
+      float rr = (pl == Place::City ? 260.f : 560.f) + rnd01(i, 4) * 40.f;
+      float bw = 14.f + rnd01(i, 5) * 20.f, bh = (18.f + rnd01(i, 6) * 46.f * (rnd01(i, 9) > 0.8f ? 2.2f : 1.f)) * (pl == Place::City ? 2.2f : 1.f);
+      if ((seaDir.x != 0 || seaDir.z != 0) && std::cos(a) * seaDir.x + std::sin(a) * seaDir.z > -0.2f) continue;
+      if (pl == Place::Snow || pl == Place::Farm) { if (rnd01(i, 12) > 0.25f) continue; bh *= 0.4f; }
       V3 c{std::cos(a) * rr, bh * 0.5f - 10.f, std::sin(a) * rr};
       V3 ax{-std::sin(a), 0, std::cos(a)}, az{std::cos(a), 0, std::sin(a)};
       auto face = [&](V3 p0, V3 p1, V3 p2, V3 p3, V3 nn, Color cc) {
@@ -686,7 +713,7 @@ void drawGround(DrawCtx& c, const StaticGeo& s, const Mood& m) {
 // so nothing flickers, and cheap: instanced, wind-swayed in the vertex shader.
 void drawLawnDetail(DrawCtx& c, const World& w, const Mood& m, int maxTufts) {
   const Route& r = w.route;
-  if (maxTufts <= 0 || r.pts.empty()) return;
+  if (maxTufts <= 0 || r.pts.empty() || w.place == Place::Snow || w.place == Place::City) return;   // no lawns in the snow or on the market square
   float s0 = r.project(c.cam);
   int i0 = std::max(0, (int)((s0 - 34.f) / r.step)), i1 = std::min((int)r.pts.size() - 2, (int)((s0 + 46.f) / r.step));
   int per = std::max(1, maxTufts / std::max(1, (i1 - i0 + 1) * 2));
@@ -695,6 +722,7 @@ void drawLawnDetail(DrawCtx& c, const World& w, const Mood& m, int maxTufts) {
   for (int i = i0; i <= i1; i++) {
     const PathPt& A = r.pts[i];
     for (int side = -1; side <= 1; side += 2) for (int k = 0; k < per; k++) {
+      if (side == w.seaSide) continue;                  // sand, not lawn
       float u = rnd01(i, k, side + 5), v = rnd01(i, k + 77, side + 9), q = rnd01(i, k + 13, 3);
       float lat = 7.5f + u * u * 18.f;
       V3 p = A.p + rightOf(A.yaw) * (side * lat) + fwdFromYaw(A.yaw) * (v * r.step);

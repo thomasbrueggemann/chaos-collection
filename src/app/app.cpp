@@ -599,7 +599,7 @@ void App::endShiftToResults() {
   desk.leaveShift(game); phoneUsed |= game.phone.used;
   if (game.outcome == Outcome::Win) {
     cfg.bestShift = std::max(cfg.bestShift, game.cfg.shift);
-    int si = std::clamp(game.cfg.shift - 1, 0, 2);
+    int si = std::clamp(game.cfg.shift - 1, 0, SHIFT_COUNT - 1);
     cfg.bestMedal[si] = std::max(cfg.bestMedal[si], game.medal);
     cfg.recount();
     cfg.bestScore[si] = std::max(cfg.bestScore[si], game.score);

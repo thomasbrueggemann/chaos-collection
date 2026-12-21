@@ -59,6 +59,16 @@ static const ItemDef kItemTable[(int)ItemId::COUNT] = {
   {"Sun Lounger",                 1.00f, 0.5f, 2.f, 15, 0.0f, 0, FL,         R::Sigh,       Sfx::Squelch,   "FLOP!"},
   {"Welcome Mat (A Lie)",         0.70f, 0.1f, 0.5f, 6,  0.0f, 0, FL | LT,    R::Slip,       Sfx::Whoosh,    "WIPE YOUR FEET!"},
   {"Kayak (No Water Nearby)",     1.30f, 0.5f, 2.f, 25, 0.0f, 0, FL,         R::Splash,     Sfx::Splash,    "PADDLE!"},
+  // place items
+  {"Beach Ball (Over-Inflated)",  0.55f, 1.1f, 0.5f, 15, 0.0f, 0, LT | RL,    R::Inflate,    Sfx::Boing,     "BWOING!"},
+  {"Prize Sandcastle",            0.70f, 1.0f, 2.f, 35, 0.0f, 0, FX | PR,    R::Splat,      Sfx::Splat,     "SPLUMPH!"},
+  {"Surfboard (Never Surfed)",    0.60f, 0.3f, 1.5f, 25, 0.0f, 0, FL,        R::Splash,     Sfx::Splash,    "COWABUNGA!"},
+  {"Runaway Hay Bale",            0.90f, 1.2f, 3.f, 30, 0.0f, 0, FL | RL | HV, R::Sneeze,   Sfx::Sneeze,    "HAY-CHOO!"},
+  {"Milk Churn (Mostly Milk)",    0.40f, 1.0f, 2.f, 20, 0.0f, 0, RL,         R::Yum,        Sfx::Slurp,     "GLUG GLUG!"},
+  {"Snowman (Very Proud)",        0.80f, 1.9f, 3.f, 40, 0.0f, 0, FX | PR,    R::Frost,      Sfx::Squelch,   "BRRRR-FLUMPF!"},
+  {"Wooden Sled",                 0.70f, 0.5f, 1.5f, 20, 0.0f, 0, FL,        R::Squeak,     Sfx::SlideDown, "WHEEEE!"},
+  {"Crate of Fruit (Ripe-ish)",   0.60f, 0.6f, 1.5f, 20, 0.0f, 0, FL,        R::Yum,        Sfx::Splat,     "SQUISH!"},
+  {"Paper Lantern",               0.40f, 0.6f, 0.3f, 15, 0.0f, 0, FL | LT,   R::Party,      Sfx::Pop,       "FWOOP!"},
 };
 
 static_assert(sizeof(kItemTable) / sizeof(kItemTable[0]) == (size_t)ItemId::COUNT, "item table size");
@@ -160,20 +170,38 @@ const PartDef kPerks[PERK_COUNT] = {
 
 // ---- Moods ----------------------------------------------------------------------
 static const Mood kMoods[SHIFT_COUNT] = {
-  {"Sunny Morning", "Birds sing. Bins wait. Nothing can go wrong.",
+  {"Maple Street", "Sunny morning. Birds sing. Bins wait. Nothing can go wrong.",
    Color{70, 150, 240, 255}, Color{190, 230, 255, 255}, Color{110, 200, 80, 255}, Color{95, 100, 112, 255},
    Color{150, 170, 215, 255}, Color{255, 244, 215, 255}, Color{190, 225, 250, 255},
-   V3{-0.45f, 0.8f, -0.35f}, 0.85f, 0.15f, false, false, false, 10, 25.f, 1.0f},
-  {"Windy Autumn Eve", "Leaves everywhere. Pumpkins watching.",
+   V3{-0.45f, 0.8f, -0.35f}, 0.85f, 0.15f, false, false, false, 10, 25.f, 1.0f, Place::Suburb, false,
+   "It is a sunny morning on Maple Street."},
+  {"Seagull Bay", "Beach day. Sand in everything. The gulls want your trash. The tide wants everything.",
+   Color{55, 140, 235, 255}, Color{205, 238, 255, 255}, Color{150, 205, 95, 255}, Color{100, 104, 115, 255},
+   Color{165, 185, 220, 255}, Color{255, 242, 212, 255}, Color{200, 232, 250, 255},
+   V3{-0.3f, 0.75f, -0.5f}, 0.95f, 0.35f, false, false, false, 10, 24.f, 1.0f, Place::Beach, false,
+   "It is a sunny afternoon at the beach in Seagull Bay, with sand, waves and very greedy seagulls."},
+  {"Pumpkin Farm Lane", "Windy autumn on the farm. Cows on the road. Hay bales on the loose.",
    Color{235, 140, 70, 255}, Color{255, 215, 140, 255}, Color{170, 175, 70, 255}, Color{100, 96, 105, 255},
    Color{190, 150, 150, 255}, Color{255, 195, 130, 255}, Color{255, 200, 150, 255},
-   V3{-0.7f, 0.45f, -0.4f}, 1.15f, 0.7f, false, false, true, 12, 22.f, 1.0f},
-  {"Thunderstorm Night", "Spooky. Slippery. Extremely flammable (somehow).",
+   V3{-0.7f, 0.45f, -0.4f}, 1.1f, 0.7f, false, false, true, 11, 23.f, 1.0f, Place::Farm, false,
+   "It is a windy autumn evening on a farm lane, with cows, hay bales and pumpkins."},
+  {"Frostbite Village", "Snowy dusk in the mountains. Icy roads. Snowmen everywhere. Wear mittens.",
+   Color{80, 105, 175, 255}, Color{250, 205, 195, 255}, Color{232, 238, 250, 255}, Color{92, 94, 108, 255},
+   Color{170, 182, 225, 255}, Color{255, 215, 180, 255}, Color{215, 215, 238, 255},
+   V3{-0.6f, 0.4f, -0.45f}, 1.25f, 0.4f, false, false, false, 12, 21.f, 1.0f, Place::Snow, true,
+   "It is a snowy evening in Frostbite Village in the mountains, with icy roads and lots of snowmen."},
+  {"Neon Night Market", "City night. Market stalls, neon signs and a tram that waits for nobody.",
+   Color{30, 22, 75, 255}, Color{150, 80, 140, 255}, Color{70, 74, 82, 255}, Color{62, 62, 74, 255},
+   Color{110, 100, 175, 255}, Color{205, 175, 255, 255}, Color{85, 62, 125, 255},
+   V3{0.3f, 0.75f, 0.4f}, 1.35f, 0.2f, true, false, false, 13, 20.f, 1.1f, Place::City, false,
+   "It is a warm night in the city at the Neon Night Market, with food stalls, neon signs and a tram."},
+  {"Thunderstorm Hill", "Spooky. Slippery. Extremely flammable (somehow).",
    Color{25, 25, 70, 255}, Color{75, 70, 130, 255}, Color{40, 95, 70, 255}, Color{55, 58, 80, 255},
    Color{80, 90, 170, 255}, Color{170, 185, 255, 255}, Color{50, 55, 110, 255},
-   V3{0.3f, 0.85f, 0.3f}, 1.45f, 0.5f, true, true, false, 14, 18.f, 1.1f},
+   V3{0.3f, 0.85f, 0.3f}, 1.45f, 0.5f, true, true, false, 14, 18.f, 1.1f, Place::Storm, false,
+   "It is a rainy night with a thunderstorm on Thunderstorm Hill."},
 };
-const Mood& mood(int shift) { return kMoods[clampf((float)shift, 1.f, 3.f) > 0 ? (int)clampf((float)shift, 1.f, 3.f) - 1 : 0]; }
+const Mood& mood(int shift) { return kMoods[std::clamp(shift, 1, SHIFT_COUNT) - 1]; }
 
 // ---- Residents --------------------------------------------------------------------
 static const ResDef kRes[(int)ResKind::COUNT] = {

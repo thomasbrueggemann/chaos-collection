@@ -121,6 +121,7 @@ void Game::honkTruck(int by) {
   sfx(horns[T.style.horn % HORN_COUNT], T.pos, 0.9f + rng.f() * 0.3f, 1.f);
   st.honks++;
   if (by >= 0) pl[by].honks++;
+  placeHonk(by);
   for (size_t i = 0; i < res.size(); i++) {
     Resident& r = res[i];
     if (distXZ(r.pos, T.pos) < 22.f && r.st != ResState::Sleep && r.st != ResState::Attack && !rageBusy(r.st)) { r.st = ResState::Startled; r.t = 1.6f; }
@@ -304,6 +305,7 @@ void Game::updatePlayer(Player& p, float dt) {
       }
       if (up.thing[p.idx] >= 0) { spd *= uprootSpeed(p); sprint = false; }
       if (p.sprayT > 0) spd *= 0.6f;
+      if (p.pos.y < 0.3f) spd *= placeDrag(p.pos);      // sand, mud, snow
       p.sprayT = std::max(0.f, p.sprayT - dt);
       if (p.sparkle > 0 || cd.hair == HairKind::Afro) {
         // Dave: glitter footprints

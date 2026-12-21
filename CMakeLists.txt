@@ -62,7 +62,7 @@ add_test(NAME unit COMMAND chaos_tests)
 
 # ---- headless soak tests (deterministic: same seeds, same result) ----
 set(SOAK ${CMAKE_SOURCE_DIR}/tests/winrate.sh $<TARGET_FILE:chaos>)
-foreach(SH 1 2 3)
+foreach(SH 1 2 3 4 5 6)
   add_test(NAME bots_shift${SH} COMMAND ${SOAK} ${SH} 7 12 --bots)
   add_test(NAME solo_shift${SH} COMMAND ${SOAK} ${SH} 7 12 --solo)
   # the same crews with a (pretend) phone that rings and decides things: still winnable

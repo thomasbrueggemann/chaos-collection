@@ -51,6 +51,7 @@ static Zone& addZone(Game& g, ZoneKind k, V3 pos, float r, float life) {
 
 float Game::slipAt(V3 p) const {
   float m = 0;
+  m = std::max(m, placeSlip(p));
   if (goals.twist == (int)Twist::Butter && goals.on && distXZ(p, tr.pos) < 90.f && std::fabs(world.route.latOf(p, world.route.project(p, tr.s))) < 6.f) m = 0.55f;   // BUTTER STREET
   for (const Zone& z : zones) {
     if (!z.alive || (z.k != ZoneKind::Foam && z.k != ZoneKind::Goo)) continue;
@@ -586,7 +587,11 @@ void Game::updateSetPieces(float dt) {
   int n = (int)(sizeof order / sizeof order[0]);
   SpKind pick = SpKind::None; int off = spRng.i(n);
   static const int mask = std::getenv("CC_SPMASK") ? std::atoi(std::getenv("CC_SPMASK")) : 0x6f;          // developer: which kinds may be picked (bit per SpKind)
-  for (int i = 0; i < n && pick == SpKind::None; i++) { SpKind k = order[(i + off) % n]; if (!(spDone >> (int)k & 1) && (mask >> (int)k & 1) && !(k == SpKind::Washer && distXZ(crewCenter(*this), tr.pos) > 28.f)) pick = k; }
+  {   // the place may like some more than others (weight 0: never here)
+    float wsum = 0, wk[16]{};
+    for (int i = 0; i < n; i++) { SpKind k = order[i]; if (!(spDone >> (int)k & 1) && (mask >> (int)k & 1) && !(k == SpKind::Washer && distXZ(crewCenter(*this), tr.pos) > 28.f)) { wk[i] = std::max(0.f, placeSetPieceMul((int)k)); wsum += wk[i]; } }
+    if (wsum > 0) { float r = spRng.f() * wsum; for (int i = 0; i < n; i++) { r -= wk[(i + off) % n]; if (wk[(i + off) % n] > 0 && r <= 0) { pick = order[(i + off) % n]; break; } } }
+  }
   if (pick == SpKind::None) { spDone = 0; for (int i = 0; i < n && pick == SpKind::None; i++) { SpKind k = order[(i + off) % n]; if (mask >> (int)k & 1) pick = k; } if (pick == SpKind::None) return; }
   startSetPiece(pick);
 }

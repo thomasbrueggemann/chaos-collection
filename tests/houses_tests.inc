@@ -52,7 +52,7 @@ static void testHouses() {
   CHECK(UP_HOUSES);
   { // every house of a few streets: ripped out alone (adult and child) and in a pair, carried to a truck far away, fed; nobody sticks, nobody ends up inside something
     int total = 0, fails = 0; float slowestKid = 0, fastestPair = 99.f, slowestAdult = 0; float jump = 0;
-    for (uint64_t seed : {21ull, 22ull, 23ull}) for (int shift : {1, 2, 3}) for (int mode = 0; mode < 4; mode++) {
+    for (uint64_t seed : {21ull, 22ull, 23ull}) for (int shift = 1; shift <= SHIFT_COUNT; shift++) for (int mode = 0; mode < 4; mode++) {
       Game g = hsGame(seed, shift, false); const int n = (int)g.world.lots.size();
       const int stride = (seed == 21 && shift == 1) ? 1 : 5;
       for (int lot = (seed + shift + mode) % stride; lot < n; lot += stride) {

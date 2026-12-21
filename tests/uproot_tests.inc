@@ -83,11 +83,11 @@ static void testUproot() {
         for (int i = 0; i < 60 * 60; i++) { g.step(tune::SIM_DT); g.events.clear(); } CHECK(!g.nanFound && !g.outOfWorld); CHECK(g.maxStuck < 30.f); }
     } }
   { // cars, sheds and signs never stand in the road, in a house, or on a stop
-    for (uint64_t s = 1; s < 25; s++) for (int shift = 1; shift <= 3; shift++) { Game g = upGame(s, shift); int n = 0;
+    for (uint64_t s = 1; s < 25; s++) for (int shift = 1; shift <= SHIFT_COUNT; shift++) { Game g = upGame(s, shift); int n = 0;
       for (const Prop& p : g.world.props) if (p.kind == PropKind::Car || p.kind == PropKind::Shed) { if (p.r > 0 || !p.boxed) continue; n++; CHECK(std::fabs(g.world.route.latOf(p.pos, g.world.route.project(p.pos))) > 8.f); for (const Lot& l : g.world.lots) { const V3 q = toLocal(p.pos, l.center, l.yaw); CHECK(std::fabs(q.x) > l.hw || std::fabs(q.z) > l.hd); } }
       CHECK(n > 0); } }
   // keen bots, all shifts: things get eaten, nobody and nothing gets stuck, the same seed gives the same shift
-  for (int shift = 1; shift <= 3; shift++) for (uint64_t seed = 1; seed <= 3; seed++) {
+  for (int shift = 1; shift <= SHIFT_COUNT; shift++) for (uint64_t seed = 1; seed <= 3; seed++) {
     std::string sig[2];
     for (int r = 0; r < (seed == 1 ? 2 : 1); r++) {
       Game g = upGame(seed, shift); g.cfg.lift = 1.f; g.cfg.chaos = 1.f; for (Player& p : g.pl) { p.ctl = Ctl::Bot; p.ai.skill = 0.85f; }

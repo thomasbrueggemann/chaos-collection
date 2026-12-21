@@ -62,6 +62,8 @@ inline float exOf(float flash, int mat) { return flash + 4.f * (float)mat; }
 
 // ground/road material codes live in the vertex colour alpha of VColor meshes
 constexpr unsigned char GC_PLAIN = 255, GC_GRASS = 200, GC_ASPHALT = 150, GC_PAVE = 100, GC_KERB = 50, GC_PAINT = 10;
+// place grounds (shaders.cpp groundAlbedo): ploughed field, beach sand, snow, sea water
+constexpr unsigned char GC_FIELD = 208, GC_SAND = 215, GC_SNOW = 225, GC_WATER = 235;
 
 struct PointLight { V3 pos; float radius; V3 col; };
 

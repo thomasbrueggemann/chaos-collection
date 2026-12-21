@@ -61,7 +61,7 @@ int pickTarget(Game& g, Player& p, bool binsOnly, bool allowVolatile) {
     if (d.flags & F_TOOL) continue;
     if (it.owned && it.lot >= 0 && isPrecious(it.id)) {      // somebody's pride and joy: only sometimes
       static const float kShiftSteal[3] = {1.0f, 0.8f, 0.35f};   // busy nights leave less time for borrowing gnomes
-      float rate = (p.ctl == Ctl::Buddy ? g.cfg.steal * 0.5f : g.cfg.steal) * kShiftSteal[std::clamp(g.cfg.shift - 1, 0, 2)];
+      float rate = (p.ctl == Ctl::Buddy ? g.cfg.steal * 0.5f : g.cfg.steal) * shiftK(kShiftSteal, g.cfg.shift);
       if (rollFor(g, p.idx, i) >= rate) continue;
     }
     bool bin = isBin(it.id);

@@ -643,7 +643,7 @@ void App::garageFrame(float dt) {
     case 5: describe(kOrnaments, ORN_COUNT, st.ornament); break;
     case 6: describe(kWheels, WHEEL_COUNT, st.wheels); break;
     case 7: describe(kPerks, PERK_COUNT, st.perk); break;
-    case 8: desc = mood(shiftPick).subtitle; if (maxShift < SHIFT_COUNT) hint = "Clear shift " + std::to_string(maxShift) + " to unlock the next one"; break;
+    case 8: desc = mood(shiftPick).subtitle; if (maxShift < SHIFT_COUNT) hint = "Clear " + std::string(mood(maxShift).name) + " to unlock the next place"; break;
     case 10: desc = "Everybody ready? Nobody is."; break;
     default: desc = "Looking good. Smells worse.";
   }
@@ -904,7 +904,7 @@ void App::resultsFrame(float dt) {
     audio.play(Sfx::UiSelect);
     const std::string& nm = names[pick];
     if (nm == "NEXT SHIFT") { shiftPick = game.cfg.shift + 1; startShift(shiftPick); }
-    else if (nm == "NIGHT SHIFT") { int n = game.cfg.night + 1; nextNight = n; startShift(n % 3 == 1 ? 3 : (n % 3 == 2 ? 2 : 1)); }
+    else if (nm == "NIGHT SHIFT") { int n = game.cfg.night + 1; nextNight = n; startShift(SHIFT_COUNT - (n - 1) % SHIFT_COUNT); }   // the night shifts go round all the places, from the hill back to Maple Street
     else if (nm == "PLAY AGAIN") { nextNight = game.cfg.night; startShift(game.cfg.shift); }
     else if (nm == "GARAGE") { shiftPick = game.cfg.shift; changeScreen(Screen::Garage); }
     else changeScreen(Screen::Title);

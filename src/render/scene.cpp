@@ -1,3 +1,4 @@
+#include "render/place_props.hpp"
 #include "render/scene.hpp"
 #include "render/chaos_props.hpp"
 #include "render/goals_props.hpp"
@@ -760,6 +761,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   drawUprooted(c, game, m);
   drawSecrets(c, game, m);
   drawWonders(c, game, m);
+  drawPlaceWorld(c, game, m);
   if (!hid("actors")) for (const Actor& a : game.actors) if (a.alive) drawActor(c, a);
   // particles
   if (!hid("parts")) for (const Particle& p : parts) {

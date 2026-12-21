@@ -239,7 +239,7 @@ std::string callOpening(int sit, Caller who) {
 
 std::string callFacts(const Game& g, int sit, bool early) {
   if (sit < 0) return "";
-  const Mood& m = mood(g.cfg.shift); const char* when = m.night ? "it is a rainy night" : (m.autumn ? "it is a windy autumn evening" : "it is a sunny morning");
+  const Mood& m = mood(g.cfg.shift); std::string whenS = m.when; whenS[0] = (char)std::tolower((unsigned char)whenS[0]); if (!whenS.empty() && whenS.back() == '.') whenS.pop_back(); const char* when = whenS.c_str();
   int cross = 0; for (const Resident& r : g.res) if (r.rage >= 1.f) cross++;
   const Truck& T = g.tr;
   char b[480];

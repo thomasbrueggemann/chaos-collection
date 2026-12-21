@@ -23,7 +23,11 @@ std::string Config::serialize() const {
   o << "kid0 " << kid[0] << "\nkid1 " << kid[1] << "\nsplit_vertical " << splitVertical << "\n";
   for (int i = 0; i < 2; i++) o << "char" << i << " " << lastChar[i] << "\ncol" << i << " " << lastCol[i] << "\n";
   o << "style " << style.body << " " << style.paint << " " << style.paint2 << " " << style.stripe << " " << style.horn << " " << style.ornament << " " << style.wheels << " " << style.perk << "\n";
-  o << "medals " << medals << "\nbest_shift " << bestShift << "\nscore " << bestScore[0] << " " << bestScore[1] << " " << bestScore[2] << "\nbmedal " << bestMedal[0] << " " << bestMedal[1] << " " << bestMedal[2] << "\n";
+  o << "medals " << medals << "\nbest_level " << bestShift << "\nscore6";
+  for (int v : bestScore) o << " " << v;
+  o << "\nbmedal6";
+  for (int v : bestMedal) o << " " << v;
+  o << "\n";
   o << "shake " << screenShake << "\nmusic_on " << musicOn << "\nquality " << quality << "\nquality_auto " << qualityAuto << "\nrender_scale " << renderScale << "\n";
   o << "phone_on " << phoneOn << "\nhinted " << hinted << "\n";
   for (const std::string& k : practiced) o << "practiced " << k << "\n";
@@ -62,9 +66,14 @@ void Config::parse(const std::string& text) {
     else if (k == "char0") ls >> lastChar[0]; else if (k == "char1") ls >> lastChar[1];
     else if (k == "col0") ls >> lastCol[0]; else if (k == "col1") ls >> lastCol[1];
     else if (k == "style") ls >> style.body >> style.paint >> style.paint2 >> style.stripe >> style.horn >> style.ornament >> style.wheels >> style.perk;
-    else if (k == "medals") ls >> medals; else if (k == "best_shift") ls >> bestShift;
-    else if (k == "score") ls >> bestScore[0] >> bestScore[1] >> bestScore[2];
-    else if (k == "bmedal") { ls >> bestMedal[0] >> bestMedal[1] >> bestMedal[2]; for (int& m : bestMedal) m = std::clamp(m, 0, 3); recount(); }
+    // the old three shifts (sunny, autumn, storm) are places 1, 3 and 6 of the six: keep what was won there
+    else if (k == "medals") ls >> medals;
+    else if (k == "best_shift") { int b = 0; ls >> b; static const int kOld[4] = {0, 1, 3, 6}; bestShift = std::max(bestShift, kOld[std::clamp(b, 0, 3)]); }
+    else if (k == "best_level") { int b = 0; ls >> b; bestShift = std::clamp(b, 0, SHIFT_COUNT); }
+    else if (k == "score") { int v[3] = {}; ls >> v[0] >> v[1] >> v[2]; bestScore[0] = std::max(bestScore[0], v[0]); bestScore[2] = std::max(bestScore[2], v[1]); bestScore[5] = std::max(bestScore[5], v[2]); }
+    else if (k == "bmedal") { int v[3] = {}; ls >> v[0] >> v[1] >> v[2]; bestMedal[0] = std::max(bestMedal[0], std::clamp(v[0], 0, 3)); bestMedal[2] = std::max(bestMedal[2], std::clamp(v[1], 0, 3)); bestMedal[5] = std::max(bestMedal[5], std::clamp(v[2], 0, 3)); recount(); }
+    else if (k == "score6") { for (int& v : bestScore) { int x = 0; if (ls >> x) v = std::max(v, x); } }
+    else if (k == "bmedal6") { for (int& m : bestMedal) { int x = 0; if (ls >> x) m = std::max(m, std::clamp(x, 0, 3)); } recount(); }
     else if (k == "shake") ls >> screenShake; else if (k == "music_on") ls >> musicOn;
     else if (k == "phone_on") ls >> phoneOn; else if (k == "hinted") ls >> hinted;
     else if (k == "secret") { int id = -1; if (ls >> id && id >= 0 && id < 64) secrets.insert(id); }

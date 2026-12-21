@@ -361,6 +361,31 @@ Pcm make(Sfx id) {
         float pulse = sqr(ph * 0.5f, 0.35f) * 0.5f + 0.5f;
         return b.run(saw(ph) * pulse + nn.next() * 0.15f) * 1.6f * std::sin(PI_F * u); });
       return finish(a, 0.55f); }
+
+    // ======== Seagull Bay (beach) sounds ========
+    case Sfx::Wave: {   // a wave rolling up the beach: a slow swell of filtered noise and a fizzing tail
+      Noise nn(seed); LP lp; Buf a = gen(2.2f, [&](float t, size_t) { float u = t / 2.2f; lp.set(300.f + 1800.f * std::sin(PI_F * std::min(1.f, u * 1.4f))); float e = std::sin(PI_F * std::min(1.f, u * 1.15f)); return lp.run(nn.next()) * e * 1.4f + nn.next() * 0.12f * e * u; });
+      return finish(a, 0.6f, 0.05f); }
+    case Sfx::Gull: {   // "KYAAA-ka-ka"
+      Buf a = slideWhistle(1500.f, 1100.f, 0.35f, 0.08f); Noise nn(seed); BP b; b.set(1800.f, 0.4f);
+      for (size_t i = 0; i < a.v.size(); i++) a.v[i] = a.v[i] * 0.6f + b.run(nn.next()) * 0.25f * (1.f - (float)i / a.v.size());
+      return finish(a, 0.55f); }
+
+
+    // ======== Pumpkin Farm Lane sounds ========
+    case Sfx::Moo: { Buf a = horn(150.f, 112.f, 1.1f, 1.01f, 900.f, 0.05f, 0.1f, seed); BP f; f.set(600.f, 0.3f); for (float& x : a.v) x = x * 0.5f + f.run(x) * 1.2f; return finish(a, 0.65f, 0.08f); }
+    case Sfx::Cluck: { Buf a = gibberish(520.f, 3, seed, 1.4f, 2.2f); return finish(a, 0.5f); }
+
+
+    // ======== Frostbite Village sounds ========
+    case Sfx::IceCrack: { Buf a = clang(2400.f, 0.25f, 1.6f); Buf n2 = noiseBurst(0.25f, 5000.f, 30.f, seed); for (size_t i = 0; i < a.v.size() && i < n2.v.size(); i++) a.v[i] = a.v[i] * 0.5f + n2.v[i] * 0.6f; return finish(a, 0.55f); }
+    case Sfx::SnowCrunch: { Buf a = noiseBurst(0.18f, 1600.f, 22.f, seed); return finish(a, 0.45f); }
+
+
+    // ======== Neon Night Market (city) sounds ========
+    case Sfx::TramBell: { Buf a = clang(1320.f, 0.9f, 1.2f); Buf b2 = clang(1320.f, 0.6f, 1.2f); size_t off = (size_t)(0.22f * SR); a.v.resize(std::max(a.v.size(), off + b2.v.size())); for (size_t i = 0; i < b2.v.size(); i++) a.v[off + i] += b2.v[i]; return finish(a, 0.6f); }
+    case Sfx::TramHum: { Buf a = horn(70.f, 75.f, 1.6f, 1.005f, 400.f, 0.02f, 0.15f, seed); return finish(a, 0.45f, 0.2f); }
+
     default: break;
   }
   Buf z(0.1f); return finish(z);
@@ -378,6 +403,7 @@ const char* sfxName(Sfx id) {
     "voice4_sir", "voice5_gus", "voice6_dave", "ding", "tick", "thunder", "zap", "pop", "kaching", "firework_whistle",
     "rattle", "ow", "sproing", "flush", "bongo", "piano_gliss", "rumble", "slurp", "spit", "whistle", "polka_stinger",
     "angry_gibber", "slipper_whoosh", "slipper_slap", "kettle_whistle", "tug_creak",
+    "wave", "gull", "moo", "cluck", "ice_crack", "snow_crunch", "tram_bell", "tram_hum",
     "phone_ring", "phone_pickup", "phone_hangup"};
   int i = (int)id;
   return (i >= 0 && i < SFX_COUNT) ? n[i] : "?";

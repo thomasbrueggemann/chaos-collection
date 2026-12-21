@@ -79,7 +79,7 @@ static void testPhonePlans() {
   const char* path = std::getenv("CC_CONTEXTS"); std::ofstream out; if (path) out.open(path);
   int rings = 0, announced = 0, early = 0, back = 0; std::vector<int> leads;
   for (int n = 0; n < 20; n++) {
-    const int shift = 1 + n % 3; const bool solo = n % 2; Game g = phoneGame(shift, 500 + n, solo);
+    const int shift = 1 + n % SHIFT_COUNT; const bool solo = n % 2; Game g = phoneGame(shift, 500 + n, solo);
     g.pl[0].name = "Zebulon"; g.pl[1].name = "Zebulon";            // typed-in names must not travel
     PhoneDesk d; FakeCfg fc; fc.automatic = fc.instant = fc.connected = true; fc.seed = 500 + n; fc.missed = 0.2f; d.startFake(fc);
     FakeLink* L = d.fake();

@@ -6,6 +6,7 @@
 #include "sim/defs.hpp"
 #include "sim/goals.hpp"
 #include "sim/phonecall.hpp"
+#include "sim/place.hpp"
 #include "sim/secrets.hpp"
 #include "sim/wonders.hpp"
 #include "sim/tips.hpp"
@@ -444,6 +445,13 @@ struct Game {
   Secrets sec;                                         // hidden scenes and small surprises (secrets.cpp)
   Wonders won;                                         // little happenings around the players (wonders.cpp)
 
+  // ---- places (place.cpp dispatches to sim/places/<place>.cpp) ----
+  PlaceSim plc;
+  Place place() const { return world.place; }
+  void placeInit(); void placeUpdate(float dt); void placeHonk(int by); void placeFed(const Item& it, int by);
+  float placeDrag(V3 p) const; float placeSlip(V3 p) const; float placeTruckCap(float want) const;
+  bool placeYard(int lot); void placeEventWeights(float* w) const; bool placeYardItem(Rng& r, ItemId& out) const; float placeSetPieceMul(int kind) const;
+
   // ---- goals (goals.cpp): hungry dump gate, chaos levels, crew jobs, shift twists ----
   Goals goals;
   void goalsInit(); void goalsUpdate(float dt);
@@ -494,7 +502,7 @@ struct Game {
   bool truckSolidHit(V3 p, float r, V3* push = nullptr) const;
   bool autoMode() const;
   int teammate(int i) const { return 1 - i; }
-  float damageMul() const { return (cfg.difficulty == 0 ? 0.55f : (cfg.difficulty == 2 ? 1.3f : 1.0f)) * tune::SHIFT_DAMAGE[std::clamp(cfg.shift - 1, 0, 2)]; }
+  float damageMul() const { return (cfg.difficulty == 0 ? 0.55f : (cfg.difficulty == 2 ? 1.3f : 1.0f)) * shiftK(tune::SHIFT_DAMAGE, cfg.shift); }
   void hurtTruck(float amt, const char* why, V3 at, bool silent = false);
   void ignite(int itemIdx);
   void ignitePlayer(Player& p);

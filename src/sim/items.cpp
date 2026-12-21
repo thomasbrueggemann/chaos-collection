@@ -2,24 +2,26 @@
 
 namespace cc {
 
-struct YardEntry { ItemId id; float w; int minShift; };
+struct YardEntry { ItemId id; float w; int minShift; bool spooky = false; };   // spooky: autumn and Halloween things, only on the farm and the hill
 static const YardEntry kYard[] = {
   {ItemId::Gnome, 6, 1}, {ItemId::Flamingo, 5, 1}, {ItemId::Bbq, 3, 1}, {ItemId::Lawnmower, 2, 1}, {ItemId::Trampoline, 1.5f, 1},
   {ItemId::Pool, 2, 1}, {ItemId::Dish, 2, 1}, {ItemId::Tuba, 1.2f, 1}, {ItemId::Sofa, 2, 1}, {ItemId::Fridge, 1.5f, 1},
   {ItemId::Piano, 0.8f, 1}, {ItemId::Propane, 2.5f, 1}, {ItemId::Fireworks, 1.5f, 2}, {ItemId::Battery, 1.5f, 1},
   {ItemId::Barrel, 1.5f, 2}, {ItemId::Chilli, 2, 1}, {ItemId::Beans, 3, 1}, {ItemId::Soap, 2, 1}, {ItemId::Disco, 1.5f, 1},
   {ItemId::Duck, 2, 1}, {ItemId::Hose, 2, 1}, {ItemId::Bowling, 2, 1}, {ItemId::Banana, 2, 1}, {ItemId::Pizza, 2, 1},
-  {ItemId::Toilet, 2, 1}, {ItemId::Pumpkin, 3, 2}, {ItemId::Skeleton, 2, 2}, {ItemId::Scarecrow, 2, 2}, {ItemId::XmasTree, 1.5f, 1},
+  {ItemId::Toilet, 2, 1}, {ItemId::Pumpkin, 3, 2, true}, {ItemId::Skeleton, 2, 2, true}, {ItemId::Scarecrow, 2, 2, true}, {ItemId::XmasTree, 1.5f, 1},
   {ItemId::Cactus, 2, 1}, {ItemId::Bench, 1.5f, 1}, {ItemId::BirdBath, 2, 1}, {ItemId::Wheelbarrow, 2, 1},
   {ItemId::Umbrella, 2, 1}, {ItemId::Unicorn, 1.5f, 1}, {ItemId::Bongos, 1.5f, 1}, {ItemId::Trophy, 1.5f, 1},
   {ItemId::FlowerPot, 2.5f, 1}, {ItemId::Sprinkler, 1.5f, 1}, {ItemId::Lounger, 1.5f, 1}, {ItemId::Kayak, 1, 1},
 };
 
-static ItemId pickYard(Rng& rng, int shift) {
+static ItemId pickYard(Rng& rng, int shift, Place place) {
+  const bool spooky = place == Place::Farm || place == Place::Storm;
+  auto ok = [&](const YardEntry& e) { return e.minShift <= shift && (!e.spooky || spooky); };
   float tot = 0;
-  for (const YardEntry& e : kYard) if (e.minShift <= shift) tot += e.w;
+  for (const YardEntry& e : kYard) if (ok(e)) tot += e.w;
   float r = rng.f() * tot;
-  for (const YardEntry& e : kYard) { if (e.minShift > shift) continue; r -= e.w; if (r <= 0) return e.id; }
+  for (const YardEntry& e : kYard) { if (!ok(e)) continue; r -= e.w; if (r <= 0) return e.id; }
   return ItemId::Gnome;
 }
 
@@ -73,6 +75,7 @@ void Game::init(const GameCfg& c, const std::array<Player, 2>& players) {
   for (const Lot& l : world.lots) if (l.stop >= 0) nHouses++;
   quota = (int)(potential * (cfg.difficulty == 0 ? 0.5f : (cfg.difficulty == 1 ? 0.62f : 0.72f)));
   goalsInit();
+  placeInit();
 }
 
 void Game::populate() {
@@ -97,7 +100,7 @@ void Game::populate() {
     // yard items
     int ny = served ? rng.irange(2, 4) : rng.irange(1, 2);   // a few good things, with lawn to see between them
     for (int y = 0; y < ny; y++) {
-      ItemId id = pickYard(rng, cfg.shift);
+      ItemId id; if (!placeYardItem(rng, id)) id = pickYard(rng, cfg.shift, world.place);
       float lat = rng.range(9.6f, 12.8f);
       float along = rng.range(-6.f, 6.f);
       V3 pos = world.route.posAt(L.s + along, L.side * lat);
@@ -109,8 +112,8 @@ void Game::populate() {
       if (itemDef(id).flags & F_HEAVY) it.st = IState::Rest;
       if (served && !(itemDef(id).flags & F_TOOL) && itemDef(id).fuse <= 0 && !isPrecious(id)) potential += itemDef(id).pts / 2;   // precious things are a bonus, not part of the quota
     }
-    // front furniture: mailbox, hedges, picket fence, gnome
-    {
+    // front furniture: mailbox, hedges, picket fence, gnome (or the place's own)
+    if (!placeYard(li)) {
       V3 mp = world.route.posAt(L.s + 5.2f, L.side * 7.0f);
       int k = spawnItem(ItemId::Mailbox, mp, v3(), li); items[k].st = IState::Planted; items[k].yaw = L.yaw;
       for (int h = 0, n = rng.chance(0.5f) ? 2 : 1; h < n; h++) {
