@@ -446,6 +446,7 @@ void Scene::drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx) {
   } else if (p.st == PState::Walk && game.carryingBig(p)) {   // waddling under it
     P.arms = Arms::Up; P.lean = 0.06f; P.roll = std::sin(p.walkPh) * 0.2f * std::min(1.f, spd * 2.f) - 0.08f + game.up.things[game.up.thing[idx]].wob * 0.3f; P.knee = 1.5f; P.legAmp = std::max(P.legAmp, spd * 1.3f); P.sy *= 0.93f; P.sx *= 1.05f; P.mouth = 0.35f;
   }
+  else if (p.st == PState::Walk && farmCarry(game, p)) { P.arms = Arms::Up; P.mouth = 0.35f; if (farmCarry(game, p) == 2) { P.roll = std::sin(p.walkPh) * 0.16f * std::min(1.f, spd * 2.f); P.knee = 1.5f; P.sy *= 0.94f; P.sx *= 1.05f; } }
   switch (p.st) {
     case PState::Dive: P.lean = 1.25f; P.arms = Arms::Up; P.legAmp = 0.f; P.knee = 0.2f; P.mouth = 0.5f; P.sy = 1.15f; break;
     case PState::Tumble: {

@@ -17,6 +17,7 @@ struct Cow {
   float chew = 0, moo = 0, tail = 0, head = 0, walk = 0, hop = 0, blink = 0;   // animation (moo: mouth open; head: 0 down grazing .. 1 up)
   float mooCd = 0, shoveCd = 0, blockT = 0;
   float gait = 0;                        // walk speed now (render: leg swing)
+  int by = -1; float vy = 0;             // carried by this player; falling speed after a drop or a throw
 };
 
 // A chicken near a farmhouse: pecks, wanders, scatters flapping when somebody runs through.
@@ -24,6 +25,7 @@ struct Chicken {
   V3 pos{}, home{}, vel{};
   float yaw = 0, t = 0, peck = 0, flap = 0, scare = 0, wander = 0, hopY = 0;
   int seed = 0;
+  int by = -1; float vy = 0;             // as for cows
 };
 
 // A hay bale the wind is rolling across the lane (the item itself lives in Game::items).
@@ -60,6 +62,12 @@ struct FarmSim {
   float maxBlock = 0;                  // longest the truck was held by cows (tests)
   float blockRun = 0;
 };
+
+// Carrying cows and hens. A takes one, A sets it down, B tosses it gently (it lands on its feet). The truck does not eat friends.
+struct Game; struct Player;
+int farmCarry(const Game& g, const Player& p);      // 0 nothing, 1 a hen, 2 a cow on the shoulders of p
+int farmAnimalNear(const Game& g, const Player& p); // the one A would take: 0 none, 1 hen, 2 cow
+bool farmHands(Game& g, Player& p);                 // the buttons; true: they are used up for this step
 
 // read by the renderer: roll angle of a hay bale item (0 if it is not rolling)
 float farmBaleAngle(const FarmSim& f, int item);

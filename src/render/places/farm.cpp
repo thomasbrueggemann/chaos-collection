@@ -69,11 +69,12 @@ static void drawCow(DrawCtx& c, const Cow& w) {
   Gfx& g = c.g;
   const float dcam = distXZ(w.pos, c.cam);
   const bool near = dcam < 40.f;
-  const float walkA = std::sin(w.walk * 2.2f), gaitK = sat(w.gait / 1.2f);
+  const bool aloft = w.by >= 0 || w.pos.y > 0.05f;      // carried or tossed: the legs paddle
+  const float walkA = std::sin(aloft ? w.t * 9.f : w.walk * 2.2f), gaitK = aloft ? 0.8f : sat(w.gait / 1.2f);
   const float hop = w.hop > 0 ? std::fabs(std::sin(w.t * 11.f)) * 0.25f * w.hop : 0.f;
   const float bob = std::fabs(walkA) * 0.05f * gaitK + hop;
   g.add(P_DISC, Xf::T(w.pos.x, 0.03f, w.pos.z) * Xf::RY(w.yaw) * Xf::S(1.8f, 1, 2.9f), C(0, 0, 0), Mode::Shadow, 0.55f);
-  const Xf base = Xf::T(w.pos.x, bob, w.pos.z) * Xf::RY(w.yaw) * Xf::RZ(std::sin(w.walk * 2.2f) * 0.03f * gaitK);
+  const Xf base = Xf::T(w.pos.x, w.pos.y + bob, w.pos.z) * Xf::RY(w.yaw) * Xf::RZ(std::sin(w.walk * 2.2f) * 0.03f * gaitK);
   M m{g, base, 0, Mode::Toon};
   const int sd = w.seed;
   const bool brown = sd % 5 == 3, highland = sd % 9 == 7;
@@ -153,7 +154,7 @@ static void drawHen(DrawCtx& c, const Chicken& h) {
   const float hy = h.hopY > 0 ? std::sin(h.hopY / 0.9f * PI_F) * 0.45f : 0.f;
   const float trot = lenXZ(h.vel) > 0.3f ? std::fabs(std::sin(h.t * 14.f)) * 0.05f : 0.f;
   g.add(P_DISC, Xf::T(h.pos.x, 0.03f, h.pos.z) * Xf::S(0.55f, 1, 0.55f), C(0, 0, 0), Mode::Shadow, 0.45f);
-  Xf base = Xf::T(h.pos.x, hy + trot, h.pos.z) * Xf::RY(h.yaw);
+  Xf base = Xf::T(h.pos.x, h.pos.y + hy + trot, h.pos.z) * Xf::RY(h.yaw);
   M m{g, base, 0, Mode::Toon};
   m.sph(0, 0.36f, -0.02f, 0.42f, 0.38f, 0.52f, body);
   m.cone(0, 0.52f, -0.26f, 0.22f, 0.3f, 0.16f, wing, -0.5f, 0);        // tail

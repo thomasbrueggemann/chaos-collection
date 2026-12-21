@@ -1256,6 +1256,16 @@ void App::sceneSetup() {
     };
     return;
   }
+  // ---- player 1 carries a cow, player 2 a hen (--shift 3) ----
+  if (sc == "cowlift") {
+    startShift(3); game.cfg.chaos = 0.f; const float s0 = game.world.stops[0].s + 14.f, yaw = game.world.route.yawAt(s0);
+    for (int i = 0; i < 2; i++) { Player& q = game.pl[i]; q.ctl = Ctl::Human; q.st = PState::Walk; q.pos = game.world.route.posAt(s0, i ? 2.f : -2.f); q.pos.y = 0; q.yaw = q.visYaw = yaw + 2.4f; q.camYaw = yaw; }
+    if (!game.plc.farm.cows.empty()) game.plc.farm.cows[0].by = 0;
+    if (!game.plc.farm.hens.empty()) game.plc.farm.hens[0].by = 1;
+    scriptIn = [this](int i) { PadFrame f; const float t = game.t - sceneT0; if (t > 1.f && t < 3.f) f.sx = i ? 0.6f : -0.6f; if (t > 4.f) f.b = true; return f; };
+    sceneT0 = game.t;
+    return;
+  }
   // ---- lift anything: player 1 pulls out something near the truck and feeds it (CC_LIFT = PropKind number, 0 tree, 2 lamp) ----
   if (sc == "lift") {
     startShift(args.shift); game.cfg.chaos = 0.f; game.cfg.steal = 0.f;

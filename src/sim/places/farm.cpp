@@ -281,6 +281,75 @@ void farmInit(Game& g) {
   F.gustNext = rng.range(62.f, 74.f);
 }
 
+// ---------------------------------------------------------------------------------------------------------------- carrying
+int farmCarry(const Game& g, const Player& p) {
+  for (const Cow& c : g.plc.farm.cows) if (c.by == p.idx) return 2;
+  for (const Chicken& h : g.plc.farm.hens) if (h.by == p.idx) return 1;
+  return 0;
+}
+static bool handsFree(const Player& p) { return p.ctl == Ctl::Human && p.st == PState::Walk && p.seat == Seat::None && p.held < 0; }
+template <class T> static int nearestAnimal(const std::vector<T>& v, const Player& p, float reach) {
+  int best = -1; float bd = reach; const V3 f = fwdFromYaw(p.yaw);
+  for (int i = 0; i < (int)v.size(); i++) {
+    if (v[i].by >= 0 || v[i].pos.y > 0.3f) continue;
+    const V3 d = flat(v[i].pos - p.pos); const float l = lenXZ(d);
+    if (l < bd && (l < 0.4f || (d.x * f.x + d.z * f.z) / l > 0.3f)) { bd = l; best = i; }
+  }
+  return best;
+}
+static int henNear(const Game& g, const Player& p) { return nearestAnimal(g.plc.farm.hens, p, 1.7f); }
+static int cowNear(const Game& g, const Player& p) { return nearestAnimal(g.plc.farm.cows, p, kCowR + (p.kid ? 1.7f : 1.3f)); }
+int farmAnimalNear(const Game& g, const Player& p) { if (g.cfg.practice || !handsFree(p) || g.up.thing[p.idx] >= 0) return 0; return henNear(g, p) >= 0 ? 1 : (cowNear(g, p) >= 0 ? 2 : 0); }
+
+template <class T> static void letGo(Game& g, const Player& p, T& a, float fwd, float up) {
+  const V3 f = fwdFromYaw(p.yaw); a.by = -1; a.vy = up; a.vel = f * fwd; a.yaw = p.yaw;
+  V3 at = p.pos + f * 0.9f; const float y = a.pos.y; g.world.resolveCircle(at, 0.8f); a.pos = at; a.pos.y = y;
+}
+static void release(Game& g, const Player& p, float fwd, float up) {
+  for (Cow& c : g.plc.farm.cows) if (c.by == p.idx) { letGo(g, p, c, fwd, up); cowMoo(g, c); }
+  for (Chicken& h : g.plc.farm.hens) if (h.by == p.idx) { letGo(g, p, h, fwd, up); h.flap = 1.f; g.sfx(Sfx::Cluck, h.pos, 1.2f, 0.9f); g.fx(FxKind::Feather, h.pos, 4, v3(0, 1.5f, 0)); }
+}
+
+bool farmHands(Game& g, Player& p) {
+  FarmSim& F = g.plc.farm;
+  if (F.cows.empty() && F.hens.empty()) return false;
+  if (const int k = farmCarry(g, p)) {
+    g.up.aim[p.idx] = -1;
+    if (g.pressed(p, Btn::A) && distXZ(p.pos, g.hopperPos()) < 3.8f) {      // no animals in the truck, ever
+      static const char* cow[] = {"I do not eat friends.", "Madam, this is a garbage truck.", "She is a colleague. Put her down gently."};
+      static const char* hen[] = {"No, thank you. She is busy laying eggs.", "I only take empty egg boxes.", "Shoo! Not you, the chicken."};
+      g.say(100, (k == 2 ? cow : hen)[g.rng.i(3)], 3.f, true); g.garyCd = 3.f; g.sfx(Sfx::Slurp, g.hopperPos(), 1.2f, 0.7f); g.fx(FxKind::Heart, p.pos + v3(0, 3.f, 0), 6);
+      for (Cow& c : F.cows) if (c.by == p.idx) { c.hop = 1.f; cowMoo(g, c); }
+    } else if (g.pressed(p, Btn::A)) { release(g, p, 1.2f, 0.f); g.sfx(Sfx::Pop, p.pos, 0.8f, 0.7f); }
+    else if (g.pressed(p, Btn::B)) { release(g, p, k == 2 ? 6.f : 7.5f, k == 2 ? 5.5f : 6.5f); g.sfx(Sfx::Whoosh, p.pos, 1.f, 0.8f); g.pop(k == 2 ? "MOO-VE!" : "FLY!", p.pos + v3(0, 3.4f, 0), kYellow, 1.2f); }
+    return true;
+  }
+  if (!g.pressed(p, Btn::A) || g.resolveGrabTarget(p, (p.kid ? tune::GRAB_REACH_KID : tune::GRAB_REACH) * charDef(p.ch).grabMul) >= 0) return false;
+  const int k = farmAnimalNear(g, p); if (!k) return false;
+  p.squash = 0.35f;
+  if (k == 1) { Chicken& h = F.hens[henNear(g, p)]; h.by = p.idx; h.vy = 0; h.vel = v3(); h.flap = 1.f; h.hopY = 0; g.sfx(Sfx::Cluck, h.pos, 1.1f, 1.f); g.fx(FxKind::Feather, h.pos + v3(0, 0.5f, 0), 5, v3(0, 2, 0)); g.pop("BAWK?!", p.pos + v3(0, 3.f, 0), kYellow, 1.1f); }
+  else {
+    Cow& c = F.cows[cowNear(g, p)]; const bool lane = crossing(c); c.by = p.idx; c.vy = 0; c.vel = v3(); c.gait = 0; c.st = CowSt::Graze; c.stT = 0; c.hop = 0; c.head = 1.f; cowMoo(g, c); if (lane) F.shooed++;
+    static const char* words[] = {"MOO?!", "UP WE GO!", "FLYING COW!"}; g.pop(words[g.rng.i(3)], p.pos + v3(0, 4.f, 0), kYellow, 1.4f); g.doShake(0.15f);
+  }
+  return true;
+}
+
+// carried or in the air: true = nothing else to do for this animal in this step
+template <class T> static bool animalAloft(Game& g, T& a, float dt, float height, bool& landed) {
+  landed = false;
+  if (a.by >= 0) {
+    const Player& p = g.pl[a.by];
+    if (!p.joined || p.st != PState::Walk || p.seat != Seat::None || g.outcome != Outcome::Running) { letGo(g, p, a, 1.5f, 1.f); return true; }
+    a.pos = p.pos + v3(0, height * (p.kid ? 0.78f : 1.f), 0); a.yaw = p.visYaw; return true;
+  }
+  if (a.pos.y <= 0.f && a.vy <= 0.f) return false;
+  a.vy -= 20.f * dt; a.pos = a.pos + a.vel * dt; a.pos.y += a.vy * dt;
+  V3 at = flat(a.pos); g.world.resolveCircle(at, 0.4f); a.pos.x = at.x; a.pos.z = at.z;
+  if (a.pos.y <= 0.f) { a.pos.y = 0; a.vy = 0; a.vel = a.vel * 0.3f; landed = true; }
+  return true;
+}
+
 static void updateCows(Game& g, float dt) {
   FarmSim& F = g.plc.farm;
   const Route& R = g.world.route;
@@ -289,6 +358,13 @@ static void updateCows(Game& g, float dt) {
     c.t += dt; c.stT += dt;
     c.mooCd = std::max(0.f, c.mooCd - dt); c.shoveCd = std::max(0.f, c.shoveCd - dt);
     c.moo = std::max(0.f, c.moo - dt * 1.4f); c.hop = std::max(0.f, c.hop - dt * 0.8f);
+    if (bool landed; animalAloft(g, c, dt, 2.0f, landed)) {
+      if (landed) {
+        c.home = c.goal = c.pos; c.st = CowSt::Graze; c.stT = 0; c.hop = 0.7f; cowMoo(g, c); g.fx(FxKind::Dust, c.pos, 10, v3(0, 1.5f, 0), Color{170, 140, 100, 255}); g.sfx(Sfx::Boing, c.pos, 0.8f, 0.7f);
+        const float s = R.project(c.pos, g.tr.s); if (std::fabs(R.latOf(c.pos, s)) < 9.f) cowLeave(g, c, true);      // set down on the lane: she walks off it by herself
+      }
+      continue;
+    }
     bool near = distXZ(c.pos, g.tr.pos) < 95.f || g.nearestPlayerDist(c.pos) < 95.f;
     if (!near && !crossing(c)) continue;
     // where to go
@@ -387,6 +463,7 @@ static void updateHens(Game& g, float dt) {
   F.henCd = std::max(0.f, F.henCd - dt);
   for (Chicken& h : F.hens) {
     h.t += dt;
+    if (bool landed; animalAloft(g, h, dt, 2.05f, landed)) { h.flap = 1.f; h.scare = 0; if (landed) { h.home = h.pos; const Route& R = g.world.route; const float s = R.project(h.pos), lat = R.latOf(h.pos, s); if (std::fabs(lat) < 9.f) h.home = R.posAt(s, lat < 0 ? -9.f : 9.f); g.sfx(Sfx::Cluck, h.pos, 1.3f, 0.8f); } continue; }
     if (g.nearestPlayerDist(h.pos) > 70.f && distXZ(h.pos, g.tr.pos) > 70.f) continue;
     h.peck = std::max(0.f, h.peck - dt * 3.f); h.flap = std::max(0.f, h.flap - dt * 2.f); h.scare = std::max(0.f, h.scare - dt);
     // somebody runs through: flap, cluck, scatter

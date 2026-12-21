@@ -305,6 +305,7 @@ void Game::updatePlayer(Player& p, float dt) {
         } else spd *= tune::CARRY_SLOW;
       }
       if (up.thing[p.idx] >= 0) { spd *= uprootSpeed(p); sprint = false; }
+      if (const int an = farmCarry(*this, p)) { spd *= an == 2 ? 0.62f : 0.95f; if (an == 2) sprint = false; }
       if (p.sprayT > 0) spd *= 0.6f;
       if (p.pos.y < 0.3f) spd *= placeDrag(p.pos);      // sand, mud, snow
       p.sprayT = std::max(0.f, p.sprayT - dt);
@@ -345,6 +346,7 @@ void Game::updatePlayer(Player& p, float dt) {
       // ---- actions ----
       float reach = (p.kid ? tune::GRAB_REACH_KID : tune::GRAB_REACH) * cd.grabMul;
       bool nearHopper = distXZ(p.pos, hopperPos()) < 3.5f;
+      if (farmHands(*this, p)) break;
       if (uprootInput(p, in, dt)) break;
       if (pressed(p, Btn::Z) && mag > 0.3f && p.diveCd <= 0) {
         p.st = PState::Dive; p.stT = tune::DIVE_TIME; p.diveCd = tune::DIVE_COOLDOWN;
@@ -761,6 +763,7 @@ void Game::computePrompts(Player& p) {
   if (p.st != PState::Walk) return;
   if (pullingBig(p)) { add(Btn::A, Ico::Pull); return; }
   if (carryingBig(p)) { add(Btn::A, distXZ(p.pos, hopperPos()) < (upHuge(p) ? 9.5f : 6.5f) ? Ico::Feed : Ico::Drop); add(Btn::B, Ico::Throw); return; }
+  if (farmCarry(*this, p)) { add(Btn::A, Ico::Drop); add(Btn::B, Ico::Throw); return; }
   bool nearHopper = distXZ(p.pos, hopperPos()) < 3.5f;
   bool nearHood = distXZ(p.pos, hoodPos()) < 3.2f;
   if (p.held >= 0) {
@@ -775,6 +778,7 @@ void Game::computePrompts(Player& p) {
     else {
       int g = resolveGrabTarget(p, (p.kid ? tune::GRAB_REACH_KID : tune::GRAB_REACH) * charDef(p.ch).grabMul);
       if (g >= 0) { add(Btn::A, Ico::Hand); p.hintItem = g; }
+      else if (farmAnimalNear(*this, p)) add(Btn::A, Ico::Hand);
       else if (up.aim[p.idx] != -1) add(Btn::A, up.aim[p.idx] < -1 ? Ico::Hand : Ico::Uproot);
       else if (const int sb = secretsPrompt(*this, p); sb >= 0) add(sb ? Btn::R : Btn::A, Ico::Hand);
     }

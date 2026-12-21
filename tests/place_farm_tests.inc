@@ -42,6 +42,21 @@ static void testFarm() {
     CHECK(cleared); CHECK(t < 17.f); CHECK(stopped > 0.5f); CHECK(g.plc.farm.maxBlock < 11.f); CHECK(g.maxStuck < 5.f);
     std::printf("farm: crossing cleared alone in %.1fs, truck held %.1fs\n", t, stopped);
   }
+  { // cows and hens can be carried, set down and tossed; they land on their feet, and the truck never eats one
+    for (int kind = 1; kind <= 2; kind++) for (int how = 0; how < 3; how++) {      // how: 0 set down, 1 toss, 2 offer to the truck
+      Game g = farmGame(9, Ctl::Human, 0.f); FarmSim& F = g.plc.farm; Player& p = g.pl[0]; const size_t cows = F.cows.size(), hens = F.hens.size();
+      auto step = [&](float secs, bool a, bool b) { for (int i = 0; i < (int)(secs * 60.f + 0.5f); i++) { PadFrame f; f.a = a; f.b = b; g.setInput(0, f); g.setInput(1, PadFrame{}); g.step(tune::SIM_DT); g.events.clear(); } };
+      int got = 0;
+      for (int i = 0; i < (int)(kind == 2 ? cows : hens) && !got; i++) {
+        const V3 at = kind == 2 ? F.cows[i].pos : F.hens[i].pos; p.pos = at + v3(kind == 2 ? 1.6f : 1.f, 0, 0); p.pos.y = 0; p.yaw = p.visYaw = yawFromDir(-1.f, 0); p.vel = v3(); p.st = PState::Walk;
+        step(0.05f, false, false); step(0.05f, true, false); got = farmCarry(g, p);
+      }
+      CHECK(got == kind); step(0.3f, false, false); CHECK(farmCarry(g, p) == kind); CHECK(p.held < 0);
+      if (how == 2) { p.pos = g.hopperPos() - fwdFromYaw(g.tr.yaw) * 1.5f; p.pos.y = 0; step(0.05f, true, false); CHECK(farmCarry(g, p) == kind); step(0.2f, false, false); p.pos = g.world.route.posAt(g.tr.s - 30.f > 5.f ? g.tr.s - 30.f : g.tr.s + 40.f, 12.f); p.pos.y = 0; step(0.1f, false, false); }
+      step(0.05f, how != 1, how == 1); step(3.f, false, false); CHECK(farmCarry(g, p) == 0);
+      CHECK(F.cows.size() == cows && F.hens.size() == hens); for (const Cow& c : F.cows) CHECK(c.pos.y == 0.f && c.by < 0); for (const Chicken& h : F.hens) CHECK(h.pos.y == 0.f && h.by < 0); CHECK(!g.nanFound);
+    }
+  }
   { // two honks always shoo the cows
     Game g = farmGame(6, Ctl::Idle);
     farmStep(g, 2.f);
