@@ -37,6 +37,7 @@ void Scene::applyMood(int sh) {
   if (night) { L.lift = V3{0.015f, 0.03f, 0.07f}; L.gain = V3{0.92f, 0.98f, 1.12f}; L.bloom = 0.55f; L.bloomThreshold = 0.85f; L.glowK = 1.6f; }
   else if (m.autumn) { L.lift = V3{0.04f, 0.015f, 0.f}; L.gain = V3{1.1f, 0.98f, 0.84f}; L.bloom = 0.38f; L.bloomThreshold = 0.9f; L.glowK = 0.5f; }
   else { L.lift = V3{0.012f, 0.012f, 0.02f}; L.gain = V3{1.04f, 1.0f, 0.95f}; L.bloom = 0.3f; L.bloomThreshold = 0.95f; L.glowK = 0.3f; }
+  if (m.place == Place::Snow) { L.lift = V3{0.02f, 0.02f, 0.06f}; L.gain = V3{1.0f, 0.98f, 1.04f}; L.bloom = 0.45f; L.bloomThreshold = 0.88f; L.glowK = 1.1f; L.saturation = 1.1f; L.contrast = 1.1f; }   // pink-blue dusk, glowing windows
   L.wet = m.rain ? 1.f : 0.f;
   L.vignette = night ? 0.42f : 0.28f;
   L.wind = V2{m.wind * 0.6f, m.wind * 0.3f};
@@ -572,7 +573,7 @@ void Scene::drawResident(DrawCtx& c, const Game& game, const Resident& r, int id
     case ResKind::Binocular: m.box(0, 1.3f, 0.35f, 0.3f, 0.12f, 0.12f, C(40, 40, 50)); m.cyl(-0.1f, 1.3f, 0.45f, 0.1f, 0.12f, 0.1f, C(30, 30, 35), PI_F * 0.5f, 0); m.cyl(0.1f, 1.3f, 0.45f, 0.1f, 0.12f, 0.1f, C(30, 30, 35), PI_F * 0.5f, 0); break;
     case ResKind::Grandma: m.box(0.45f, 0.55f, 0.1f, 0.4f, 0.32f, 0.2f, C(235, 70, 140)); m.tor(0.45f, 0.78f, 0.1f, 0.26f, 0.2f, 0.12f, C(200, 160, 60), PI_F * 0.5f, 0); break;
     case ResKind::Kite: {
-      V3 kp = r.pos + V3{std::sin(time * 1.3f) * 2.f, 7.f + std::sin(time * 2.f) * 0.6f, 3.f};
+      V3 kp = r.pos + V3{std::sin(time * 1.3f) * 2.f, (mood(shift).place == Place::Snow ? 12.f : 7.f) + std::sin(time * 2.f) * 0.6f, 3.f};   // over the tall chalet roofs in the snow
       g_.add(P_BOX, Xf::T(kp) * Xf::RY(r.yaw) * Xf::RZ(0.8f + std::sin(time * 2.f) * 0.3f) * Xf::S(1.2f, 1.6f, 0.04f), C(255, 90, 90), Mode::Toon);
       g_.add(P_BOX, Xf::T(kp) * Xf::RY(r.yaw) * Xf::RZ(0.8f + std::sin(time * 2.f) * 0.3f) * Xf::S(0.12f, 1.6f, 0.06f), C(255, 235, 80), Mode::Toon);
       V3 hand = r.pos + V3{0, 1.2f, 0};
@@ -676,6 +677,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
       switch (p.kind) {
         case PropKind::Tree: ctr = V3{p.pos.x, 3.8f * p.scale, p.pos.z}; r = 3.2f * p.scale; break;
         case PropKind::Pine: ctr = V3{p.pos.x, 3.7f * p.scale, p.pos.z}; r = 4.0f * p.scale; break;
+        case PropKind::SnowPine: ctr = V3{p.pos.x, 3.7f * p.scale, p.pos.z}; r = 4.0f * p.scale; break;
         case PropKind::Bush: ctr = V3{p.pos.x, 0.7f * p.scale, p.pos.z}; r = 1.9f * p.scale; break;
         default: continue;
       }
