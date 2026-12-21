@@ -59,6 +59,8 @@ class App {
   Args args;
   Config cfg;
   Input input;
+  void pace();                 // at most 60 pictures a second (30 during a call)
+  double paceNext_ = 0;
   Audio audio;
   Gfx gfx;
   std::unique_ptr<Scene> scene;

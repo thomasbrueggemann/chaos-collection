@@ -1,3 +1,4 @@
+#include <thread>
 #include "ui/tips_hud.hpp"
 #include "app/app.hpp"
 #include "app/guide.hpp"
@@ -62,6 +63,17 @@ void App::autoQuality(double ms) {
 void App::toggleFullscreen() {
   if (!IsWindowFullscreen()) { winBackW = GetScreenWidth(); winBackH = GetScreenHeight(); ToggleFullscreen(); }
   else { ToggleFullscreen(); fitWindow(winBackW > 0 ? winBackW : 1280, winBackH > 0 ? winBackH : 720); }
+}
+
+// No more pictures than anybody can see: the world moves 60 steps a second, so more pictures are only heat and fan (a window that
+// is not on the screen, or a screen with a refresh rate of its own, does not hold the game back by itself: it drew 95 a second).
+// During a call the game stands still and the phone's voice needs the graphics chip: 30 then. Sleeps; never spins.
+void App::pace() {
+  const double want = 1.0 / ((desk.phase == PhonePhase::Talk || paused) ? 30.0 : 60.0), t = GetTime();
+  if (paceNext_ <= 0 || t > paceNext_ + want) paceNext_ = t;      // the start, or far behind: no catching up
+  paceNext_ += want;
+  const double rest = paceNext_ - GetTime() - 0.0005;
+  if (rest > 0) std::this_thread::sleep_for(std::chrono::duration<double>(rest));
 }
 
 bool App::init() {
@@ -200,6 +212,11 @@ int App::run() {
     focusFrame(dt);
     input.poll();
     frame(dt);
+    if (!scripted) pace();
+    if (static const bool fpsLog = std::getenv("CC_FPSLOG") != nullptr; fpsLog) {      // pictures per second, every 5 s
+      static double since = GetTime(); static int count = 0; count++;
+      if (GetTime() - since >= 5.0) { std::fprintf(stderr, "fps %.1f\n", count / (GetTime() - since)); since = GetTime(); count = 0; }
+    }
     if (args.bench > 0) { bench.end(game.t, gfx.drawCalls, gfx.instances, args.benchPaced); if ((scriptClock += dt) >= args.bench) quit = true; }
     // screenshots at scene times
     else if (scripted) {
