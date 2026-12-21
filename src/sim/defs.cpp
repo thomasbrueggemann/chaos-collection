@@ -69,6 +69,8 @@ static const ItemDef kItemTable[(int)ItemId::COUNT] = {
   {"Wooden Sled",                 0.70f, 0.5f, 1.5f, 20, 0.0f, 0, FL,        R::Squeak,     Sfx::SlideDown, "WHEEEE!"},
   {"Crate of Fruit (Ripe-ish)",   0.60f, 0.6f, 1.5f, 20, 0.0f, 0, FL,        R::Yum,        Sfx::Splat,     "SQUISH!"},
   {"Paper Lantern",               0.40f, 0.6f, 0.3f, 15, 0.0f, 0, FL | LT,   R::Party,      Sfx::Pop,       "FWOOP!"},
+  {"Message in a Bottle",         0.35f, 0.5f, 0.4f, 40, 0.0f, 0, LT | RL,   R::Letters,    Sfx::Ding,      "YOU'VE GOT MAIL!"},
+  {"Grumpy Crab",                 0.40f, 0.4f, 0.6f, 20, 0.0f, 0, LT,        R::Squeak,     Sfx::Squeak,    "SNIP SNAP!"},
 };
 
 static_assert(sizeof(kItemTable) / sizeof(kItemTable[0]) == (size_t)ItemId::COUNT, "item table size");

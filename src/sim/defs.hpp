@@ -27,6 +27,7 @@ enum class ItemId : int {
   Hedge, Unicorn, Bongos, Trophy, FlowerPot, Extinguisher, Sprinkler, Lounger, Mat, Kayak,
   // place items (drawn in render/places/<place>.cpp)
   BeachBall, Sandcastle, Surfboard, HayBale, MilkChurn, Snowman, Sled, FruitCrate, Lantern,
+  Bottle, Crab,   // beach: washed up by the waves
   COUNT
 };
 

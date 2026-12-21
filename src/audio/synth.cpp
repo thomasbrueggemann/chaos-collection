@@ -363,14 +363,31 @@ Pcm make(Sfx id) {
       return finish(a, 0.55f); }
 
     // ======== Seagull Bay (beach) sounds ========
-    case Sfx::Wave: {   // a wave rolling up the beach: a slow swell of filtered noise and a fizzing tail
-      Noise nn(seed); LP lp; Buf a = gen(2.2f, [&](float t, size_t) { float u = t / 2.2f; lp.set(300.f + 1800.f * std::sin(PI_F * std::min(1.f, u * 1.4f))); float e = std::sin(PI_F * std::min(1.f, u * 1.15f)); return lp.run(nn.next()) * e * 1.4f + nn.next() * 0.12f * e * u; });
-      return finish(a, 0.6f, 0.05f); }
-    case Sfx::Gull: {   // "KYAAA-ka-ka"
-      Buf a = slideWhistle(1500.f, 1100.f, 0.35f, 0.08f); Noise nn(seed); BP b; b.set(1800.f, 0.4f);
-      for (size_t i = 0; i < a.v.size(); i++) a.v[i] = a.v[i] * 0.6f + b.run(nn.next()) * 0.25f * (1.f - (float)i / a.v.size());
+    case Sfx::Wave: {   // a wave: the roar builds as it rises, crashes (a bright burst of noise), then hisses back down the sand with fizz
+      Noise nn(seed); LP lp; LP lp2; BP fz; fz.set(4200.f, 0.5f);
+      const float D = 2.6f;
+      Buf a = gen(D, [&](float t, size_t) {
+        float u = t / D;
+        float rise = std::min(1.f, u / 0.32f), crash = u < 0.32f ? 0.f : std::exp(-(u - 0.32f) * 9.f);
+        float body = std::sin(PI_F * std::min(1.f, u * 1.08f));
+        lp.set(250.f + 1400.f * rise * rise + 2600.f * crash);
+        lp2.set(160.f + 120.f * std::sin(t * 7.f));
+        float n = nn.next();
+        float fizz = fz.run(nn.next()) * (u > 0.35f ? (1.f - u) * 1.6f : 0.f) * (0.6f + 0.4f * std::sin(t * 37.f) * std::sin(t * 23.f));
+        return lp.run(n) * body * 1.3f + n * crash * 0.5f + lp2.run(nn.next()) * body * 0.9f + fizz;
+      });
+      return finish(a, 0.62f, 0.05f); }
+    case Sfx::Gull: {   // "KYAAA-ka-ka-ka": a long falling squeal, then three short laughing barks
+      Buf a = slideWhistle(1650.f + (seed % 5) * 40.f, 1050.f, 0.38f, 0.1f);
+      Noise nn(seed); BP b; b.set(1900.f, 0.35f);
+      for (size_t i = 0; i < a.v.size(); i++) a.v[i] = a.v[i] * 0.6f + b.run(nn.next()) * 0.22f * (1.f - (float)i / a.v.size());
+      for (int k = 0; k < 3; k++) {
+        Buf c = slideWhistle(1350.f - k * 60.f, 1000.f - k * 50.f, 0.085f, 0.03f);
+        size_t off = (size_t)((0.42f + k * 0.12f) * SR);
+        a.v.resize(std::max(a.v.size(), off + c.v.size()));
+        for (size_t i = 0; i < c.v.size(); i++) a.v[off + i] += (c.v[i] * 0.55f + b.run(nn.next()) * 0.15f) * (1.f - k * 0.2f);
+      }
       return finish(a, 0.55f); }
-
 
     // ======== Pumpkin Farm Lane sounds ========
     case Sfx::Moo: { Buf a = horn(150.f, 112.f, 1.1f, 1.01f, 900.f, 0.05f, 0.1f, seed); BP f; f.set(600.f, 0.3f); for (float& x : a.v) x = x * 0.5f + f.run(x) * 1.2f; return finish(a, 0.65f, 0.08f); }
