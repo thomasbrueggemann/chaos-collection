@@ -503,6 +503,7 @@ class LiveCall:
         self.over_own_voice = False # what is being recognised was said while the character talked
         self.draft = None           # recognition begun before the caller has finished
         self.talked_over = False    # the caller spoke over the question: nobody has answered it yet
+        self.ear = None             # what the screens show: listen, hear, think, talk
         self.begin = self.started = time.perf_counter()
         self.beating = threading.RLock()    # held while a beat goes out
         self.gone = []                      # beats that went out and have not been listened to yet
@@ -525,6 +526,8 @@ class LiveCall:
                         self._hear(microphone, played)
                     except Exception as problem:
                         self.troubles.append(problem)
+                if gone:
+                    self._ear()
                 if self._direct():
                     break
         except Exception as error:
@@ -710,6 +713,24 @@ class LiveCall:
         self.job = self._catch(utterance, own) if self.phase in ("reaction", "chat") and (self.asked_back or self.exchanges) \
             else self._understand(utterance, own, draft)
 
+    def _ear(self):
+        """Tells the screens, once a beat, whether the character is listening, hears somebody, is thinking or is talking:
+        children have to see that their voice arrives. Sent when it changes, and every beat while somebody is heard (loudness)."""
+        import numpy as np
+        level = float(np.sqrt(self.energies[-1][1] / FRAME)) if self.energies else 0.0
+        heard = self.listener.talking and not self._mostly_echo(2)
+        if heard and (self.clip is None or level > TALKING):
+            state = "hear"
+        elif self.clip is not None or self.waiting:
+            state = "talk"
+        elif self.job is not None or self.writing:
+            state = "think"
+        else:
+            state = "bye" if self.phase == "goodbye" else "listen"
+        if state != self.ear or state == "hear":
+            self.ear = state
+            self._put(t="ear", s=state, v=round(min(1.0, level / 0.1), 2) if state == "hear" else 0.0)
+
     def _catch(self, audio, own):
         """Generator run in the gaps: what the caller says in the chat. No choices any more: "red" is a colour, not the carpet."""
         from .listen import lowered
@@ -871,16 +892,34 @@ class LiveCall:
                 break
             line = None
         if line is not None:
-            clip = yield from make(self.engine.haru, self.engine.whisper, self.base, line, self.sound, 3, seed=len(self.beat_seconds),
-                                   whole=True, good=CLEAR)
-            if self.trace is not None:
-                self.trace.append(("made", round(self.seconds, 2), line, clip and round(clip.errors, 2)))
-            if clip is not None and clip.errors <= CLEAR:
+            # Sentence by sentence: the first is said while the next is made, so the answer comes as soon as one sentence is ready.
+            import re
+            spoken = []
+            pieces = []                     # at least five words each: a very short piece is often said wrongly by the voice
+            for sentence in re.findall(r"[^.!?]+[.!?]*", line):
+                if pieces and len(pieces[-1].split()) < 5:
+                    pieces[-1] += " " + sentence.strip()
+                else:
+                    pieces.append(sentence.strip())
+            if len(pieces) > 1 and len(pieces[-1].split()) < 5:
+                pieces[-2:] = [" ".join(pieces[-2:])]
+            for n, sentence in enumerate(pieces):
+                if not sentence or not self.writing:
+                    continue
+                clip = yield from make(self.engine.haru, self.engine.whisper, self.base, sentence, self.sound, 3,
+                                       seed=len(self.beat_seconds) + n, whole=True, good=CLEAR)
+                if self.trace is not None:
+                    self.trace.append(("made", round(self.seconds, 2), sentence, clip and round(clip.errors, 2)))
+                if clip is None or clip.errors > CLEAR:
+                    break                   # rather leave the rest unsaid than say it wrongly
                 yield from self._sound_of(clip)
-                if self.writing:            # otherwise too late, or something else is being said
-                    self.waiting.append(clip)
-                    self.talk.append(("You", clip.text))
-                    self.asked_back |= bool(question) and clip.text.endswith("?")
+                if not self.writing:        # too late, or something else is being said
+                    break
+                self.waiting.append(clip)
+                spoken.append(clip.text)
+            if spoken:
+                self.talk.append(("You", " ".join(spoken)))
+                self.asked_back |= bool(question) and spoken[-1].endswith("?")
         self.writing = False
 
     def _filler(self):
@@ -911,9 +950,12 @@ class LiveCall:
         if self.phase == "goodbye":
             return self.silent and self.pause <= 0
         if self.phase == "reaction":
-            if self.chat_text is not None and self.writing and self.silent and not self.listener.talking and self.job is None:
-                self._drop_reply()          # the child went on talking: answer the newest thing
-                self.phase = "chat"
+            if self.chat_text is not None and (self.writing or not self.silent) and not self.listener.talking and self.job is None:
+                # The child went on talking: finish the sentence being said, leave the rest of the old reply, answer the newest thing.
+                self._stop_talking()
+                self._drop_reply()
+                if self.trace is not None:
+                    self.trace.append(("newer", round(self.seconds, 2), self.chat_text))
                 return False
             if self._waiting_for_reply(now) or not self.silent or self.listener.talking or self.job is not None and not self.over_own_voice:
                 return False

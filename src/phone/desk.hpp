@@ -28,6 +28,8 @@ class PhoneDesk {
   float phaseT = 0;
   float mouth = 0, mouthTarget = 0;
   std::string said;                             // the last words, cleaned and shortened for the speech bubble
+  std::string ear;                              // listen hear think talk bye: whether the caller's voice arrives (empty: not known)
+  float earLevel = 0;
   int option = -1; bool decided = false, missed = false;
   int callId = 0, sit = -1;
   Caller caller = Caller::Bob;

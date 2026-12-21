@@ -106,6 +106,7 @@ class FakeCall:
         said = 0
         frame = 0
         end_at = None
+        last_ear = None
         while not self._closed:
             if frame < ask_frames and said < len(words):
                 upto = min(len(words), 1 + (frame + 1) * len(words) // max(1, ask_frames))
@@ -117,6 +118,10 @@ class FakeCall:
             yield {"t": "audio", "pcm": pcm}
             level = (0.35 + 0.35 * math.sin(frame * 1.9)) if talking else 0.0
             yield {"t": "mouth", "v": round(max(0.0, level), 3)}
+            ear = "talk" if talking else "think" if end_at is not None else "hear" if frame >= decide_at - int(1 / step) else "listen"
+            if ear != last_ear or ear == "hear":
+                last_ear = ear
+                yield {"t": "ear", "s": ear, "v": round(0.5 + 0.4 * math.sin(frame * 2.3), 2) if ear == "hear" else 0.0}
             if end_at is None:
                 if self._option is None and frame >= decide_at and self._script:
                     self._option, self._confidence = self._script, 0.9

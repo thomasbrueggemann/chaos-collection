@@ -194,7 +194,7 @@ function pickUp(elapsed = 0) {
   $('options').classList.remove('done');
   $('hangup').classList.remove('wiggle');
   $('mic').classList.toggle('off', !mic);
-  bubble = ''; $('bubble').textContent = '…';
+  bubble = ''; $('bubble').textContent = '…'; $('ear').textContent = ''; $('ear').dataset.s = '';
   paintOptions();
   tick();
   show('call');
@@ -256,6 +256,14 @@ function say(text) {
   $('bubble').textContent = bubble.trim() || '…';
 }
 
+// Whether the character is listening: the children must see that their voice arrives.
+function ear(s, v) {
+  const el = $('ear');
+  el.dataset.s = s;
+  el.textContent = word('ear' + s[0].toUpperCase() + s.slice(1));
+  if (s === 'hear') meter(Math.max(0.05, v * v));
+}
+
 // ---------------------------------------------------------------- messages
 const HANDLERS = {
   welcome(m) {
@@ -278,6 +286,7 @@ const HANDLERS = {
   ringstop(m) { if (call && call.id === m.id) ended(m.why); },
   call(m) { if (call && call.id === m.id) pickUp(); },
   say(m) { if (call) say(m.text); },
+  ear(m) { if (call) ear(m.s, m.v); },
   decision(m) { if (call) picked(m.option); },
   wrapup() { $('hangup').classList.add('wiggle'); },
   ended(m) { if (call && call.id === m.id) ended(m.why); },

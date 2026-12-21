@@ -61,7 +61,7 @@ void PhoneDesk::syncPlan(const Game* g) {
 
 void PhoneDesk::sendRing(const Game& g) {
   callId = wire(g.phone.id); if (prepared == callId) prepared = -1; sit = g.phone.sit; caller = g.phone.caller;
-  said.clear(); mouth = mouthTarget = 0; option = -1; decided = missed = false; lookT = 0; hangT = 0;
+  said.clear(); ear.clear(); earLevel = 0; mouth = mouthTarget = 0; option = -1; decided = missed = false; lookT = 0; hangT = 0;
   if (link) link->send(ringMessage(g, callId, earlier));
   setPhase(PhonePhase::Ringing);
 }
@@ -105,10 +105,11 @@ void PhoneDesk::handle(const JsonV& m, Game* g) {
   else if (k == "ready") { ready = true; connected = true; error.clear(); }
   else if (k == "error") error = m.str("code", 40);
   else if (k == "down") linkDown(m.str("code", 40), g);
-  else if ((int)m.num("id", -1) == callId || k == "mouth" || k == "say") {
+  else if ((int)m.num("id", -1) == callId || k == "mouth" || k == "say" || k == "ear") {
     if (k == "answered" && phase == PhonePhase::Ringing && g && g->phone.st == PhSt::Ringing) { g->phoneAnswer(); setPhase(PhonePhase::In); lookT = 0; }
     else if (k == "missed" && phase == PhonePhase::Ringing) finish(g, -1, true);
     else if (k == "mouth") mouthTarget = sat((float)m.num("v"));
+    else if (k == "ear" && closeup()) { ear = m.str("s", 10); earLevel = std::max(earLevel, sat((float)m.num("v"))); }
     else if (k == "say" && closeup()) {
       std::string t = m.str("text", 500);
       for (char& c : t) if ((unsigned char)c < 0x20) c = ' ';

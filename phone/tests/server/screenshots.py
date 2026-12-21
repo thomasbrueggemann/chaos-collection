@@ -54,6 +54,8 @@ async def main(target):
                     await page.state("call")
                     await asyncio.sleep(2.2)
                     await shot(f"09-call-{name}")
+                    await asyncio.sleep(0.8)
+                    await shot(f"09-listen-{name}")      # the character waits: "Talk! I am listening"
                     await page.tap(".option:nth-child(2)")
                     await asyncio.sleep(0.4)
                     await shot(f"10-picked-{name}")

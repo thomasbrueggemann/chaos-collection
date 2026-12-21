@@ -397,6 +397,12 @@ class Session:
                 text = _text(event.get("text"), 500)
                 self._to_game({"t": "say", "text": text})
                 self._page({"t": "say", "text": text})
+            elif kind == "ear":
+                state = event.get("s")
+                if state in ("listen", "hear", "think", "talk", "bye"):
+                    message = {"t": "ear", "s": state, "v": round(min(1.0, max(0.0, float(event.get("v") or 0))), 2)}
+                    self._to_game(message)
+                    self._page(message)
             elif kind == "decision":
                 call.heard = event.get("option")
                 if call.button is None and any(call.heard == o["id"] for o in call.shown["options"]):

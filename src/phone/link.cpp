@@ -234,7 +234,12 @@ void FakeLink::tick(float dt) {
   bool talking = said < words.size() || (st == 3 && t < 1.2f);
   if (said < words.size() && t * 4.f > (float)said && st == 2) { emit("{\"t\":\"say\",\"text\":" + jsonQuote(words[said] + " ") + "}"); said++; }
   mouthT -= dt;
-  if (mouthT <= 0) { mouthT = 1.f / 15.f; emit("{\"t\":\"mouth\",\"v\":" + std::to_string(talking ? 0.5f + 0.45f * std::sin(t * 17.f) : 0.f) + "}"); }
+  if (mouthT <= 0) { mouthT = 1.f / 15.f; emit("{\"t\":\"mouth\",\"v\":" + std::to_string(talking ? 0.5f + 0.45f * std::sin(t * 17.f) : 0.f) + "}"); 
+    // like the real phone: listening once the caller has had its say, hearing the bots a moment before they answer, thinking after a choice
+    const float answerAt = words.size() * 0.25f + 2.f; const bool hearing = st == 2 && !talking && cfg.automatic && t > answerAt - 1.1f;
+    const char* ear = st == 3 ? "think" : talking ? "talk" : hearing ? "hear" : "listen";
+    emit(std::string("{\"t\":\"ear\",\"s\":\"") + ear + "\",\"v\":" + std::to_string(hearing ? 0.55f + 0.4f * std::sin(t * 11.f) : 0.f) + "}");
+  }
   if (st == 2 && cfg.automatic && t > words.size() * 0.25f + 2.f) { if (autoOption >= 0) pressOption(autoOption); else finish(-1, "none"); }
   else if (st == 2 && t > 75.f) finish(-1, "none");
   else if (st == 3 && t > 1.4f) finish(chosen, "button");

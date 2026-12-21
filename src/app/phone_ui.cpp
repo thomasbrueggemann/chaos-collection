@@ -274,8 +274,24 @@ void App::drawCallScene(float dt) {
     if (desk.fake() && !desk.fake()->cfg.automatic) keyCap(i == 0 ? "1" : (i == 1 ? "2" : "3"), x + 30 * u, y + 28 * u, 52 * u, 0);
   }
   const bool keys = desk.fake() && !desk.fake()->cfg.automatic;
-  const char* tip = keys ? "1 2 3 choose   P hangs up" : photo ? "Take a photo of one picture with your phone!"  : "Talk into your phone!"; float tw = ui::textWidth(tip, 34 * u) + 90 * u, hx = W - tw - 34 * u, hy = H - 92 * u; float pu = 0.5f + 0.5f * std::sin(t * 4.f);
-  DrawRectangleRounded(Rectangle{hx - 5 * u, hy - 5 * u, tw + 10 * u, 68 * u}, 0.6f, 8, INK); DrawRectangleRounded(Rectangle{hx, hy, tw, 58 * u}, 0.6f, 8, C(60 + (int)(40 * pu), 200, 110)); ui::icon(ui::Icon::Phone, hx + 36 * u, hy + 29 * u, 22 * u, WHITE, t); ui::text(tip, hx + 66 * u, hy + 10 * u, 34 * u, WHITE, ui::Left, INK, 3 * u);
+  // whether the caller's voice arrives: big while it is the children's turn, a bouncing level while they are heard
+  earShown = desk.ear.empty() ? 0.f : earShown + (desk.earLevel - earShown) * std::min(1.f, dt * 14.f); desk.earLevel *= std::pow(0.02f, dt);
+  const bool listen = desk.ear == "listen", hear = desk.ear == "hear", think = desk.ear == "think";
+  const char* tip = keys ? "1 2 3 choose   P hangs up" : hear ? "I HEAR YOU!" : listen ? (photo ? "Your turn! Talk or take a photo!" : "Your turn! Talk into the phone!")
+                  : think ? "Hmm, thinking" : photo ? "Take a photo of one picture with your phone!" : "Talk into your phone!";
+  const bool big = !keys && (listen || hear || think); const float efs = big ? 46 * u : 34 * u, bars = hear ? 150 * u : think ? 70 * u : 0.f;
+  float tw = ui::textWidth(tip, efs) + 100 * u + bars, th = big ? 78 * u : 58 * u, hx = W - tw - 34 * u, hy = H - th - 34 * u; float pu = 0.5f + 0.5f * std::sin(t * (listen ? 6.f : 4.f));
+  if (listen) { float g = 1.f + 0.05f * pu; hx -= tw * (g - 1) * 0.5f; tw *= g; }
+  Color fill = hear ? C(255, 205, 50) : think ? C(150, 120, 200) : C(60 + (int)(40 * pu), 200, 110), ink = hear ? C(60, 35, 90) : WHITE;
+  if (listen) for (int k = 0; k < 2; k++) { float q = std::fmod(t * 1.2f + k * 0.5f, 1.f); DrawRectangleRounded(Rectangle{hx - q * 22 * u, hy - q * 22 * u, tw + q * 44 * u, th + q * 44 * u}, 0.6f, 8, C(90, 235, 140, (int)((1 - q) * 120))); }
+  DrawRectangleRounded(Rectangle{hx - 5 * u, hy - 5 * u, tw + 10 * u, th + 10 * u}, 0.6f, 8, INK); DrawRectangleRounded(Rectangle{hx, hy, tw, th}, 0.6f, 8, fill);
+  ui::icon(ui::Icon::Phone, hx + 40 * u, hy + th / 2, (big ? 28 : 22) * u, ink, t); ui::text(tip, hx + 82 * u, hy + (th - efs * 1.1f) / 2, efs, ink, ui::Left, hear ? NONE : INK, 3 * u);
+  if (hear) for (int i = 0; i < 5; i++) {      // the children's own voice, live
+    float l = std::max(0.15f, std::min(1.f, std::sqrt(earShown) * 1.3f - std::abs(i - 2) * 0.12f + 0.08f * std::sin(t * 23.f + i * 1.7f)));
+    float bh = (th - 22 * u) * l, bx = hx + tw - bars - 10 * u + i * 28 * u;
+    DrawRectangleRounded(Rectangle{bx - 3 * u, hy + (th - bh) / 2 - 3 * u, 20 * u, bh + 6 * u}, 1.f, 6, INK); DrawRectangleRounded(Rectangle{bx, hy + (th - bh) / 2, 14 * u, bh}, 1.f, 6, C(60, 200, 110));
+  }
+  if (think) for (int i = 0; i < 3; i++) DrawCircleV(Vector2{hx + tw - 74 * u + i * 20 * u, hy + th / 2 - std::max(0.f, std::sin(t * 9.f - i * 0.9f)) * 8 * u}, 7 * u, WHITE);
   // comic iris: open on the way in, shut on the way out
   float full = std::sqrt((float)W * W + (float)H * H) * 0.62f, hole = full;
   if (desk.phase == PhonePhase::In) hole = full * smooth(sat(desk.phaseT / PhoneDesk::IN)); else if (desk.phase == PhonePhase::Out) hole = full * (1.f - smooth(sat(desk.phaseT / PhoneDesk::OUT_)));
@@ -340,7 +356,7 @@ bool App::phoneScene(const std::string& sc) {
   auto ff = [&](float secs) { for (float k = 0; k < secs; k += tune::SIM_DT) { for (Player& p : game.pl) if (p.joined && p.ctl == Ctl::Human) { p.ai.skill = 0.75f; game.setInput(p.idx, game.botFrame(p, tune::SIM_DT)); } game.step(tune::SIM_DT); game.events.clear(); } };
   ff((float)env("CC_T", 42));
   if (sit == SIT_FIRE) game.igniteTruck(0.5f);
-  fc.connected = true; desk.startFake(fc); desk.update(&game, 0.f); desk.update(&game, 0.f);
+  fc.connected = true; fc.automatic = env("CC_AUTO", 0) != 0; desk.startFake(fc); desk.update(&game, 0.f); desk.update(&game, 0.f);
   game.phoneEnable(0); game.phone.calls = 99;                // only the call asked for
   if (!game.phoneRing(sit)) std::fprintf(stderr, "could not ring\n");
   if (int who = env("CC_CALLER", -1); who >= 0) game.phone.caller = (Caller)std::min(who, (int)Caller::COUNT - 1);   // anybody can be looked at

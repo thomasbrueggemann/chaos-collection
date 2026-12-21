@@ -200,3 +200,8 @@ body[data-state=ring] .pair .go { width: calc(33 * var(--u)); height: calc(33 * 
 .snap .option { padding: 4px 4px 5px; }
 .snap .option b { font-size: calc(9 * var(--u)); }
 .snap .option span { min-height: 1.2em; }
+#ear { min-height: 1.4em; margin: 2px 0 0; font-weight: 800; font-size: calc(5 * var(--u)); text-align: center; flex: none; border-radius: 99px; padding: 2px 14px; transition: background .15s, transform .15s; }
+#ear[data-s="listen"] { background: var(--green); color: #fff; animation: earpulse 1.1s ease-in-out infinite; }
+#ear[data-s="hear"] { background: #ffd23f; color: var(--ink); transform: scale(1.08); }
+#ear[data-s="think"] { background: var(--cream); color: var(--ink); }
+@keyframes earpulse { 50% { transform: scale(1.06); } }

@@ -178,6 +178,12 @@ and without drafts. The words Whisper writes differ in a few places (the sketch 
 instead of 0.97 certainty, the decision itself was the same each time.
 
 ## Calls you can talk with (v0.6)
+
+**v0.6.3.** The TV and the phone show whether the character is listening: a big pulsing *Your turn! Talk into the phone!*,
+a yellow *I HEAR YOU!* with the children's live voice level, *Hmm, thinking* while the reply is made. The engine sends
+`{"t":"ear","s":"listen|hear|think|talk|bye","v":0..1}` once a beat (when it changes, every beat while somebody is heard).
+Replies are spoken piece by piece (five words at least, so the voice check holds): the first piece starts while the next is made.
+When the child says something new during a reply, the character finishes its sentence and answers the newest thing.
 **Smooth voices.** The frames always left the Mac evenly, but home Wi-Fi regularly holds sound back for 100 to 200 ms, more than the phone's
 old reserve of 50 to 110 ms. The reserve is now 250 to 500 ms (`web/worklet.js`; test: pauses of 200 ms, never dry). Nothing is generated live
 any more either: every sentence is finished and checked by Whisper before a word of it is heard. The character therefore no longer reacts in

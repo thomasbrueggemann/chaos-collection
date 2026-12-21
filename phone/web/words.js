@@ -11,6 +11,7 @@ export const WORDS = {
   busy: 'Another phone has the line!', busySmall: 'Close the page there, then I take over.', old: 'This browser is too old for me.',
   trouble: 'Oh no, something got stuck.', disk: 'The computer is too full! It needs more free space.', net: 'The computer needs the internet once.',
   listening: 'Listening…',
+  earListen: 'Talk! I am listening 👂', earHear: 'I hear you!', earThink: 'Hmm, thinking…', earTalk: '', earBye: '',
   snapOpen: 'Take the photo!', snapAim: 'Point me at ONE picture on the TV!', snapGot: 'Got it! Snap!', snapNone: 'Closer! I only see fluff.', snapNo: 'No camera? Tap a picture or say it!',
   jokes: ['Teaching the neighbours how to hold a phone…', 'Untangling the curly phone cord…', 'Gus bit through the cable. New cable…', 'Feeding Gary a cookie…',
   'Wiping banana off the buttons…', 'Grandma is looking for her other glasses…', 'Counting the raccoons… again…', 'Barb is warming up her voice. LA LA LA!',
