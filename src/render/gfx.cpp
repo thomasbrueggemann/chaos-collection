@@ -266,12 +266,17 @@ Mb sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float ao
     quad(cid(i - 1, j - 1, k), cid(i, j - 1, k), cid(i, j, k), cid(i - 1, j, k), a < 0);
   }
   if (b.count() > 65000) { std::fprintf(stderr, "sdfMesh too big: %d verts\n", b.count()); }
-  for (int k = 0; k < std::min(lods, 3); k++) {
-    static const float grow[3] = {1.5f, 2.4f, 4.f}; const float c2 = cell * grow[k]; Mb m = sdfMesh(f, lo, {hi.x + c2, hi.y + c2, hi.z + c2}, c2, aoDist); if (m.idx.size() < 60 ) break;
+  auto stray = [&](const Mb& m) {                 // measured at every corner and in the middle of every triangle
     auto P = [&](unsigned short i) { return V3{m.v[i * 3u], m.v[i * 3u + 1], m.v[i * 3u + 2]}; };
-    float err = 0.f;                              // measured in the middle of every triangle and at every corner
+    float err = 0.f;
     for (int i = 0; i < m.count(); i++) err = std::max(err, std::fabs(f(P((unsigned short)i))));
     for (size_t t = 0; t + 2 < m.idx.size(); t += 3) err = std::max(err, std::fabs(f((P(m.idx[t]) + P(m.idx[t + 1]) + P(m.idx[t + 2])) * (1.f / 3.f))));
+    return err;
+  };
+  const float own = lods > 0 ? stray(b) : 0.f;     // sharp rims are a little round in every version: only what is added to that shows
+  for (int k = 0; k < std::min(lods, 3); k++) {
+    static const float grow[3] = {1.5f, 2.4f, 4.f}; const float c2 = cell * grow[k]; Mb m = sdfMesh(f, lo, {hi.x + c2, hi.y + c2, hi.z + c2}, c2, aoDist); if (m.idx.size() < 60 ) break;
+    const float err = std::max(stray(m) - own, 0.02f * c2);
     b.coarse.push_back({std::move(m), err});
   }
   return b;
@@ -360,7 +365,7 @@ bool Gfx::init() {
   addMesh(genWedge());             // P_WEDGE
   addMesh(genTuft());              // P_TUFT
   addMesh(genTorus(0.055f, 36, 10)); // P_HOOP
-  setLods(P_SPHERE, {{addMesh(genSphere(6, 4)), 1.8f}, {addMesh(genSphere(10, 6)), 5.f}, {addMesh(genSphere(16, 10)), 13.f}});
+  setLods(P_SPHERE, {{addMesh(genSphere(6, 4)), 1.8f}, {addMesh(genSphere(10, 6)), 5.f}, {addMesh(genSphere(16, 10)), 13.f}, {addMesh(genSphere(22, 14)), 25.f}});
   setLods(P_CYL, {{addMesh(genCyl(6)), 1.8f}, {addMesh(genCyl(10)), 5.f}, {addMesh(genCyl(16)), 13.f}});
   setLods(P_CONE, {{addMesh(genCone(8)), 5.f}, {addMesh(genCone(14)), 13.f}});
   setLods(P_DISC, {{addMesh(genDisc(10)), 5.f}, {addMesh(genDisc(16)), 13.f}});
@@ -438,7 +443,7 @@ void Gfx::setLods(int mesh, std::initializer_list<Lod> l) {
 // rbox() therefore returns a virtual id that add() resolves.
 int Gfx::rbox(float bx, float by, float bz) {
   auto q = [](float b) { return std::clamp((int)std::lround(b * 200.f), 1, 100); };
-  if (rboxUnit_ < 0) { rboxUnit_ = addMesh(genRBox(0.25f, 0.25f, 0.25f)); rboxLow_ = addMesh(genRBox(0.25f, 0.25f, 0.25f, 1)); rboxSharp_ = addMesh(genBox()); }
+  if (rboxUnit_ < 0) { rboxUnit_ = addMesh(genRBox(0.25f, 0.25f, 0.25f)); rboxMid_ = addMesh(genRBox(0.25f, 0.25f, 0.25f, 2)); rboxLow_ = addMesh(genRBox(0.25f, 0.25f, 0.25f, 1)); rboxSharp_ = addMesh(genBox()); }
   return kRBoxVirt + (q(bx) * 128 + q(by)) * 128 + q(bz);
 }
 
@@ -525,7 +530,7 @@ void Gfx::add(int mesh, const Xf& where, Color c, Mode mode, float extra) {
       const float px = 0.5f * sc * cullK_ / std::max(0.1f, dist), tx = 0.25f * sc * (float)quality.shadowRes / (2.f * shadowRange);   // half its size in pixels, and (halved, see Lod) in the map's texels
       if (mesh == rboxUnit_) {   // bevels under a third of a pixel are sharp edges
         const float b = bevel * cullK_ / std::max(0.1f, dist);
-        mesh = b < 0.3f ? rboxSharp_ : b < 3.f ? rboxLow_ : rboxUnit_;
+        mesh = b < 0.3f ? rboxSharp_ : b < 3.f ? rboxLow_ : b < 13.f ? rboxMid_ : rboxUnit_;
         shMesh = bevel * (float)quality.shadowRes < 2.f * shadowRange ? rboxSharp_ : rboxLow_;
       } else { mesh = lodOf(mesh, px); shMesh = lodOf(shMesh, tx); }
     }
@@ -601,7 +606,7 @@ void Gfx::drawBatch(int mesh, const Batch& b, int from, int to) {
   if (n <= 0) return;
   const Geo& ms = meshes_[(size_t)mesh];
   rlSetUniform(now_->base, &base, SHADER_UNIFORM_INT, 1);
-  const int rb = mesh == rboxUnit_ || mesh == rboxLow_ || mesh == rboxSharp_;
+  const int rb = mesh >= rboxUnit_ && mesh <= rboxSharp_;
   if (rb != rbNow_) { rlSetUniform(now_->rb, &rb, SHADER_UNIFORM_INT, 1); rbNow_ = rb; }
   bindPool(ms.pool);
   glDrawElementsInstancedBaseVertex(GL_TRIANGLES, ms.count, GL_UNSIGNED_SHORT, (const void*)(size_t)(ms.first * 2), n, ms.base);
@@ -863,12 +868,11 @@ void Gfx::blurPass(Target& src, Target& dst, V2 dir) {
   fullPass(blurShader_, src.color, dst);
 }
 
-void Gfx::drawTargetToScreen(const Target& t, Rectangle dst, float flash, float damage, float desat, int slot) {
-  if (postHook) { postHook(*this, t, dst); return; }
+void Gfx::bloom(const Target& t, int slot) {
   const Light& L = light;
-  slot = std::clamp(slot, 0, 1);
+  slot = std::clamp(slot, 0, 1); bloomDone_[slot] = true;
   rlDrawRenderBatchActive();
-  GLint vp[4]; glGetIntegerv(GL_VIEWPORT, vp);            // the window's, set by EndTextureMode
+  GLint vp[4]; glGetIntegerv(GL_VIEWPORT, vp);
   glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST);
   glBindVertexArray(fullVao_);
   bool doBloom = quality.bloom && L.bloom > 0.f;
@@ -896,7 +900,18 @@ void Gfx::drawTargetToScreen(const Target& t, Rectangle dst, float flash, float 
     blurPass(B.eighth, B.eighthB, V2{2.5f, 0}); blurPass(B.eighthB, B.eighth, V2{0, 2.5f});
   }
   gpuMark("bloom");
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glBindVertexArray(0); rlDisableShader(); glBindTexture(GL_TEXTURE_2D, 0);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(vp[0], vp[1], vp[2], vp[3]); glEnable(GL_BLEND);
+}
+
+void Gfx::drawTargetToScreen(const Target& t, Rectangle dst, float flash, float damage, float desat, int slot) {
+  slot = std::clamp(slot, 0, 1);
+  if (!bloomDone_[slot]) bloom(t, slot);
+  bloomDone_[slot] = false;
+  const Light& L = light; Bloom& B = bloom_[slot]; const bool doBloom = quality.bloom && L.bloom > 0.f;
+  rlDrawRenderBatchActive();
+  GLint vp[4]; glGetIntegerv(GL_VIEWPORT, vp);            // the window's, set by EndTextureMode
+  glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST);
   if (out_.fbo) { toScreen(); vp[0] = vp[1] = 0; vp[2] = out_.w; vp[3] = out_.h; }
   float vig = L.vignette;
   float bl = doBloom ? L.bloom : 0.f;

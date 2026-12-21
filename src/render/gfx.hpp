@@ -153,7 +153,6 @@ class Gfx {
   bool additive = false;
   // hooks for later graphics passes
   std::function<void(Gfx&, Camera3D, const Target&)> shadowPassHook;
-  std::function<void(Gfx&, const Target&, Rectangle dst)> postHook;
   // a stand-in for the window (benchmarks at sizes this display does not have): lw x lh units drawn into pw x ph pixels
   void setScreen(int lw, int lh, int pw, int ph);
   void toScreen();                     // what follows goes to the window, or to its stand-in
@@ -161,7 +160,9 @@ class Gfx {
   Target makeTarget(int w, int h, bool hdr, int samples = 0);
   void freeTarget(Target& t);
   void resolve(const Target& t);       // MSAA resolve (colour + depth) into the sampled textures
-  // `slot` picks the bloom buffers (one per viewport)
+  // `slot` picks the bloom buffers (one per viewport). bloom() may be called ahead for all views: then the window is filled in one go
+  // (each return to the window makes the card load and store all of it again); otherwise drawTargetToScreen does it.
+  void bloom(const Target& t, int slot);
   void drawTargetToScreen(const Target& t, Rectangle dst, float flash, float damage, float desat, int slot = 0);
   Shader postShader{};
   int pDamage = -1;
@@ -204,11 +205,11 @@ class Gfx {
   // The same shapes with fewer corners, for when they are small: `below` = the radius in pixels under which the silhouette of `mesh` strays
   // by less than about a quarter of a pixel. In the sun's map the same rule counts in texels, twice as generous: its edges are three texels soft.
   struct Lod { int mesh = -1; float below = 0; };
-  static constexpr int LODS = 3;
+  static constexpr int LODS = 4;
   std::vector<std::array<Lod, LODS>> lods_;           // per mesh, coarsest first
   int lodOf(int mesh, float px) const { if (mesh < (int)lods_.size()) for (const Lod& l : lods_[(size_t)mesh]) if (l.mesh >= 0 && px < l.below) return l.mesh; return mesh; }
   void setLods(int mesh, std::initializer_list<Lod> l);
-  int rboxUnit_ = -1, rboxLow_ = -1, rboxSharp_ = -1;
+  int rboxUnit_ = -1, rboxMid_ = -1, rboxLow_ = -1, rboxSharp_ = -1;   // one after the other
   void push(int mesh, Mode mode, int share, const Inst& m);
   V3 shL_{0, 1, 0};
   static constexpr int kRBoxVirt = 1 << 24;
@@ -225,7 +226,7 @@ class Gfx {
   bool shadowValid_ = false;
   // bloom buffers per viewport slot
   struct Bloom { Target half, quarter, quarterB, eighth, eighthB; int w = 0, h = 0; };
-  Bloom bloom_[2];
+  Bloom bloom_[2]; bool bloomDone_[2] = {};
   void ensureShadow();
   void use(int mode, bool fade);
   void uniforms(const Camera3D* cam, int w, int h, const Matrix& mvp);
