@@ -195,7 +195,8 @@ class Gfx {
   // All shapes live in one vertex and one index buffer (a second pair holds the street of the running shift), so that going from one shape
   // to the next changes nothing but a few numbers: switching buffers was the dearest part of a draw call.
   struct Vtx { V3 p; short n[4]; V2 uv; unsigned char c[4]; };
-  struct Pool { std::vector<Vtx> v; std::vector<unsigned short> i; unsigned vao = 0, vbo = 0, ebo = 0; bool dirty = false; int live = 0; };
+  struct Pool { std::vector<Vtx> v; std::vector<unsigned short> i;   // new shapes, until they are on the card
+    unsigned vao = 0, vbo = 0, ebo = 0; size_t vn = 0, in = 0, vcap = 0, icap = 0; int live = 0; };   // vn, in: how many are there already
   struct Geo { int pool = 0, first = 0, count = 0, base = 0; V3 c{}; float r = 0; };   // c, r: a ball around it
   Pool pool_[2]; int boundPool_ = -1;
   std::vector<Geo> meshes_; std::vector<int> freeIds_;

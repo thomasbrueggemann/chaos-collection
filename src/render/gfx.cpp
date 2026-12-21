@@ -393,8 +393,8 @@ void Gfx::shutdown() {
 }
 
 int Gfx::addMesh(const Mb& b, bool forShift) {
-  Pool& p = pool_[forShift]; Geo g; g.pool = forShift; g.first = (int)p.i.size(); g.count = (int)b.idx.size(); g.base = (int)p.v.size();
-  V3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}; const int n = b.count(); p.v.reserve(p.v.size() + (size_t)n);
+  Pool& p = pool_[forShift]; Geo g; g.pool = forShift; g.first = (int)(p.in + p.i.size()); g.count = (int)b.idx.size(); g.base = (int)(p.vn + p.v.size());
+  V3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}; const int n = b.count();
   for (int i = 0; i < n; i++) {
     const float *q = &b.v[(size_t)i * 3], *m = &b.n[(size_t)i * 3]; const unsigned char* c = &b.c[(size_t)i * 4];
     lo = {std::min(lo.x, q[0]), std::min(lo.y, q[1]), std::min(lo.z, q[2])}; hi = {std::max(hi.x, q[0]), std::max(hi.y, q[1]), std::max(hi.z, q[2])};
@@ -403,7 +403,7 @@ int Gfx::addMesh(const Mb& b, bool forShift) {
   }
   if (!n) { lo = {-1, -1, -1}; hi = {1, 1, 1}; }
   g.c = (lo + hi) * 0.5f; g.r = Vector3Length(hi - g.c) * 1.04f;
-  p.i.insert(p.i.end(), b.idx.begin(), b.idx.end()); p.dirty = true; p.live++;
+  p.i.insert(p.i.end(), b.idx.begin(), b.idx.end()); p.live++;
   int id; if (!freeIds_.empty()) { id = freeIds_.back(); freeIds_.pop_back(); meshes_[(size_t)id] = g; } else { id = (int)meshes_.size(); meshes_.push_back(g); }
   std::array<Lod, LODS> l{}; int k = LODS;
   for (const Mb::Coarse& c : b.coarse) if (k > 0) l[(size_t)--k] = Lod{addMesh(c.mesh, forShift), 0.125f / std::max(1e-5f, c.err)};   // radius in pixels = half a mesh unit: 0.25 px / (2 err)
@@ -413,24 +413,33 @@ int Gfx::addMesh(const Mb& b, bool forShift) {
 
 void Gfx::freeMesh(int id) {   // only shapes of the shift, which have no coarser versions; the space comes back when the last one goes
   Pool& p = pool_[meshes_[(size_t)id].pool]; meshes_[(size_t)id] = Geo{}; freeIds_.push_back(id);
-  if (--p.live == 0) { p.v.clear(); p.i.clear(); }
+  if (--p.live == 0) { p.v.clear(); p.i.clear(); p.vn = p.in = p.vcap = p.icap = 0; }
 }
 
 void Gfx::bindPool(int k) {
   if (boundPool_ == k) return;
   boundPool_ = k; Pool& p = pool_[k];
-  if (!p.vao) {
-    glGenVertexArrays(1, &p.vao); glGenBuffers(1, &p.vbo); glGenBuffers(1, &p.ebo);
-    glBindVertexArray(p.vao); glBindBuffer(GL_ARRAY_BUFFER, p.vbo); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, p.ebo);
-    auto at = [](unsigned loc, int n, GLenum type, bool norm, size_t off) { glEnableVertexAttribArray(loc); glVertexAttribPointer(loc, n, type, norm, sizeof(Vtx), (const void*)off); };
-    at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_POSITION, 3, GL_FLOAT, false, offsetof(Vtx, p)); at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_NORMAL, 3, GL_SHORT, true, offsetof(Vtx, n));
-    at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD, 2, GL_FLOAT, false, offsetof(Vtx, uv)); at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, 4, GL_UNSIGNED_BYTE, true, offsetof(Vtx, c));
-  } else glBindVertexArray(p.vao);
-  if (p.dirty) {
-    p.dirty = false; glBindBuffer(GL_ARRAY_BUFFER, p.vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(p.v.size() * sizeof(Vtx)), p.v.data(), GL_STATIC_DRAW); glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(p.i.size() * 2), p.i.data(), GL_STATIC_DRAW);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-  }
+  if (!p.vao) glGenVertexArrays(1, &p.vao);
+  glBindVertexArray(p.vao);
+  if (p.v.empty() && p.i.empty()) return;
+  // new shapes go behind the ones that are there; a buffer that is too small moves on the card, not through the processor
+  auto put = [](unsigned& buf, size_t& cap, size_t& n, const void* data, size_t add, size_t each) {
+    if (!buf || n + add > cap) {
+      const size_t want = n ? (n + add) * 5 / 4 : n + add; unsigned nb = 0; glGenBuffers(1, &nb);
+      glBindBuffer(GL_COPY_WRITE_BUFFER, nb); glBufferData(GL_COPY_WRITE_BUFFER, (GLsizeiptr)(want * each), nullptr, GL_STATIC_DRAW);
+      if (buf && n) { glBindBuffer(GL_COPY_READ_BUFFER, buf); glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, (GLsizeiptr)(n * each)); glBindBuffer(GL_COPY_READ_BUFFER, 0); }
+      if (buf) glDeleteBuffers(1, &buf);
+      buf = nb; cap = want;
+    } else glBindBuffer(GL_COPY_WRITE_BUFFER, buf);
+    glBufferSubData(GL_COPY_WRITE_BUFFER, (GLintptr)(n * each), (GLsizeiptr)(add * each), data); glBindBuffer(GL_COPY_WRITE_BUFFER, 0); n += add;
+  };
+  put(p.vbo, p.vcap, p.vn, p.v.data(), p.v.size(), sizeof(Vtx)); put(p.ebo, p.icap, p.in, p.i.data(), p.i.size(), 2);
+  std::vector<Vtx>().swap(p.v); std::vector<unsigned short>().swap(p.i);
+  glBindBuffer(GL_ARRAY_BUFFER, p.vbo); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, p.ebo);
+  auto at = [](unsigned loc, int n, GLenum type, bool norm, size_t off) { glEnableVertexAttribArray(loc); glVertexAttribPointer(loc, n, type, norm, sizeof(Vtx), (const void*)off); };
+  at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_POSITION, 3, GL_FLOAT, false, offsetof(Vtx, p)); at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_NORMAL, 3, GL_SHORT, true, offsetof(Vtx, n));
+  at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD, 2, GL_FLOAT, false, offsetof(Vtx, uv)); at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, 4, GL_UNSIGNED_BYTE, true, offsetof(Vtx, c));
+  glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 void Gfx::setLods(int mesh, std::initializer_list<Lod> l) {

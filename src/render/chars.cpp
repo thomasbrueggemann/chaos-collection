@@ -208,7 +208,7 @@ void prepareRigs(Gfx& g, const std::vector<Look>& all) {
   std::vector<RigParts> made(todo.size()); std::atomic<size_t> at{0}; std::vector<std::thread> pool;
   for (int k = 0; k < 8; k++) pool.emplace_back([&] { for (size_t i; (i = at++) < todo.size();) made[i] = shapeRig(todo[i]); });
   for (std::thread& t : pool) t.join();
-  for (size_t i = 0; i < todo.size(); i++) finishRig(g, todo[i], made[i]);
+  for (size_t i = 0; i < todo.size(); i++) { finishRig(g, todo[i], made[i]); made[i] = RigParts{}; }
 }
 
 // ---------------------------------------------------------------- animation
