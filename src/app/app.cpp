@@ -98,6 +98,9 @@ bool App::init() {
   openWindow(args.bench > 0 ? 1280 : args.width, args.bench > 0 ? 720 : args.height, "CHAOS COLLECTION", !shots, flags);   // never asks the OS for a window it cannot place (see window.hpp)
   if (!IsWindowReady()) return false;
   SetExitKey(0);
+  // Lettering and panels go through raylib's batch, which refills the same buffer several times a picture: the driver then waits until the
+  // card is done with it (5-10 ms, now and then). A ring of buffers, each long finished when its turn comes again.
+  hudBatch = rlLoadRenderBatch(24, 4096); rlSetRenderBatchActive(&hudBatch);
   W = GetScreenWidth(); H = GetScreenHeight();
   if (args.bench > 0) { W = args.width; H = args.height; }
   if (args.vsyncOff || shots) SetTargetFPS(0);
@@ -139,6 +142,7 @@ void App::shutdown() {
   for (Target& t : tgt) if (t.fbo) gfx.freeTarget(t);
   gfx.shutdown();
   ui::shutdownFont();
+  rlSetRenderBatchActive(nullptr); rlUnloadRenderBatch(hudBatch);
   CloseWindow();
   desk.stop();   // the window is gone already, so nobody waits for the phone server to pack up
 }
