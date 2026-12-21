@@ -198,6 +198,10 @@ void beachInit(Game& g) {
   b.next = b.rng.range(52.f, 60.f);
   if (const char* e = std::getenv("CC_BEACH_WAVE")) b.next = (float)std::atof(e);   // developer knob: seconds to the first wave
   b.thiefNext = b.rng.range(38.f, 52.f);
+  b.whale = BeachWhale{};
+  b.whale.wave = b.rng.chance(0.5f) ? 2 : 3;     // the second or third wave brings the whale
+  b.whale.blinkT = b.rng.range(1.5f, 3.f);
+  if (const char* e = std::getenv("CC_BEACH_WHALE")) { b.next = (float)std::atof(e); b.whale.wave = 1; }   // developer knob: the whale comes with the first wave, at this many seconds
   World& w = g.world;
   if (w.seaSide == 0) return;
   // the bathing-hut people stand in front of their huts, not inside them
@@ -263,18 +267,197 @@ static void washUp(Game& g, int n) {
   }
 }
 
+// ---------------------------------------------------------------- the whale
+// its pose at route progress s: the nose points up the beach and along the road (dir), so only its head reaches the road's edge
+WhalePose beachWhalePose(const Game& g, float s, float dir, float lat) {
+  const Route& R = g.world.route;
+  WhalePose w;
+  float ry = R.yawAt(s);
+  V3 lw = rightOf(ry) * (float)(-g.world.seaSide), fw = fwdFromYaw(ry);
+  const float a = 1.1f;
+  V3 h = lw * std::cos(a) + fw * (std::sin(a) * dir);
+  w.c = R.posAt(s, (float)g.world.seaSide * lat);
+  w.yaw = yawFromDir(h.x, h.z);
+  w.circ[0] = w.c + h * 2.9f; w.r[0] = 1.45f;     // head
+  w.circ[1] = w.c + h * 0.2f; w.r[1] = 2.0f;      // middle
+  w.circ[2] = w.c - h * 3.0f; w.r[2] = 1.3f;      // tail
+  return w;
+}
+static constexpr float kWhaleLat = 7.1f;          // its head's blocking circle ends ~4.3 m from the road's middle: a lane stays free
+
+static const char* kWhaleLines[] = {"Something BIG is coming. Bigger than me. Rude.", "That is not a normal wave. That wave has a FACE.",
+  "Er. Is the sea... smiling at us?"};
+static const char* kWhaleHello[] = {"A WHALE! On MY street! Hello, big fella!", "There is a whale. On the pavement. I need a lie down.",
+  "Don't worry, the next wave takes it home. Say hi!"};
+static const char* kWhaleBye[] = {"Bye bye, whale! Write to us!", "Off it goes! Best street visitor ever.", "Wave goodbye! It's waving back! With its BUM!"};
+
+// where the whale could lie in the stretch the wave covers: clear of huts, palms, lamps, the truck's stops and the truck itself
+static bool whaleSpot(Game& g, float& outS, float& outDir) {
+  BeachSim& b = g.plc.beach;
+  const World& w = g.world;
+  // just ahead of the crew (the cameras look up the street), so everybody sees it arrive
+  float aim = 0; int n = 0;
+  for (const Player& p : g.pl) if (p.joined && p.ctl != Ctl::Away) { aim += w.route.project(p.pos); n++; }
+  aim = n ? aim / (float)n + 14.f : g.tr.s + 24.f;
+  float lo = std::max(b.s0 + 8.f, 6.f), hi = std::min(std::max(b.s1 - 8.f, aim + 14.f), w.dumpS - 26.f);   // (the wave stretches to it)
+  float best = 1e9f; bool found = false;
+  for (float s = std::floor(lo); s <= hi; s += 1.f) {
+    // the truck must not be under it when it lands (it is waiting or still on its way: it crawls past at the next check)
+    float ahead = s - g.tr.s;
+    if (ahead > -12.f && ahead < 16.f) continue;     // (Gary stops and waits while it comes in: see beachTruckCap)
+    bool bad = false;
+    for (const Stop& st : w.stops) if (st.side == w.seaSide && std::fabs(st.s - s) < 13.f) bad = true;   // the truck pulls in toward a sea-side stop
+    if (bad) continue;
+    for (float dir : {1.f, -1.f}) {
+      WhalePose q = beachWhalePose(g, s, dir, kWhaleLat);
+      float pen = 0;
+      for (int k = 0; k < 3; k++) if (w.pointInObstacle(q.circ[k], q.r[k] + 0.25f)) pen += 10.f;
+      for (const Prop& pr : w.props) if (pr.kind == PropKind::Lamp || pr.kind == PropKind::Hydrant || pr.kind == PropKind::Sign || pr.kind == PropKind::Mailpost ||
+            (pr.kind == PropKind::BeachDeco && (pr.variant % 16 == BD_SIGN || pr.variant % 16 == BD_BUOY || pr.variant % 16 == BD_SHOWER)))
+        for (int k = 0; k < 4; k++) if (distXZ(pr.pos, k < 3 ? q.circ[k] : q.c + fwdFromYaw(q.yaw) * 4.6f) < (k < 3 ? q.r[k] : 1.1f) + 0.6f) pen += 10.f;   // (and its nose)
+      if (pen >= 10.f) continue;
+      for (const Item& it : g.items) if (it.alive && it.pinned >= 0 && distXZ(it.pos, q.c) < 6.f) pen += 2.f;   // bins stay where they are
+      pen += std::fabs(s - aim) * 0.05f + (dir > 0 ? 0.8f : 0.f);   // best with its face toward the crew (the cameras look up the street)
+      if (pen < best) { best = pen; outS = s; outDir = dir; found = true; }
+    }
+  }
+  return found;
+}
+
+static void whaleSpout(Game& g, bool big) {
+  BeachSim& b = g.plc.beach; BeachWhale& wh = b.whale;
+  WhalePose q = beachWhalePose(g, wh.s, wh.dir, wh.lat);
+  V3 hole = q.c + fwdFromYaw(q.yaw) * 1.5f + v3(0, 3.3f, 0);
+  wh.spoutAge = 0; wh.spouts++;
+  g.fx(FxKind::Water, hole, big ? 40.f : 26.f, v3(0, big ? 5.f : 4.f, 0), Color{170, 225, 255, 255}, 1.3f);
+  g.fx(FxKind::Foam, hole + v3(0, 0.3f, 0), 6, v3(0, 2.f, 0));
+  g.sfx(Sfx::Splash, hole, 1.4f, 0.55f);
+  if (wh.state != 3) return;
+  // light loose things near the blowhole get a ride up and come down beside it, where people can reach them
+  V3 lw = rightOf(g.world.route.yawAt(wh.s)) * (float)(-g.world.seaSide);
+  for (int i = 0; i < (int)g.items.size(); i++) {
+    Item& it = g.items[i];
+    if (!it.alive || it.st == IState::Held || it.st == IState::Planted || it.st == IState::Stolen || it.pinned >= 0 || it.pos.y > 1.f) continue;
+    if (b.thief.state > 0 && b.thief.item == i) continue;
+    const ItemDef& d = itemDef(it.id);
+    if (d.flags & F_HEAVY) continue;
+    if (distXZ(it.pos, hole) > 3.6f) continue;
+    bool near = false;
+    for (const Player& p : g.pl) if (p.joined && distXZ(p.pos, it.pos) < 1.7f) near = true;   // never straight into somebody's face
+    if (near) continue;
+    V3 out = normXZ(lw * 1.2f + normXZ(it.pos - q.c));
+    it.vel = out * 2.0f + v3(0, 11.5f, 0); it.st = IState::Fly; it.airT = 0; it.spinY = 5.f;
+    wh.launched++;
+    g.pop(b.rng.chance(0.5f) ? "WHEEE!" : "PFOOOSH!", it.pos + v3(0, 2.2f, 0), Color{140, 220, 255, 255}, 1.f);
+  }
+}
+
+static void whaleObstacles(Game& g, bool on) {
+  BeachWhale& wh = g.plc.beach.whale;
+  World& w = g.world;
+  if (wh.obs < 0) { wh.obs = (int)w.obstacles.size(); for (int k = 0; k < 3; k++) w.obstacles.push_back(Obstacle{v3(), 0, 0, 0, true, 1.f, -2, true}); }
+  WhalePose q = beachWhalePose(g, wh.s, wh.dir, wh.lat);
+  for (int k = 0; k < 3; k++) { Obstacle& o = w.obstacles[(size_t)(wh.obs + k)]; o.c = q.circ[k]; o.r = q.r[k]; o.off = !on; }
+}
+
+static void whaleLand(Game& g) {
+  BeachSim& b = g.plc.beach; BeachWhale& wh = b.whale;
+  for (int k = 0; k < 8; k++) {   // somebody drove the truck right up to it: it lies a little further up the sand
+    WhalePose q = beachWhalePose(g, wh.s, wh.dir, wh.land);
+    bool hit = false;
+    for (float zc : {2.6f, 0.f, -2.6f}) { V3 tc = toWorld(v3(0, 0, zc), g.tr.pos, g.tr.yaw); for (int j = 0; j < 3; j++) if (distXZ(tc, q.circ[j]) < 1.6f + q.r[j]) hit = true; }
+    if (!hit) break;
+    wh.land += 0.8f;
+  }
+  wh.lat = wh.land; wh.state = 3; wh.stT = 0; wh.spoutT = 2.2f;
+  whaleObstacles(g, true);
+  WhalePose q = beachWhalePose(g, wh.s, wh.dir, wh.lat);
+  // whoever and whatever it landed on is nudged out, gently
+  for (Player& p : g.pl) {
+    if (!p.joined || p.seat != Seat::None) continue;
+    V3 before = p.pos; V3 n;
+    if (g.world.resolveCircle(p.pos, tune::PLAYER_RADIUS + 0.1f, &n)) { p.pos.y = before.y; if (p.st == PState::Walk) g.wobble(p, n * 4.f); g.pop("BOOP!", p.pos + v3(0, 2.4f, 0), Color{140, 220, 255, 255}, 1.f); }
+  }
+  for (Item& it : g.items) if (it.alive && it.st != IState::Held && it.pinned < 0 && it.st != IState::Stolen && distXZ(it.pos, q.c) < 7.f) g.world.resolveCircle(it.pos, itemDef(it.id).r + 0.1f);
+  g.sfx(Sfx::Whale, q.c, 1.f, 1.f); g.sfx(Sfx::Splash, q.c, 0.6f, 1.f);
+  g.fx(FxKind::Water, q.c + v3(0, 1, 0), 40, v3(0, 3, 0)); g.fx(FxKind::Foam, q.c + v3(0, 0.3f, 0), 16, v3(0, 1, 0));
+  g.doShake(0.4f); g.beat(30);
+  g.pop("A WHALE!!", q.c + v3(0, 5.2f, 0), Color{120, 200, 255, 255}, 2.f);
+  g.say(100, kWhaleHello[b.rng.i(3)], 3.6f, true); g.garyCd = 4.f;
+}
+
+static void whaleUpdate(Game& g, float dt) {
+  BeachSim& b = g.plc.beach; BeachWhale& wh = b.whale;
+  if (wh.state == 0 || wh.state == 6) return;
+  wh.t += dt; wh.stT += dt; wh.spoutAge += dt;
+  wh.wiggle = std::max(0.f, wh.wiggle - dt);
+  wh.blink = std::max(0.f, wh.blink - dt);
+  wh.blinkT -= dt; if (wh.blinkT <= 0) { wh.blinkT = b.rng.range(1.8f, 4.5f); wh.blink = 0.18f; }
+  const float sea = g.world.seaLat;
+  switch (wh.state) {
+    case 1:   // riding in on the swell, just behind its crest
+      wh.lat = b.swellLat + 3.f;
+      if (b.phase >= 2) { wh.state = 2; wh.stT = 0; }
+      break;
+    case 2: { // surfing up the beach on the surge
+      wh.lat = lerpf(sea + 3.f, wh.land, b.reach);
+      if (b.phase >= 3 || b.phase == 0) whaleLand(g);
+      break; }
+    case 3: { // beached and delighted
+      wh.spoutT -= dt;
+      if (wh.spoutT <= 0) { wh.spoutT = b.rng.range(3.5f, 6.5f); whaleSpout(g, false); if (b.rng.chance(0.5f)) g.sfx(Sfx::Whale, beachWhalePose(g, wh.s, wh.dir, wh.lat).c, b.rng.range(0.95f, 1.1f), 0.7f); }
+      // the truck squeezes past: how close does its body come to the whale's?
+      WhalePose q = beachWhalePose(g, wh.s, wh.dir, wh.lat);
+      for (float zc : {2.6f, 0.f, -2.6f}) { V3 tc = toWorld(v3(0, 0, zc), g.tr.pos, g.tr.yaw); for (int k = 0; k < 3; k++) wh.closest = std::min(wh.closest, distXZ(tc, q.circ[k]) - 1.5f - q.r[k]); }
+      // a later wave at its height takes it home
+      if (b.waves > wh.wave && b.phase == 3) {
+        wh.state = 4; wh.stT = 0; whaleObstacles(g, false);
+        g.pop("BYE BYE WHALE!", q.c + v3(0, 5.f, 0), Color{120, 200, 255, 255}, 1.8f);
+        g.sfx(Sfx::Whale, q.c, 1.15f, 1.f);
+        g.say(100, kWhaleBye[b.rng.i(3)], 3.4f, true); g.garyCd = 4.f;
+      }
+      break; }
+    case 4:   // floated back down the beach with the water
+      wh.lat = lerpf(wh.land, sea + 7.f, smooth(clampf(wh.stT / 5.f, 0.f, 1.f)));
+      if (wh.stT >= 5.f) { wh.state = 5; wh.stT = 0; wh.spoutT = 1.5f; }
+      break;
+    case 5:   // swimming away, waving its tail and spouting
+      wh.lat += dt * (3.f + wh.stT * 0.5f);
+      wh.spoutT -= dt;
+      if (wh.spoutT <= 0) { wh.spoutT = 3.f; whaleSpout(g, true); }
+      if (wh.stT > 16.f) { wh.state = 6; wh.stT = 0; }
+      break;
+    default: break;
+  }
+}
+
 static void startWave(Game& g) {
   BeachSim& b = g.plc.beach;
   pickStretch(g);
   b.phase = 1; b.phT = 0; b.waves++; b.hit[0] = b.hit[1] = false; b.swellLat = g.world.seaLat + 70.f;
+  b.big = false;
+  BeachWhale& wh = b.whale;
+  if (wh.state == 3) { b.s0 = std::min(b.s0, wh.s - 16.f); b.s1 = std::max(b.s1, std::min(g.world.dumpS - 4.f, wh.s + 16.f)); }   // this one takes it home
+  if (wh.state == 0 && b.waves >= wh.wave) {
+    float ws, wd;
+    if (whaleSpot(g, ws, wd)) {
+      b.s0 = std::min(b.s0, ws - 16.f); b.s1 = std::max(b.s1, std::min(g.world.dumpS - 4.f, ws + 16.f));
+      wh.state = 1; wh.stT = 0; wh.s = ws; wh.dir = wd; wh.land = kWhaleLat; wh.lat = b.swellLat + 3.f; wh.wave = b.waves;
+      b.big = true;
+    } else wh.wave = b.waves + 1;          // nowhere to lie this time: the next wave brings it
+  }
   float cs = clampf((b.s0 + b.s1) * 0.5f, b.s0, b.s1);
   for (const Player& p : g.pl) if (p.joined && p.ctl == Ctl::Human) { cs = g.world.route.project(p.pos); break; }
   V3 at = g.world.route.posAt(cs, 0.f);
-  g.pop("WAVE INCOMING!", at + v3(0, 3.9f, 0), Color{90, 200, 255, 255}, 1.6f);
+  if (b.big) {
+    g.pop("SOMETHING BIG IS COMING!", at + v3(0, 3.9f, 0), Color{90, 200, 255, 255}, 2.f);
+    g.say(100, kWhaleLines[b.rng.i(3)], 3.6f, true); g.garyCd = 4.f;
+    g.sfx(Sfx::Whale, g.world.route.posAt(cs, (float)g.world.seaSide * 40.f), 0.85f, 0.8f);
+  } else g.pop("WAVE INCOMING!", at + v3(0, 3.9f, 0), Color{90, 200, 255, 255}, 1.6f);
   g.sfx(Sfx::Wave, g.world.route.posAt(cs, (float)g.world.seaSide * 30.f), 0.7f, 1.f);
   g.sfx(Sfx::Whistle, g.world.route.posAt(cs, (float)g.world.seaSide * 20.f), 1.1f, 0.6f);   // the lifeguard's whistle
   g.beat(24);
-  if (g.garyCd < 2.f || b.waves == 1) { g.say(100, kWaveLines[(b.waves - 1) % 6], 3.4f, true); g.garyCd = 3.5f; }
+  if (!b.big && (g.garyCd < 2.f || b.waves == 1)) { g.say(100, kWaveLines[(b.waves - 1) % 6], 3.4f, true); g.garyCd = 3.5f; }
 }
 
 static void tideUpdate(Game& g, float dt) {
@@ -487,6 +670,16 @@ static void thiefUpdate(Game& g, float dt) {
 void beachHonk(Game& g, int by) {
   BeachSim& b = g.plc.beach;
   b.honkT = b.t;
+  BeachWhale& wh = b.whale;
+  if (wh.state == 3) {
+    WhalePose q = beachWhalePose(g, wh.s, wh.dir, wh.lat);
+    if (distXZ(q.c, g.tr.pos) < 40.f && wh.wiggle <= 0.3f) {
+      wh.wiggle = 1.4f; wh.honks++;
+      if (wh.spoutAge > 1.2f) { whaleSpout(g, false); wh.spoutT = b.rng.range(3.5f, 6.5f); }
+      g.sfx(Sfx::Whale, q.c, 1.2f, 0.9f);
+      g.pop("HMMM-OOO!", q.c + v3(0, 4.6f, 0), Color{140, 220, 255, 255}, 1.3f);
+    }
+  }
   BeachThief& th = b.thief;
   if (th.state == 2 && th.item >= 0 && th.item < (int)g.items.size() && g.items[th.item].alive) {
     Item& it = g.items[th.item];
@@ -503,6 +696,7 @@ void beachUpdate(Game& g, float dt) {
   b.t += dt;
   if (g.world.seaSide == 0) return;
   tideUpdate(g, dt);
+  whaleUpdate(g, dt);
   thiefUpdate(g, dt);
   // ---- grumpy crabs scuttle sideways when nobody holds them ----
   for (Item& it : g.items) {
@@ -564,6 +758,9 @@ float beachDrag(const Game& g, V3 p) {
 }
 float beachSlip(const Game& g, V3 p) { (void)g; (void)p; return 0.f; }
 float beachTruckCap(const Game& g, float want) {
+  const BeachWhale& wh = g.plc.beach.whale;
+  if (wh.state == 3 && std::fabs(g.tr.s - wh.s) < 11.f) want = std::min(want, 2.6f);                // squeezing past the whale
+  if ((wh.state == 1 || wh.state == 2) && wh.s - g.tr.s > -6.f && wh.s - g.tr.s < 40.f) want = std::min(want, 0.35f);   // crawls, waiting for it   // something big is coming in: wait
   if (g.plc.beach.reach > 0.2f && beachDepth(g, g.tr.pos) > 0.2f) return want * 0.8f;   // wading
   return want;
 }

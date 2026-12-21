@@ -388,6 +388,25 @@ Pcm make(Sfx id) {
         for (size_t i = 0; i < c.v.size(); i++) a.v[off + i] += (c.v[i] * 0.55f + b.run(nn.next()) * 0.15f) * (1.f - k * 0.2f);
       }
       return finish(a, 0.55f); }
+    case Sfx::Whale: {   // the whale's happy "hmmmm-OOOO-oo": a deep hum that swoops up and sighs down, the mouth opening from mmm to ooo
+      const float D = 1.9f;
+      float ph = 0, ph2 = 0;
+      BP f1, f2; LP lp; Noise nn(seed);
+      Buf a = gen(D, [&](float t, size_t) {
+        float u = t / D;
+        // pitch: hum at ~150 Hz, swoop up to ~300 Hz, sigh down to ~190 Hz, with a slow wobbly vibrato
+        float f = u < 0.35f ? lerpf(150.f, 165.f, u / 0.35f) : (u < 0.6f ? lerpf(165.f, 300.f, smooth((u - 0.35f) / 0.25f)) : lerpf(300.f, 190.f, smooth((u - 0.6f) / 0.4f)));
+        f *= 1.f + 0.018f * std::sin(t * 31.f) + 0.006f * std::sin(t * 7.f);
+        ph += f / SR; ph -= std::floor(ph); ph2 += f * 1.003f / SR; ph2 -= std::floor(ph2);
+        float saw = (2.f * ph - 1.f) * 0.6f + (2.f * ph2 - 1.f) * 0.4f;
+        float open = smooth(clampf((u - 0.3f) / 0.3f, 0.f, 1.f));          // mmm -> ooo
+        f1.set(lerpf(260.f, 420.f, open), 0.25f); f2.set(lerpf(900.f, 750.f, open), 0.4f);
+        lp.set(lerpf(500.f, 1400.f, open));
+        float v = f1.run(saw) * 1.2f + f2.run(saw) * 0.35f * open + lp.run(saw) * 0.25f;
+        float env = std::min(1.f, t / 0.12f) * std::min(1.f, (D - t) / 0.45f);
+        return v * env * 0.9f + nn.next() * 0.015f * env;   // a breathy edge
+      });
+      return finish(a, 0.62f, 0.06f); }
 
     // ======== Pumpkin Farm Lane sounds ========
     case Sfx::Moo: { Buf a = horn(150.f, 112.f, 1.1f, 1.01f, 900.f, 0.05f, 0.1f, seed); BP f; f.set(600.f, 0.3f); for (float& x : a.v) x = x * 0.5f + f.run(x) * 1.2f; return finish(a, 0.65f, 0.08f); }
@@ -459,6 +478,7 @@ const char* sfxName(Sfx id) {
     "rattle", "ow", "sproing", "flush", "bongo", "piano_gliss", "rumble", "slurp", "spit", "whistle", "polka_stinger",
     "angry_gibber", "slipper_whoosh", "slipper_slap", "kettle_whistle", "tug_creak",
     "wave", "gull", "moo", "cluck", "ice_crack", "snow_crunch", "tram_bell", "tram_hum",
+    "whale",
     "phone_ring", "phone_pickup", "phone_hangup"};
   int i = (int)id;
   return (i >= 0 && i < SFX_COUNT) ? n[i] : "?";

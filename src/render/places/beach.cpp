@@ -739,7 +739,7 @@ bool drawBeachProp(DrawCtx& c, const Prop& p, const Mood& md) {
         }
         drawTowel(m, 0, 0.6f, 0.1f, kStripe[(int)(p.sway * 4.f) % 7]);
         m.rbox(1.4f, 0.22f, 0.4f, 0.7f, 0.44f, 0.46f, 0.06f, C(70, 140, 220)); m.rbox(1.4f, 0.47f, 0.4f, 0.72f, 0.08f, 0.48f, 0.04f, kWhite);
-        break;
+        return true;
       }
       // a parasol, its towel(s) beneath, someone sunbathing on a few
       float tilt = 0.12f * std::sin(p.sway * 3.f);
@@ -779,7 +779,7 @@ static void drawTide(DrawCtx& c, const Game& g) {
   // ---- the swell rising offshore and rolling in (phase 1 and the start of 2) ----
   if (b.swell > 0.01f) {
     float lat = b.swellLat;
-    float hgt = 3.4f * b.swell;
+    float hgt = 3.4f * b.swell * (b.big ? 1.5f : 1.f);
     for (float s = std::max(b.s0 - 20.f, camS - 70.f); s < std::min(b.s1 + 20.f, camS + 110.f); s += 3.f) {
       float k = smooth(clampf(std::min(s - (b.s0 - 20.f), (b.s1 + 20.f) - s) / 20.f, 0.f, 1.f));
       if (k <= 0.02f) continue;
@@ -1069,10 +1069,164 @@ static void drawBunting(DrawCtx& c, const Game& g) {
   }
 }
 
+// ====================================================================== the whale
+// A giant, glossy, very happy blue whale: pale grooved throat, big shiny eyes that blink, rosy cheeks, a wide smile, flippers that
+// flap, a tail that swishes (and waves goodbye), a blowhole that spouts, a wet sheen, and a gull that has decided it lives there now.
+static void drawWhale(DrawCtx& c, const Game& g) {
+  const BeachSim& b = g.plc.beach;
+  const BeachWhale& wh = b.whale;
+  if (wh.state == 0 || wh.state == 6) return;
+  WhalePose q = beachWhalePose(g, wh.s, wh.dir, wh.lat);
+  if (distXZ(q.c, c.cam) > 160.f) return;
+  const float t = c.time;
+  const float sea = g.world.seaLat;
+  // how far under the water it rides: out at sea mostly hidden, on the beach right up on the sand
+  float sink = 0.f;
+  if (wh.state == 1) sink = 1.5f + 0.25f * std::sin(t * 1.3f);
+  else if (wh.state == 2) sink = 0.35f * (1.f - b.reach);
+  else if (wh.state == 4) sink = clampf((wh.lat - (sea - 2.f)) / 6.f, 0.f, 1.f) * 1.2f;
+  else if (wh.state == 5) sink = 1.3f + 0.3f * std::sin(t * 1.1f);
+  float wig = wh.wiggle > 0 ? std::sin(t * 13.f) * 0.07f * std::min(1.f, wh.wiggle) : 0.f;
+  float breathe = 1.f + 0.025f * std::sin(t * 1.6f);
+  Xf base = Xf::T(q.c.x, -sink, q.c.z) * Xf::RY(q.yaw) * Xf::RZ(wig) * Xf::RX(wh.state == 2 ? -0.08f : 0.f);
+  Gfx& G = c.g;
+  const Color blue = C(66, 128, 214), deep = C(48, 98, 182), belly = C(214, 232, 248), groove = C(150, 186, 228), dark = C(30, 40, 70);
+  const int gl = (int)exOf(0, MAT_GLOSS);
+  // body: a big rounded head-heavy shape
+  const V3 bc{0, 1.6f, 0.6f}, br{2.05f, 1.72f * breathe, 4.4f};
+  G.add(P_SPHERE, base * Xf::T(bc.x, bc.y, bc.z) * Xf::S(br.x * 2.f, br.y * 2.f, br.z * 2.f), blue, Mode::Lit, (float)gl);
+  // a darker back ridge and pale spots
+  G.add(P_SPHERE, base * Xf::T(0, 2.05f, 0.2f) * Xf::S(3.0f, 2.7f, 8.0f), deep, Mode::Lit, (float)gl);
+  for (int i = 0; i < 7; i++) {
+    float z = -1.8f + i * 0.75f, x = (i % 2 ? 0.6f : -0.7f) + 0.2f * std::sin(i * 2.1f);
+    G.add(P_SPHERE, base * Xf::T(x, 3.18f - std::fabs(z - 0.6f) * 0.09f, z) * Xf::S(0.36f, 0.08f, 0.3f), C(120, 172, 236), Mode::Soft);
+  }
+  // pale belly and throat, with grooves running nose to tummy
+  G.add(P_SPHERE, base * Xf::T(0, 1.05f, 1.2f) * Xf::S(3.7f, 2.0f, 7.4f), belly, Mode::Lit, (float)gl);
+  for (int i = -4; i <= 4; i++) {
+    float x = i * 0.36f;
+    float zf = 0.6f + 4.1f * std::sqrt(std::max(0.f, 1.f - (x / 1.95f) * (x / 1.95f)));
+    G.add(P_SPHERE, base * Xf::T(x, 0.62f, zf - 1.7f) * Xf::RY(-x * 0.12f) * Xf::S(0.07f, 0.06f, 3.0f), groove, Mode::Soft);
+    G.add(P_SPHERE, base * Xf::T(x * 0.98f, 0.9f, zf - 0.75f) * Xf::RY(-x * 0.2f) * Xf::RX(-0.35f) * Xf::S(0.07f, 0.06f, 1.5f), groove, Mode::Soft);
+  }
+  // the smile: a curved line across the front, turned up at the ends
+  auto surf = [&](float th, float y, float out) {
+    float dy = (y - bc.y) / br.y; float f = std::sqrt(std::max(0.f, 1.f - dy * dy)) * out;
+    return V3{br.x * f * std::sin(th), y, bc.z + br.z * f * std::cos(th)};
+  };
+  for (int i = 0; i <= 18; i++) {
+    float th = -1.15f + i * (2.3f / 18.f);
+    float y = 1.2f + 0.32f * th * th;
+    V3 p = surf(th, y, 1.0f);
+    G.add(P_SPHERE, base * Xf::T(p.x, p.y, p.z) * Xf::RY(th) * Xf::S(0.2f, 0.11f, 0.12f), dark, Mode::Toon);
+  }
+  for (int sd = -1; sd <= 1; sd += 2) {   // dimples at the corners of the smile
+    V3 p = surf(sd * 1.2f, 1.62f, 1.0f);
+    G.add(P_SPHERE, base * Xf::T(p.x, p.y, p.z) * Xf::S(0.14f), dark, Mode::Toon);
+  }
+  // rosy cheeks
+  for (int sd = -1; sd <= 1; sd += 2) {
+    V3 p = surf(sd * 0.95f, 1.75f, 1.0f);
+    G.add(P_SPHERE, base * Xf::T(p.x, p.y, p.z) * Xf::RY(sd * 0.95f) * Xf::S(0.75f, 0.42f, 0.14f), C(250, 140, 168), Mode::Soft);
+  }
+  // big friendly eyes with highlights (they look at the nearest player and blink)
+  {
+    V3 near = c.cam;
+    float bd = 1e9f;
+    for (const Player& p : g.pl) if (p.joined && p.seat == Seat::None) { float d = distXZ(p.pos, q.c); if (d < bd) { bd = d; near = p.pos; } }
+    V3 l = toLocal(near, q.c, q.yaw);
+    float lx = clampf(-l.x * 0.12f, -0.8f, 0.8f);
+    V3 e = surf(0.f, 2.25f, 1.0f);
+    float blink = wh.blink > 0 ? 1.f : (wh.wiggle > 0.6f ? 0.6f : 0.f);
+    drawEyes(G, base * Xf::T(0, 2.25f, e.z - 0.38f), 0.6f, 1.15f, V2{lx, 0.15f}, V2{lx, 0.15f}, blink, 0.4f, false, true, -1.f, 0.f, deep, 3.f, t);
+    for (int sd = -1; sd <= 1; sd += 2)   // happy eyebrows
+      G.add(P_SPHERE, base * Xf::T(sd * 1.25f, 3.12f + (wh.wiggle > 0 ? 0.15f : 0.f), e.z - 0.8f) * Xf::RY(sd * 0.25f) * Xf::RZ(sd * 0.12f) * Xf::S(0.5f, 0.09f, 0.12f), deep, Mode::Toon);
+  }
+  // the blowhole and the spout
+  G.add(P_SPHERE, base * Xf::T(0, 3.28f, 2.1f) * Xf::S(0.5f, 0.1f, 0.26f), dark, Mode::Toon);
+  if (wh.spoutAge < 1.5f) {
+    float u = wh.spoutAge / 1.5f;
+    float h = 6.5f * std::sin(PI_F * std::min(1.f, u * 1.6f)) + 0.3f;
+    G.add(P_CYL, base * Xf::T(0, 3.3f + h * 0.5f, 2.1f) * Xf::S(0.42f * (1.f + u), h, 0.42f * (1.f + u)), C(190, 232, 255), Mode::Glass, 0.6f);
+    for (int i = 0; i < 9; i++) {   // the crown of the fountain splashing out
+      float a = i * TAU_F / 9.f + t * 0.8f;
+      float rr = 0.4f + 1.4f * u;
+      G.add(P_SPHERE, base * Xf::T(std::cos(a) * rr, 3.3f + h - 0.2f - u * 1.2f * (0.5f + 0.5f * std::sin(a * 3.f)), 2.1f + std::sin(a) * rr) * Xf::S(0.5f - 0.2f * u), C(225, 245, 255), Mode::Glass, 0.75f);
+    }
+    G.add(P_SPHERE, base * Xf::T(0, 3.3f + h, 2.1f) * Xf::S(1.1f + u, 0.6f, 1.1f + u), kWhite, Mode::Glass, 0.7f);
+  }
+  // flippers, flapping
+  for (int sd = -1; sd <= 1; sd += 2) {
+    float flap = 0.25f * std::sin(t * 2.6f + sd) + (wh.wiggle > 0 ? 0.5f * std::sin(t * 14.f) : 0.f) + (wh.state == 5 ? 0.4f : 0.f);
+    Xf f = base * Xf::T(sd * 1.75f, 0.55f, 2.2f) * Xf::RY(sd * 0.55f) * Xf::RZ(sd * (-0.25f + flap));
+    G.add(P_SPHERE, f * Xf::T(sd * 1.0f, 0, -0.35f) * Xf::S(2.3f, 0.28f, 1.05f), deep, Mode::Lit, (float)gl);
+    G.add(P_SPHERE, f * Xf::T(sd * 1.0f, -0.06f, -0.3f) * Xf::S(2.1f, 0.2f, 0.9f), belly, Mode::Lit, (float)gl);
+  }
+  // the tail: swishing on the sand, waving goodbye at sea
+  {
+    float sw = 0.18f + 0.15f * std::sin(t * 2.1f);
+    if (wh.wiggle > 0) sw += 0.35f * std::sin(t * 11.f) * std::min(1.f, wh.wiggle);
+    if (wh.state == 4 || wh.state == 5) sw = 0.5f + 0.35f * std::sin(t * 4.f);
+    float side = 0.2f * std::sin(t * 1.3f);
+    // a smooth taper of overlapping segments, each bending a little more, ending in the flukes
+    Xf seg = base * Xf::T(0, 1.55f, -2.4f) * Xf::RY(side * 0.5f);
+    const int N = 7;
+    for (int i = 0; i < N; i++) {
+      float u = (float)i / (N - 1);
+      float rw = lerpf(1.75f, 0.55f, u), rh = lerpf(1.5f, 0.45f, u);
+      seg = seg * Xf::RX(-sw * 0.28f) * Xf::RY(side * 0.12f);
+      G.add(P_SPHERE, seg * Xf::S(rw * 2.f, rh * 2.f, 1.9f), blue, Mode::Lit, (float)gl);
+      G.add(P_SPHERE, seg * Xf::T(0, -rh * 0.35f, 0) * Xf::S(rw * 1.6f, rh * 1.3f, 1.7f), belly, Mode::Lit, (float)gl);
+      seg = seg * Xf::T(0, -0.04f, -0.62f);
+    }
+    Xf fl = seg * Xf::RX(-sw * 0.4f);
+    G.add(P_SPHERE, fl * Xf::S(0.9f, 0.7f, 1.0f), deep, Mode::Lit, (float)gl);
+    for (int sd = -1; sd <= 1; sd += 2) {
+      Xf lobe = fl * Xf::RY(sd * 0.55f) * Xf::RZ(sd * 0.1f);
+      G.add(P_SPHERE, lobe * Xf::T(sd * 1.0f, 0, -0.3f) * Xf::S(2.3f, 0.24f, 1.2f), deep, Mode::Lit, (float)gl);
+      G.add(P_SPHERE, lobe * Xf::T(sd * 1.85f, 0, -0.62f) * Xf::RY(sd * 0.3f) * Xf::S(1.0f, 0.22f, 0.65f), deep, Mode::Lit, (float)gl);
+    }
+  }
+  // the wet sheen: glossy streaks along its back and drips
+  for (int i = 0; i < 4; i++) {
+    float z = -0.8f + i * 1.25f;
+    G.add(P_SPHERE, base * Xf::T(-0.55f + 0.1f * i, 3.05f + 0.15f * std::sin(i * 1.3f) - std::fabs(z - 0.8f) * 0.08f, z) * Xf::RY(0.25f) * Xf::S(0.5f, 0.06f, 1.0f), C(245, 252, 255), Mode::Glass, 0.6f);
+  }
+  G.add(P_SPHERE, base * Xf::T(-0.9f, 2.65f, 3.2f) * Xf::RY(0.6f) * Xf::RX(-0.5f) * Xf::S(0.9f, 0.1f, 0.4f), C(250, 252, 255), Mode::Lit);
+  if (wh.state == 3) {
+    for (int i = 0; i < 3; i++) {   // drips running down its sides
+      float u = std::fmod(t * 0.45f + i * 0.33f, 1.f);
+      float sd = i % 2 ? 1.f : -1.f;
+      V3 p = surf(sd * (1.3f + 0.2f * i), 2.6f - u * 2.0f, 1.03f);
+      G.add(P_SPHERE, base * Xf::T(p.x, p.y, p.z) * Xf::S(0.12f, 0.18f, 0.12f), C(200, 236, 255), Mode::Glass, 0.7f);
+    }
+    // a wet patch spreading round it, and its shadow
+    c.g.add(P_DISC, Xf::T(q.c.x, 0.03f, q.c.z) * Xf::RY(q.yaw) * Xf::S(6.0f, 1, 12.5f), C(0, 0, 0), Mode::Shadow, 0.4f);
+    c.g.add(P_DISC, Xf::T(q.c.x, 0.04f, q.c.z) * Xf::RY(q.yaw) * Xf::S(8.5f, 1, 15.f), C(40, 80, 120), Mode::Shadow, 0.22f);
+    // a gull on its back that has decided this is home now (off it goes when honked at)
+    if (b.t - b.honkT > 6.f) {
+      V3 gp = toWorld(v3(0.5f, 3.28f, -1.0f), q.c, q.yaw);
+      drawGull(c, gp, q.yaw + 2.2f + 0.3f * std::sin(t * 0.4f), 0.f, false, 7.f, 1.2f);
+    } else {
+      float u = (b.t - b.honkT);
+      V3 gp = toWorld(v3(0.5f + u * 2.f, 3.3f + u * 2.4f, -1.0f + u * 3.f), q.c, q.yaw);
+      drawGull(c, gp, q.yaw + 0.8f, 1.f, true, 7.f, 1.2f);
+    }
+  } else {
+    // foam where it meets the water
+    for (int i = 0; i < 8; i++) {
+      float a = i * TAU_F / 8.f + t * 0.5f;
+      V3 p = toWorld(v3(std::cos(a) * 2.4f, 0.1f, 0.6f + std::sin(a) * 4.6f), q.c, q.yaw);
+      G.add(P_SPHERE, Xf::T(p.x, 0.12f, p.z) * Xf::S(1.0f + 0.3f * std::sin(t * 3.f + i), 0.3f, 1.0f), C(246, 251, 253), Mode::Lit);
+    }
+  }
+}
+
 void drawBeachWorld(DrawCtx& c, const Game& g, const Mood& md) {
   (void)md;
   if (g.world.seaSide == 0) return;
   drawTide(c, g);
+  drawWhale(c, g);
   drawSeaLife(c, g);
   drawGulls(c, g);
   drawBunting(c, g);
