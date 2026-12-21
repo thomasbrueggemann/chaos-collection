@@ -544,8 +544,10 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
   const Place pl = w.place;
   Color sand = C(232, 208, 160), sea = C(40, 140, 175), snow = C(238, 242, 250), field = C(128, 92, 58), plaza = mixcol(walk, C(150, 120, 105), 0.35f);
   if (pl == Place::Snow) { lawn = snow; kerbc = C(160, 165, 178); walk = C(190, 192, 204); }
-  std::vector<Band> bands = {{-4.6f, 4.6f, asph, 0.0f, GC_ASPHALT}, {4.6f, 5.1f, kerbc, 0.14f, GC_KERB}, {5.1f, 7.2f, walk, 0.1f, GC_PAVE},
-                             {-5.1f, -4.6f, kerbc, 0.14f, GC_KERB}, {-7.2f, -5.1f, walk, 0.1f, GC_PAVE}};
+  const unsigned char walkCode = pl == Place::Farm ? GC_GRASS : GC_PAVE;   // a country lane: grass verges, no pavement
+  if (pl == Place::Farm) { walk = mixcol(lawn, C(150, 120, 80), 0.35f); kerbc = C(150, 140, 120); }
+  std::vector<Band> bands = {{-4.6f, 4.6f, asph, 0.0f, GC_ASPHALT}, {4.6f, 5.1f, kerbc, 0.14f, GC_KERB}, {5.1f, 7.2f, walk, 0.1f, walkCode},
+                             {-5.1f, -4.6f, kerbc, 0.14f, GC_KERB}, {-7.2f, -5.1f, walk, 0.1f, walkCode}};
   for (int sd = -1; sd <= 1; sd += 2) {
     auto add = [&](float a, float b, Color c, unsigned char code) { if (sd > 0) bands.push_back({a, b, c, 0.f, code}); else bands.push_back({-b, -a, c, 0.f, code}); };
     if (pl == Place::Beach && sd == w.seaSide) { add(7.2f, w.seaLat, sand, GC_SAND); add(w.seaLat, w.seaLat + 260.f, sea, GC_WATER); }
@@ -603,6 +605,7 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
       strip(A, B, 4.0f, 4.12f, wc); strip(A, B, -4.12f, -4.0f, wc);
     }
     for (const Stop& st : w.stops) {   // zebra crossing a few metres before each stop
+      if (pl == Place::Farm) break;   // (not on a farm lane)
       int si = (int)(std::max(0.f, st.s - 9.f) / r.step);
       if (si < s0 || si >= s1) continue;
       for (int k = 0; k < 9; k++) {

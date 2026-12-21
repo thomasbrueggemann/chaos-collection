@@ -34,6 +34,8 @@ struct BaleRoll {
   bool on = true;       // still pushed by the wind
 };
 
+constexpr float kCowR = 0.95f;          // a cow is a solid circle this big for the crew
+
 struct Footprint { V3 pos; float yaw; float t; int side; };
 
 struct FarmSim {

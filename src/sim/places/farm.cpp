@@ -107,7 +107,7 @@ void dressFarm(World& w, Rng& rng) {
       w.addProp(PropKind::Silo, sp, 2.1f, rng.range(0.95f, 1.15f), sc, rng.i(3), l.yaw);
     }
     if (bi % 2 == 0) {
-      V3 tp = toWorld(v3(-sx * 0.55f, 0, l.hd + 3.2f), l.center, l.yaw);
+      V3 tp = toWorld(v3(-sx * 1.12f, 0, l.hd * 0.35f), l.center, l.yaw);   // beside the barn (never in front of its doors)
       float lat = std::fabs(R.latOf(tp, R.project(tp)));
       if (lat > 12.5f && !w.pointInObstacle(tp, 1.9f) && !nearStop(w, tp, 6.f))
         w.addProp(PropKind::Tractor, tp, 1.6f, 1.f, rng.chance(0.6f) ? FC(196, 46, 40) : FC(56, 128, 66), rng.i(2), l.yaw + rng.range(-0.5f, 0.5f) + PI_F * 0.5f);
@@ -147,16 +147,507 @@ float farmBaleAngle(const FarmSim& f, int item) {
   return 0.f;
 }
 
-void farmInit(Game& g) { (void)g; }
-void farmUpdate(Game& g, float dt) { g.plc.farm.t += dt; }
-float farmDrag(const Game& g, V3 p) { (void)g; (void)p; return 1.f; }
+static const Color kRed{255, 90, 90, 255}, kYellow{255, 230, 60, 255}, kMud{110, 76, 44, 255}, kStraw{232, 200, 110, 255};
+
+static float cowSpeed(const Cow& c) {
+  switch (c.st) { case CowSt::Graze: return 0.45f; case CowSt::ToRoad: return 2.3f; case CowSt::Block: return 0.6f; case CowSt::Trot: return 3.9f; case CowSt::Home: return 1.5f; }
+  return 1.f;
+}
+static bool crossing(const Cow& c) { return c.st == CowSt::ToRoad || c.st == CowSt::Block; }
+
+// a cow leaves the lane: trotting (shooed) or ambling (bored); toward the side it is nearer to, or `side`
+static void cowLeave(Game& g, Cow& c, bool trot, int side = 0) {
+  const Route& R = g.world.route;
+  float s = R.project(c.pos, g.tr.s);
+  if (side == 0) side = R.latOf(c.pos, s) >= 0 ? 1 : -1;
+  float lat = side * g.rng.range(14.f, 18.f);
+  V3 goal = R.posAt(s + g.rng.range(-3.f, 3.f), lat);
+  for (int k = 0; k < 6 && g.world.pointInObstacle(goal, 1.2f); k++) goal = R.posAt(s + g.rng.range(-8.f, 8.f), side * g.rng.range(13.f, 21.f));
+  c.goal = goal; c.home = goal; c.st = trot ? CowSt::Trot : CowSt::Home; c.stT = 0;
+  if (trot) c.hop = 1.f;
+}
+
+static void cowMoo(Game& g, Cow& c, float vol = 1.f) {
+  g.sfx(Sfx::Moo, c.pos, 0.85f + 0.3f * ((c.seed % 7) / 6.f), vol);
+  c.moo = 1.f; c.mooCd = 2.2f;
+}
+
+static void startCrossing(Game& g) {
+  FarmSim& F = g.plc.farm;
+  const Route& R = g.world.route;
+  // where the truck will be driving next: just ahead of it, or beyond the stop it is about to park at
+  float w0 = g.tr.s + 14.f;
+  if (g.tr.nextStop < (int)g.world.stops.size()) {
+    float st = g.world.stops[g.tr.nextStop].s;
+    if (g.tr.ap == Ap::Drive && st - g.tr.s < 22.f) w0 = st + 12.f;
+  }
+  if (w0 > g.world.dumpS - 30.f) { F.crossNext = 4.f; return; }
+  // the cows grazing there, near enough to the lane to get to it soon
+  std::vector<std::pair<float, int>> cand;
+  for (int i = 0; i < (int)F.cows.size(); i++) {
+    const Cow& c = F.cows[i];
+    if (c.st != CowSt::Graze) continue;
+    float s = R.project(c.pos, w0 + 10.f), lat = std::fabs(R.latOf(c.pos, s));
+    if (s < w0 - 4.f || s > w0 + 28.f || lat > 24.f) continue;
+    cand.push_back({std::fabs(s - w0 - 6.f) * 0.5f + lat, i});
+  }
+  if (cand.empty()) { F.crossNext = 3.f; return; }
+  std::sort(cand.begin(), cand.end());
+  float k = g.rng.f();
+  int n = std::min((int)cand.size(), k < 0.6f ? 1 : (k < 0.9f ? 2 : 3));
+  float s0 = std::max(w0, R.project(F.cows[cand[0].second].pos, w0 + 10.f));
+  for (int j = 0; j < n; j++) {
+    Cow& c = F.cows[cand[j].second];
+    c.st = CowSt::ToRoad; c.stT = 0; c.honks = 0; c.shoves = 0; c.blockT = 0;
+    c.stubborn = g.rng.chance(0.45f);
+    c.goal = R.posAt(s0 + j * 2.8f + g.rng.range(-0.5f, 0.5f), g.rng.range(-1.2f, 2.6f));
+    F.cowsBlocked++;
+  }
+  F.crossT = 0.001f; F.crossings++;
+  Cow& lead = F.cows[cand[0].second];
+  g.pop(n > 1 ? "COWS ON THE ROAD!" : "COW ON THE ROAD!", lead.pos + v3(0, 3.6f, 0), kRed, 1.5f);
+  cowMoo(g, lead);
+  static const char* lines[] = {"A cow! Honk the horn, or give her a gentle shove.", "Cow ahead! Moo-ve along, please!", "Udderly blocked. HONK!",
+                                "Excuse me, madam cow. Some of us have bins to eat.", "Cows have right of way. Apparently."};
+  g.say(100, lines[F.crossings == 1 ? 0 : g.rng.i(5)], 3.4f, true); g.garyCd = 3.f;
+  F.crossNext = g.rng.range(50.f, 75.f);
+}
+
+static void rollBales(Game& g, V3 wind, bool own) {
+  FarmSim& F = g.plc.farm;
+  const Route& R = g.world.route;
+  int alive = 0;
+  for (const BaleRoll& b : F.bales) if (b.on) alive++;
+  if (alive >= 3) return;
+  V3 rt = rightOf(R.yawAt(g.tr.s));
+  float side = wind.x * rt.x + wind.z * rt.z;
+  int dir = std::fabs(side) < 0.5f ? (g.rng.chance(0.5f) ? 1 : -1) : (side > 0 ? 1 : -1);   // where the bales roll to
+  int n = std::min(3 - alive, own ? (g.rng.chance(0.5f) ? 2 : (g.rng.chance(0.6f) ? 1 : 3)) : (g.rng.chance(0.6f) ? 1 : 2));
+  V3 first{};
+  for (int k = 0; k < n; k++) {
+    float s = g.tr.s + g.rng.range(3.f, 20.f) + k * 4.f;
+    V3 p = R.posAt(s, -dir * g.rng.range(15.f, 19.f));
+    for (int tries = 0; tries < 5 && g.world.pointInObstacle(p, 1.2f); tries++) p = R.posAt(s + g.rng.range(-6.f, 6.f), -dir * g.rng.range(13.f, 20.f));
+    V3 d = normXZ(rightOf(R.yawAt(s)) * (float)dir + fwdFromYaw(R.yawAt(s)) * g.rng.range(-0.25f, 0.25f));
+    int i = g.spawnItem(ItemId::HayBale, p, d * 2.5f, -1);
+    Item& it = g.items[i]; it.st = IState::Fly; it.owned = false; it.yaw = yawFromDir(d.x, d.z);
+    BaleRoll b; b.item = i; b.dir = d; b.spin = g.rng.range(0.f, 6.f);
+    F.bales.push_back(b); F.balesRolled++;
+    if (k == 0) first = p;
+  }
+  g.sfx(Sfx::Whoosh, first, 0.7f, 1.f);
+  if (own || F.balesRolled <= 3) {
+    g.pop("HAY BALES ON THE LOOSE!", first + v3(0, 3.6f, 0), kRed, 1.4f);
+    static const char* lines[] = {"Runaway hay! Grab one, it's worth a lot.", "The wind is bowling with hay bales!", "Duck! Or catch. Catching is better."};
+    if (g.garyCd <= 0 || own) { g.say(100, lines[F.balesRolled <= 3 ? 0 : g.rng.i(3)], 3.2f, true); g.garyCd = 3.f; }
+  }
+}
+
+void farmInit(Game& g) {
+  FarmSim& F = g.plc.farm;
+  F = FarmSim{};
+  const World& w = g.world;
+  const Route& R = w.route;
+  Rng rng(g.cfg.seed * 7919u + 31u);
+  // the herd: two or three cows in each open pasture by the lane
+  int side = rng.chance(0.5f) ? 1 : -1;
+  for (float s = 30.f; s < w.dumpS - 30.f; s += rng.range(20.f, 27.f), side = -side) {
+    int n = rng.irange(2, 3);
+    for (int tries = 0; tries < 2; tries++) {
+      int sd = tries == 0 ? side : -side, made = 0;
+      for (int k = 0; k < n * 3 && made < n; k++) {
+        float cs = s + rng.range(-6.f, 6.f);
+        V3 p = R.posAt(cs, sd * rng.range(13.f, 20.f));
+        if (nearLot(w, cs, sd, 0.5f) || w.pointInObstacle(p, 1.5f)) continue;
+        Cow c; c.pos = c.home = c.goal = p; c.yaw = rng.f() * TAU_F; c.seed = rng.i(1000); c.t = rng.range(0.f, 20.f);
+        c.stT = rng.range(0.f, 8.f); c.head = 0.f;
+        F.cows.push_back(c); made++;
+      }
+      if (made) break;
+    }
+  }
+  // hens in the farmhouse yards
+  for (const Lot& l : w.lots) {
+    if (l.kind != LotKind::Farmhouse) continue;
+    int n = rng.irange(3, 5);
+    for (int k = 0; k < n; k++) {
+      V3 p = R.posAt(l.s + rng.range(-5.f, 5.f), l.side * rng.range(9.8f, 12.8f));
+      if (w.pointInObstacle(p, 0.4f)) continue;
+      Chicken h; h.pos = h.home = p; h.yaw = rng.f() * TAU_F; h.seed = rng.i(1000); h.t = rng.range(0.f, 10.f); h.wander = rng.range(0.f, 3.f);
+      F.hens.push_back(h);
+    }
+  }
+  F.crossNext = rng.range(36.f, 48.f);
+  F.gustNext = rng.range(62.f, 74.f);
+}
+
+static void updateCows(Game& g, float dt) {
+  FarmSim& F = g.plc.farm;
+  const Route& R = g.world.route;
+  bool any = false;
+  for (Cow& c : F.cows) {
+    c.t += dt; c.stT += dt;
+    c.mooCd = std::max(0.f, c.mooCd - dt); c.shoveCd = std::max(0.f, c.shoveCd - dt);
+    c.moo = std::max(0.f, c.moo - dt * 1.4f); c.hop = std::max(0.f, c.hop - dt * 0.8f);
+    bool near = distXZ(c.pos, g.tr.pos) < 95.f || g.nearestPlayerDist(c.pos) < 95.f;
+    if (!near && !crossing(c)) continue;
+    // where to go
+    switch (c.st) {
+      case CowSt::Graze:
+        if (c.stT > 7.f + (c.seed % 5)) { c.stT = 0; c.goal = c.home + v3(g.rng.range(-3.5f, 3.5f), 0, g.rng.range(-3.5f, 3.5f)); if (g.world.pointInObstacle(c.goal, 1.2f)) c.goal = c.home; }
+        if (c.mooCd <= 0 && g.rng.chance(dt * 0.02f) && g.nearestHumanDist(c.pos) < 30.f) cowMoo(g, c, 0.55f);
+        break;
+      case CowSt::ToRoad:
+        if (distXZ(c.pos, c.goal) < 0.4f || c.stT > 9.f) { c.st = CowSt::Block; c.stT = 0; c.yaw = R.yawAt(g.tr.s) + PI_F + g.rng.range(-0.9f, 0.9f); }
+        break;
+      case CowSt::Block:
+        {   // she stands there chewing; her patience runs while she is holding the truck up (or once the truck has gone by)
+          float ahead = R.project(c.pos, g.tr.s) - g.tr.s;
+          if (ahead < 20.f) c.blockT += dt;
+          if (c.mooCd <= 0 && g.rng.chance(dt * (ahead < 20.f ? 0.6f : 0.1f))) cowMoo(g, c, 0.8f);
+        }
+        if (c.blockT > 6.5f || c.stT > 32.f) { cowLeave(g, c, false); g.pop("*wanders off*", c.pos + v3(0, 2.6f, 0), Color{230, 230, 230, 255}, 0.9f); }
+        break;
+      case CowSt::Trot: case CowSt::Home:
+        if (distXZ(c.pos, c.goal) < 0.6f || c.stT > 14.f) { c.st = CowSt::Graze; c.stT = 0; c.home = c.pos; c.goal = c.pos; }
+        break;
+    }
+    if (crossing(c) && (F.crossT > 45.f || F.blockRun > 6.5f)) cowLeave(g, c, false);   // never hold the truck for long
+    any |= crossing(c);
+    // move
+    V3 to = flat(c.goal - c.pos); float d = lenXZ(to);
+    float sp = cowSpeed(c);
+    if (c.st == CowSt::Home && c.stT < 3.f) sp = 2.4f;   // off the lane briskly, then the slow amble
+    float want = 0;
+    if (d > 0.3f && c.st != CowSt::Block) {
+      float wantYaw = yawFromDir(to.x, to.z);
+      c.yaw = lerpAngle(c.yaw, wantYaw, dampT(c.st == CowSt::Trot ? 6.f : 2.5f, dt));
+      float face = std::cos(angDiff(c.yaw, wantYaw));
+      want = sp * sat(face) * sat(d / 0.8f);
+    }
+    c.gait = approach(c.gait, want, 3.f * dt);
+    c.pos = c.pos + fwdFromYaw(c.yaw) * (c.gait * dt) + c.vel * dt;
+    c.vel = c.vel * std::exp(-3.5f * dt);
+    c.walk += c.gait * dt * 2.2f;
+    c.head = approach(c.head, c.st == CowSt::Graze && c.gait < 0.2f && std::fmod(c.t + c.seed, 9.f) < 6.f ? 0.f : 1.f, dt * 1.5f);
+    if (c.st != CowSt::Graze) c.head = std::max(c.head, 0.6f);
+    g.world.resolveCircle(c.pos, kCowR * 0.8f);
+    c.pos.y = 0;
+    // the truck nudges cows aside (never hurts them)
+    V3 push;
+    if (distXZ(c.pos, g.tr.pos) < 8.f && g.truckSolidHit(c.pos, kCowR, &push)) {
+      c.pos = c.pos + flat(push);
+      if (std::fabs(g.tr.speed) > 1.5f && c.shoveCd <= 0) { c.vel = c.vel + normXZ(push) * 4.f; cowMoo(g, c); g.pop("MOO!", c.pos + v3(0, 2.6f, 0), kYellow, 1.1f); c.shoveCd = 1.5f; if (crossing(c)) cowLeave(g, c, true); }
+    }
+    // the crew walks into cows: a cow is big and solid, but a good shove moves her
+    for (Player& p : g.pl) {
+      if (!p.joined || p.seat != Seat::None || p.pos.y > 1.2f) continue;
+      V3 dd = flat(c.pos - p.pos); float dl = lenXZ(dd), rr = kCowR + tune::PLAYER_RADIUS;
+      if (dl >= rr || dl < 1e-4f) continue;
+      V3 n = dd * (1.f / dl);
+      float into = p.vel.x * n.x + p.vel.z * n.z;
+      p.pos = p.pos - n * (rr - dl);
+      if (into > 1.2f && c.shoveCd <= 0 && (p.st == PState::Walk || p.st == PState::Dive)) {
+        c.shoveCd = 0.9f; c.shoves++; F.shoves++;
+        c.vel = c.vel + n * (p.st == PState::Dive ? 5.5f : 3.6f);
+        cowMoo(g, c);
+        static const char* words[] = {"MOOOVE?!", "HOOF!", "EXCUSE MOO!", "MOO-RUDE!", "*chews*"};
+        g.pop(words[g.rng.i(5)], c.pos + v3(0, 2.6f, 0), kYellow, 1.1f);
+        g.fx(FxKind::Dust, c.pos, 5, v3(0, 1, 0), Color{170, 140, 100, 255});
+        p.squash = 0.3f;
+        if (crossing(c) && (c.shoves >= 2 || !c.stubborn)) { cowLeave(g, c, true, (R.latOf(c.pos, R.project(c.pos, g.tr.s)) >= 0) ? 1 : -1); F.shooed++; c.hop = 1.f; }
+        else if (crossing(c)) c.hop = 0.6f;
+      }
+    }
+  }
+  if (any) F.crossT += dt; else F.crossT = 0;
+}
+
+static void updateTruckCap(Game& g, float dt) {
+  FarmSim& F = g.plc.farm;
+  const Route& R = g.world.route;
+  float cap = 1e9f;
+  for (const Cow& c : F.cows) {
+    if (!crossing(c)) continue;
+    float s = R.project(c.pos, g.tr.s), ahead = s - g.tr.s;
+    float lat = std::fabs(R.latOf(c.pos, s));
+    if (c.st == CowSt::ToRoad) { float gs = R.project(c.goal, g.tr.s); if (lat < 11.f) ahead = std::min(ahead, gs - g.tr.s); else continue; }
+    else if (lat > 5.8f) continue;
+    if (ahead < 1.5f || ahead > 32.f) continue;
+    cap = std::min(cap, std::max(0.f, (ahead - 8.5f) * 0.55f));
+  }
+  F.cap = cap;
+  F.blocking = cap < 0.3f;
+  if (F.blocking && g.tr.ap == Ap::Drive) g.tr.waitHold = std::max(g.tr.waitHold, 1.f);   // waiting for a cow is not being stuck
+  if (F.blocking && std::fabs(g.tr.speed) < 0.4f) { F.blockRun += dt; F.maxBlock = std::max(F.maxBlock, F.blockRun); } else F.blockRun = 0;
+}
+
+static void updateHens(Game& g, float dt) {
+  FarmSim& F = g.plc.farm;
+  F.henCd = std::max(0.f, F.henCd - dt);
+  for (Chicken& h : F.hens) {
+    h.t += dt;
+    if (g.nearestPlayerDist(h.pos) > 70.f && distXZ(h.pos, g.tr.pos) > 70.f) continue;
+    h.peck = std::max(0.f, h.peck - dt * 3.f); h.flap = std::max(0.f, h.flap - dt * 2.f); h.scare = std::max(0.f, h.scare - dt);
+    // somebody runs through: flap, cluck, scatter
+    V3 threat{}; bool scared = false;
+    for (const Player& p : g.pl) if (p.joined && p.seat == Seat::None && distXZ(p.pos, h.pos) < 2.4f && lenXZ(p.vel) > 1.5f) { threat = p.pos; scared = true; }
+    if (distXZ(g.tr.pos, h.pos) < 5.5f && std::fabs(g.tr.speed) > 0.5f) { threat = g.tr.pos; scared = true; }
+    if (scared && h.scare <= 0.3f) {
+      V3 away = normXZ(flat(h.pos - threat) + v3(g.rng.range(-0.4f, 0.4f), 0, g.rng.range(-0.4f, 0.4f)));
+      h.vel = away * g.rng.range(4.f, 5.5f); h.scare = 1.2f; h.flap = 1.f; h.hopY = 0.9f;
+      if (F.henCd <= 0) { g.sfx(Sfx::Cluck, h.pos, 0.9f + g.rng.f() * 0.4f, 0.9f); F.henCd = 0.35f; g.fx(FxKind::Feather, h.pos + v3(0, 0.5f, 0), 3, v3(0, 1.5f, 0)); }
+    }
+    if (h.scare > 0) {
+      h.yaw = lerpAngle(h.yaw, yawFromDir(h.vel.x, h.vel.z), dampT(12.f, dt));
+    } else {
+      h.wander -= dt;
+      if (h.wander <= 0) {
+        h.wander = g.rng.range(1.f, 3.5f);
+        if (g.rng.chance(0.45f)) h.peck = 1.f;
+        else { V3 to = flat(h.home - h.pos); V3 dir = lenXZ(to) > 2.5f ? normXZ(to) : fwdFromYaw(g.rng.f() * TAU_F); h.vel = dir * g.rng.range(0.6f, 1.3f); }
+      }
+      if (h.peck > 0) h.vel = h.vel * std::exp(-10.f * dt);
+      if (lenXZ(h.vel) > 0.2f) h.yaw = lerpAngle(h.yaw, yawFromDir(h.vel.x, h.vel.z), dampT(8.f, dt));
+      if (g.rng.chance(dt * 0.05f) && F.henCd <= 0 && g.nearestHumanDist(h.pos) < 14.f) { g.sfx(Sfx::Cluck, h.pos, 1.f + g.rng.f() * 0.3f, 0.4f); F.henCd = 1.f; }
+    }
+    h.pos = h.pos + h.vel * dt;
+    h.vel = h.vel * std::exp(-(h.scare > 0 ? 1.5f : 2.5f) * dt);
+    h.hopY = std::max(0.f, h.hopY - dt * 1.4f);
+    g.world.resolveCircle(h.pos, 0.25f);
+    // stay off the lane: back toward the yard
+    const Route& R = g.world.route;
+    float s = R.project(h.pos, R.project(h.home)), lat = R.latOf(h.pos, s), hl = R.latOf(h.home, R.project(h.home));
+    if (lat * hl < 0 || std::fabs(lat) < 7.6f) { h.pos = R.posAt(s, (hl >= 0 ? 1.f : -1.f) * 7.6f); h.vel = h.vel * -0.5f; }
+    if (distXZ(h.pos, h.home) > 12.f) h.vel = h.vel + normXZ(flat(h.home - h.pos)) * (2.f * dt);
+    h.pos.y = 0;
+  }
+}
+
+static void updateBales(Game& g, float dt) {
+  FarmSim& F = g.plc.farm;
+  const Route& R = g.world.route;
+  for (BaleRoll& b : F.bales) {
+    if (b.item < 0 || b.item >= (int)g.items.size()) { b.item = -1; continue; }
+    Item& it = g.items[b.item];
+    if (!it.alive || it.id != ItemId::HayBale) { b.item = -1; continue; }
+    if (it.st == IState::Held || it.st == IState::Planted) { b.on = false; b.ang = 0; continue; }
+    b.t += dt; b.hitCd = std::max(0.f, b.hitCd - dt); b.truckCd = std::max(0.f, b.truckCd - dt);
+    float spd = lenXZ(it.vel);
+    // the roll: the bale turns as far as it travels (radius 0.75), plus a wobble
+    V3 fw = fwdFromYaw(it.yaw);
+    float along = it.vel.x * fw.x + it.vel.z * fw.z;
+    b.ang += along / 0.75f * dt;
+    if (b.on) {
+      float s = R.project(it.pos, g.tr.s);
+      float lat = R.latOf(it.pos, s);
+      V3 rt = rightOf(R.yawAt(s));
+      float dirLat = b.dir.x * rt.x + b.dir.z * rt.z;
+      if (b.t > 13.f || lat * dirLat > 17.f || g.outcome != Outcome::Running) b.on = false;
+      else if (it.pos.y < 0.05f && b.truckCd <= 0) {
+        float va = it.vel.x * b.dir.x + it.vel.z * b.dir.z;
+        float target = 3.6f + 0.6f * std::sin(b.t * 2.3f + b.spin);
+        it.vel = it.vel + b.dir * ((target - va) * 2.2f * dt);
+        if (it.st == IState::Rest) it.st = IState::Fly;
+        if (g.rng.chance(dt * 1.5f)) g.fx(FxKind::Leaf, it.pos + v3(0, 0.6f, 0), 2, v3(0, 1.2f, 0), kStraw, 0.6f);
+        if (g.rng.chance(dt * 0.8f)) { it.vel.y = 2.2f; }   // bump over a clod
+      }
+    }
+    if (spd < 1.2f) continue;
+    // bonk the crew (a wobble; a real fall only when the game allows one)
+    for (Player& p : g.pl) {
+      if (!p.joined || p.seat != Seat::None || b.hitCd > 0 || p.st == PState::Tumble || p.st == PState::Fly) continue;
+      if (distXZ(p.pos, it.pos) > 1.3f || p.pos.y > 1.4f) continue;
+      V3 d = normXZ(it.vel);
+      if (g.canFall(p) && g.rng.chance(0.3f)) g.tumble(p, 1.0f, d * 5.f + v3(0, 3.f, 0));
+      else g.wobble(p, d * 6.f);
+      static const char* words[] = {"HAY!", "BALED!", "STRAW-IKE!", "HAY THERE!"};
+      g.pop(words[g.rng.i(4)], p.pos + v3(0, 2.6f, 0), kYellow, 1.2f);
+      g.sfx(Sfx::Bonk, it.pos, 0.7f, 0.9f);
+      g.fx(FxKind::Leaf, it.pos + v3(0, 0.8f, 0), 10, v3(0, 2.5f, 0), kStraw, 0.7f);
+      it.vel = it.vel * -0.35f + v3(0, 2.5f, 0); it.squash = 0.4f;
+      b.hitCd = 1.0f; F.baleHits++;
+    }
+    // bounce off the truck
+    V3 push;
+    if (b.truckCd <= 0 && distXZ(it.pos, g.tr.pos) < 8.f && it.pos.y < 3.f && g.truckSolidHit(it.pos, itemDef(it.id).r * 0.75f, &push)) {
+      V3 n = normXZ(push); if (lenXZ(push) < 1e-4f) n = normXZ(flat(it.pos - g.tr.pos));
+      float vn = it.vel.x * n.x + it.vel.z * n.z;
+      if (vn < 0) it.vel = it.vel - n * (1.8f * vn);
+      it.vel = it.vel + n * 1.5f + v3(0, 3.f, 0); it.st = IState::Fly; it.squash = 0.5f;
+      it.pos = it.pos + push;
+      g.tr.squash = std::min(1.f, g.tr.squash + 0.35f);
+      g.sfx(Sfx::Boing, it.pos, 0.8f, 1.f); g.pop("BOING!", it.pos + v3(0, 2.4f, 0), kYellow, 1.2f);
+      g.fx(FxKind::Leaf, it.pos + v3(0, 1.f, 0), 12, v3(0, 2.5f, 0), kStraw, 0.7f);
+      b.truckCd = 1.5f; b.on = false; F.baleBounces++;
+    }
+  }
+  F.bales.erase(std::remove_if(F.bales.begin(), F.bales.end(), [](const BaleRoll& b) { return b.item < 0; }), F.bales.end());
+}
+
+static const Patch* mudAt(const World& w, V3 p) {
+  for (const Patch& q : w.patches) if (q.k == PatchKind::Mud && distXZ(q.c, p) < q.r * 0.92f) return &q;
+  return nullptr;
+}
+
+static void updateMud(Game& g, float dt) {
+  FarmSim& F = g.plc.farm;
+  for (int i = 0; i < 2; i++) {
+    Player& p = g.pl[i];
+    F.mudFxCd[i] = std::max(0.f, F.mudFxCd[i] - dt);
+    F.muddy[i] = std::max(0.f, F.muddy[i] - dt);
+    if (!p.joined || p.seat != Seat::None || p.pos.y > 0.3f) continue;
+    float sp = lenXZ(p.vel);
+    bool in = mudAt(g.world, p.pos) != nullptr;
+    if (in) {
+      if (F.muddy[i] <= 0) g.sfx(Sfx::Squelch, p.pos, 0.8f + g.rng.f() * 0.3f, 0.7f);
+      F.muddy[i] = 4.f;
+      if (sp > 0.8f && F.mudFxCd[i] <= 0) { F.mudFxCd[i] = 0.22f; g.fx(FxKind::Goo, p.pos + v3(0, 0.2f, 0), 3, v3(0, 2.2f, 0), kMud, 0.6f); if (g.rng.chance(0.25f)) g.sfx(Sfx::Squelch, p.pos, 1.1f + g.rng.f() * 0.4f, 0.35f); }
+    }
+    if (F.muddy[i] > 0 && sp > 0.5f) {
+      F.stepAcc[i] += sp * dt;
+      if (F.stepAcc[i] > 0.62f) {
+        F.stepAcc[i] = 0; F.stepSide[i] ^= 1;
+        V3 rt = rightOf(p.yaw);
+        Footprint fp; fp.pos = p.pos + rt * (F.stepSide[i] ? 0.17f : -0.17f); fp.yaw = p.yaw; fp.t = g.t; fp.side = F.stepSide[i];
+        F.prints.push_back(fp);
+        if (F.prints.size() > 140) F.prints.erase(F.prints.begin());
+      }
+    }
+  }
+  while (!F.prints.empty() && g.t - F.prints.front().t > 14.f) F.prints.erase(F.prints.begin());
+  // the truck splashes through
+  if (std::fabs(g.tr.speed) > 1.f && g.rng.chance(dt * 8.f)) {
+    for (int s = -1; s <= 1; s += 2) { V3 w = g.truckLocal(v3(s * 1.2f, 0, -2.f)); if (mudAt(g.world, w)) g.fx(FxKind::Goo, w + v3(0, 0.3f, 0), 3, v3(s * 1.5f, 2.5f, 0), kMud, 0.7f); }
+  }
+}
+
+void farmUpdate(Game& g, float dt) {
+  FarmSim& F = g.plc.farm;
+  F.t += dt;
+  if (g.outcome != Outcome::Running) { F.cap = 1e9f; F.blocking = false; return; }
+  // cows wander onto the lane now and then
+  F.crossNext -= dt;
+  if (F.crossNext <= 0 && F.crossT <= 0) {
+    bool ok = (g.tr.ap == Ap::Drive || g.tr.ap == Ap::Park) && !g.tr.panic && g.cfg.chaos > 0.f;
+    if (ok && g.tr.s > g.world.dumpS - 50.f) ok = false;
+    if (ok) startCrossing(g); else F.crossNext = 3.f;
+  }
+  updateCows(g, dt);
+  updateTruckCap(g, dt);
+  updateHens(g, dt);
+  // the wind: every wind gust (the director's or the farm's own) sends hay bales rolling across the lane
+  bool newGust = g.windT > 0 && F.lastWindT <= 0;
+  F.lastWindT = g.windT;
+  if (newGust) rollBales(g, v3(g.windX, 0, g.windZ), false);
+  F.gustNext -= dt;
+  if (F.gustNext <= 0) {
+    if (g.windT <= 0 && g.cfg.chaos > 0.f && g.tr.s < g.world.dumpS - 40.f) {
+      V3 rt = rightOf(g.world.route.yawAt(g.tr.s)) * g.rng.sign();
+      g.windX = rt.x * 10.f; g.windZ = rt.z * 10.f; g.windT = 4.5f; F.lastWindT = g.windT;
+      g.fx(FxKind::Leaf, g.tr.pos + v3(0, 2, 0), 40, v3(g.windX, 2, g.windZ), Color{230, 140, 50, 255});
+      rollBales(g, v3(g.windX, 0, g.windZ), true);
+      F.gustNext = g.rng.range(55.f, 85.f);
+    } else F.gustNext = 4.f;
+  }
+  updateBales(g, dt);
+  updateMud(g, dt);
+}
+
+float farmDrag(const Game& g, V3 p) { return mudAt(g.world, p) ? 0.6f : 1.f; }
 float farmSlip(const Game& g, V3 p) { (void)g; (void)p; return 0.f; }
-float farmTruckCap(const Game& g, float want) { (void)g; return want; }
-void farmHonk(Game& g, int by) { (void)g; (void)by; }
-void farmEventWeights(const Game& g, float* w) { (void)g; w[5] = 0.f; }
-bool farmYardItem(const Game& g, Rng& r, ItemId& out) { (void)g; (void)r; (void)out; return false; }
-float farmSetPieceMul(const Game& g, int kind) { (void)g; (void)kind; return 1.f; }
-void farmFed(Game& g, const Item& it, int by) { (void)g; (void)it; (void)by; }
-bool farmYard(Game& g, int lot) { (void)g; (void)lot; return false; }
+float farmTruckCap(const Game& g, float want) { return std::min(want, g.plc.farm.cap); }
+
+void farmHonk(Game& g, int by) {
+  FarmSim& F = g.plc.farm;
+  for (Cow& c : F.cows) {
+    if (distXZ(c.pos, g.tr.pos) > (crossing(c) ? 48.f : 32.f)) continue;
+    if (!crossing(c)) { if (distXZ(c.pos, g.tr.pos) < 18.f) { c.head = 1.f; if (c.mooCd <= 0) cowMoo(g, c, 0.6f); } continue; }
+    if (by < 0) { if (c.mooCd <= 0) { cowMoo(g, c, 0.8f); g.pop("MOO.", c.pos + v3(0, 2.8f, 0), kYellow, 1.f); } continue; }   // Gary's own toot: she answers, she stays
+    c.honks++;
+    cowMoo(g, c);
+    if (c.stubborn && c.honks == 1) {
+      static const char* words[] = {"MOO?!", "...MOO.", "*keeps chewing*", "NOPE-MOO"};
+      g.pop(words[g.rng.i(4)], c.pos + v3(0, 2.8f, 0), kYellow, 1.2f);
+      c.hop = 0.4f;
+      if (by >= 0 && g.garyCd <= 0) { g.say(100, "She's stubborn. Honk again!", 2.6f, true); g.garyCd = 2.5f; }
+    } else {
+      g.pop("MOOOO!", c.pos + v3(0, 2.8f, 0), kYellow, 1.3f);
+      g.fx(FxKind::Dust, c.pos, 6, v3(0, 1, 0), Color{170, 140, 100, 255});
+      cowLeave(g, c, true); F.shooed++;
+    }
+  }
+  for (Chicken& h : F.hens) if (distXZ(h.pos, g.tr.pos) < 12.f && h.scare <= 0) { h.scare = 1.f; h.flap = 1.f; h.hopY = 0.9f; h.vel = normXZ(flat(h.pos - g.tr.pos)) * 3.5f; }
+}
+
+void farmEventWeights(const Game& g, float* w) {
+  (void)g;
+  w[16] = 3.5f;   // wind gust: the bales roll
+  w[4] = 2.5f;    // the goose fits a farm
+  w[5] = 0.f;     // no hydrants on a country lane
+  w[13] = 0.3f;   // gulls are far from the sea
+  w[9] = 0.6f;
+}
+
+bool farmYardItem(const Game& g, Rng& r, ItemId& out) {
+  (void)g;
+  if (!r.chance(0.5f)) return false;
+  struct E { ItemId id; float w; };
+  static const E kE[] = {{ItemId::Pumpkin, 4.f}, {ItemId::MilkChurn, 3.f}, {ItemId::HayBale, 1.6f}, {ItemId::Scarecrow, 1.4f}, {ItemId::Wheelbarrow, 2.f}, {ItemId::Barrel, 0.8f}, {ItemId::Skeleton, 0.4f}};
+  float tot = 0; for (const E& e : kE) tot += e.w;
+  float x = r.f() * tot;
+  for (const E& e : kE) { x -= e.w; if (x <= 0) { out = e.id; return true; } }
+  out = ItemId::Pumpkin; return true;
+}
+
+float farmSetPieceMul(const Game& g, int kind) {
+  (void)g;
+  switch ((SpKind)kind) {
+    case SpKind::Duck: return 0.7f; case SpKind::Washer: return 0.6f; case SpKind::Burp: return 0.8f; case SpKind::Trampoline: return 1.3f;
+    case SpKind::Magnet: return 1.f; case SpKind::IceVan: return 0.6f; default: return 1.f;
+  }
+}
+
+void farmFed(Game& g, const Item& it, int by) {
+  FarmSim& F = g.plc.farm;
+  V3 at = g.hopperPos();
+  if (it.id == ItemId::HayBale) {
+    F.balesFed++;
+    g.fx(FxKind::Leaf, at + v3(0, 1.5f, 0), 30, v3(0, 5, 0), kStraw, 0.8f);
+    static const char* lines[] = {"Hay-CHOO! Bless me.", "Mmm, crunchy. Like breakfast cereal.", "I am now 40 percent cow."};
+    if (g.garyCd <= 0) { g.say(100, lines[g.rng.i(3)], 2.8f, true); g.garyCd = 3.f; }
+  } else if (it.id == ItemId::MilkChurn) {
+    g.fx(FxKind::Water, at + v3(0, 1.5f, 0), 14, v3(0, 4, 0), Color{250, 250, 245, 255});
+  }
+  (void)by;
+}
+
+bool farmYard(Game& g, int li) {
+  World& w = g.world;
+  const Lot& L = w.lots[li];
+  const Route& R = w.route;
+  // a farm mailbox on its post by the lane
+  V3 mp = R.posAt(L.s + 5.2f, L.side * 7.0f);
+  int k = g.spawnItem(ItemId::Mailbox, mp, v3(), li); g.items[k].st = IState::Planted; g.items[k].yaw = L.yaw;
+  // split-rail fences on both sides of the yard (the front stays open to the lane)
+  for (int sd = -1; sd <= 1; sd += 2) for (int j = 0; j < 2; j++) {
+    float s = L.s + sd * (L.hw + 2.6f);
+    V3 fp = R.posAt(s, L.side * (10.2f + j * 3.9f));
+    if (!w.pointInObstacle(fp, 0.3f) && !nearStop(w, fp, 3.f)) w.addProp(PropKind::Rail, fp, 0.f, 1.f, Color{150, 116, 82, 255}, (li + j) % 4 == 0 ? 1 : 0, R.yawAt(s));
+  }
+  // farm things by the gate
+  float r = g.rng.f();
+  if (r < 0.4f) {
+    for (int c = 0; c < 2; c++) { V3 p = R.posAt(L.s + 3.2f + c * 0.85f, L.side * 8.5f); if (!w.pointInObstacle(p, 0.5f)) { int q = g.spawnItem(ItemId::MilkChurn, p, v3(), li); g.items[q].yaw = L.yaw + g.rng.range(-0.5f, 0.5f); } }
+  } else if (r < 0.65f) {
+    V3 p = R.posAt(L.s - 4.5f, L.side * 10.2f);
+    if (!w.pointInObstacle(p, 1.1f)) { int q = g.spawnItem(ItemId::HayBale, p, v3(), li); g.items[q].yaw = L.yaw + PI_F * 0.5f; }
+  }
+  if (g.rng.chance(0.25f)) {
+    V3 p = R.posAt(L.s + g.rng.range(-4.f, 4.f), L.side * 12.6f);
+    if (!w.pointInObstacle(p, 0.7f)) { int q = g.spawnItem(ItemId::Scarecrow, p, v3(), li); g.items[q].st = IState::Planted; g.items[q].yaw = L.yaw; }
+  }
+  return true;
+}
 
 }  // namespace cc
