@@ -384,17 +384,15 @@ vec3 groundAlbedo(vec3 base, float code, out float wetMask, out float gloss) {
     wheel += smoothstep(0.5, 0.0, abs(abs(lat) - 0.7) - 0.1) * 0.05;
     c *= 1.0 - wheel;
     if (near > 0.0) {
-      vec2 cl = cell(xz * 0.55);
-      float crack = smoothstep(0.05, 0.0, cl.y - cl.x - 0.0) * step(0.62, h21(floor(xz * 0.55)));
-      c *= 1.0 - 0.55 * crack * near;
-      vec2 cl2 = cell(xz * 0.17 + 40.0);
-      float crack2 = smoothstep(0.022, 0.0, cl2.y - cl2.x) * step(0.55, h21(floor(xz * 0.17 + 40.0)));
-      c *= 1.0 - 0.6 * crack2 * near;
+      // only some of the slabs are cracked: ask that first, the search for the crack is the dear part
+      if (h21(floor(xz * 0.55)) >= 0.62) { vec2 cl = cell(xz * 0.55); c *= 1.0 - 0.55 * smoothstep(0.05, 0.0, cl.y - cl.x) * near; }
+      if (h21(floor(xz * 0.17 + 40.0)) >= 0.55) { vec2 cl2 = cell(xz * 0.17 + 40.0); c *= 1.0 - 0.6 * smoothstep(0.022, 0.0, cl2.y - cl2.x) * near; }
     }
     float patchTone = smoothstep(0.62, 0.7, vn2(xz * 0.08 + 3.0));
     c *= 1.0 - 0.1 * patchTone;
     // patched repair strip + the odd oil stain
-    c *= 1.0 - 0.18 * smoothstep(0.7, 0.9, vn2(xz * 0.22 + 21.0)) * smoothstep(0.35, 0.2, vn2(xz * 1.3));
+    float rep = smoothstep(0.7, 0.9, vn2(xz * 0.22 + 21.0));
+    if (rep > 0.0) c *= 1.0 - 0.18 * rep * smoothstep(0.35, 0.2, vn2(xz * 1.3));
     wetMask = uWet > 0.0 ? smoothstep(0.38, 0.62, fbm2c(xz * 0.09 + 7.0)) : 0.0;
     gloss = 0.25;
     return c;
