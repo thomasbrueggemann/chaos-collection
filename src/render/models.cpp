@@ -588,7 +588,7 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
         }
       }
     }
-    groundMeshes.push_back(g.addMesh(b.upload()));
+    groundMeshes.push_back(g.addMesh(b, true));
     out.centers.push_back(r.pts[(s0 + s1) / 2].p); out.radii.push_back(chunk * r.step * 0.5f + 70.f);
     // road paint: dashed centre line, solid edge lines, and a worn pedestrian crossing at each stop
     Mb mkb;
@@ -614,7 +614,7 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
         strip(A, B, l0, l0 + 0.5f, wc);
       }
     }
-    if (mkb.count() > 0) markMeshes.push_back(g.addMesh(mkb.upload()));
+    if (mkb.count() > 0) markMeshes.push_back(g.addMesh(mkb, true));
   }
   // far ground
   Mb fg;
@@ -629,7 +629,7 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
   else if (pl == Place::City) fc = mulc(plaza, 0.8f);
   int a0 = vtx(fg, {mn.x - pad, fy, mn.z - pad}, {0, 1, 0}, fc, fcode, 0, 0), a1 = vtx(fg, {mx.x + pad, fy, mn.z - pad}, {0, 1, 0}, fc, fcode, 0, 0), a2 = vtx(fg, {mx.x + pad, fy, mx.z + pad}, {0, 1, 0}, fc, fcode, 0, 0), a3 = vtx(fg, {mn.x - pad, fy, mx.z + pad}, {0, 1, 0}, fc, fcode, 0, 0);
   fg.tri(a0, a2, a1); fg.tri(a0, a3, a2);
-  groundMeshes.push_back(g.addMesh(fg.upload()));
+  groundMeshes.push_back(g.addMesh(fg, true));
   // ---- backdrop: three layered rings of rolling hills + a skyline, baked with atmospheric haze ----
   out.hills.clear();
   Color haze = m.skyHorizon;
@@ -658,7 +658,7 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
       vtx(hb, pb, {0, 1, 0}, col, 255, 0, 0); vtx(hb, pt, {0, 1, 0}, top, 255, 0, 0);
     }
     for (int i = 0; i < N; i++) { int v = i * 2; hb.tri(v, v + 1, v + 3); hb.tri(v, v + 3, v + 2); hb.tri(v, v + 3, v + 1); hb.tri(v, v + 2, v + 3); }
-    out.hills.push_back(g.addMesh(hb.upload()));
+    out.hills.push_back(g.addMesh(hb, true));
   }
   // distant town skyline: little boxes with lit windows at night
   {
@@ -693,7 +693,7 @@ void buildStatic(Gfx& g, const World& w, const Mood& m, StaticGeo& out) {
       }
       if (sb.count() > 60000) break;
     }
-    out.hills.insert(out.hills.begin() + 1, g.addMesh(sb.upload()));   // skyline sits between the far and middle hills
+    out.hills.insert(out.hills.begin() + 1, g.addMesh(sb, true));   // skyline sits between the far and middle hills
   }
   out.built = true;
 }

@@ -6,6 +6,7 @@
 #include "core/util.hpp"
 #include "raylib.h"
 #include "rlgl.h"
+#include <array>
 #include <functional>
 #include <vector>
 
@@ -45,10 +46,13 @@ struct Mb {  // mesh builder
   }
   void tri(int a, int b, int c2) { idx.push_back((unsigned short)a); idx.push_back((unsigned short)b); idx.push_back((unsigned short)c2); }
   int count() const { return (int)v.size() / 3; }
-  Mesh upload();
+  struct Coarse;                       // the same shape with fewer corners, and how far (mesh units) its surface strays from the true one
+  std::vector<Coarse> coarse;
 };
+struct Mb::Coarse { Mb mesh; float err; };
 
-Mb sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist = 0.10f);
+// `lods`: also make up to that many coarser versions (Gfx::addMesh(Mb&) registers them, add() picks one by its size on the screen)
+Mb sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist = 0.10f, int lods = 0);
 
 // ---------- instanced batches ----------
 // Toon/Soft get inverted-hull outlines. Lit = toon shading without outline (ground planes, decals).
@@ -124,8 +128,8 @@ class Gfx {
   void shutdown();
   void setQuality(const Quality& q) { quality = q; }
   // meshes
-  int addMesh(Mesh m);                // takes ownership
-  Mesh& mesh(int id) { return meshes_[id]; }
+  int addMesh(const Mb& b, bool forShift = false);   // with its coarser versions; forShift: freed again with freeMesh (the street of one shift)
+  void freeMesh(int id);
   int rbox(float bx, float by, float bz);   // cached rounded-box mesh, bevels as fractions of the unit cube
   int meshCount() const { return (int)meshes_.size(); }
   // draw submission. setCull() turns on frustum + pixel-size culling for the instances added afterwards
@@ -170,15 +174,16 @@ class Gfx {
   Target out_; int outW_ = 0, outH_ = 0;
   void fullPass(const Shader& sh, unsigned tex, const Target& dst);   // one post step: the whole of `dst` from `tex`
   unsigned fullVao_ = 0;
-  static constexpr int INST_W = 2048, INST_H = 128;   // 65536 instances per view
+  struct alignas(16) Inst { float v[16]; };           // what the vertex shader reads: three axes and the place, with colour and `extra` in the fourth numbers
+  static constexpr int INST_MAX = 65536;              // per view
   static constexpr int INST_RING = 8;                 // four frames of two views: never write what the card still reads
-  unsigned instTex_[INST_RING] = {};
+  unsigned instTex_[INST_RING] = {}, instBuf_[INST_RING] = {};
   int instIdx_ = 0;
-  std::vector<Matrix> stage_;
+  std::vector<Inst> stage_;
   // one program per mode, with and without see-through pixels
   struct Prog { Shader sh{}; int base = -1, rb = -1; };
   static constexpr int PROGS = 21;
-  Prog prog_[PROGS][2]; const Prog* now_ = nullptr;
+  Prog prog_[PROGS][2]; const Prog* now_ = nullptr; int rbNow_ = -1;
   unsigned ubo_[INST_RING] = {}; int uboIdx_ = 0;
   bool loadProg(int mode, bool fade);
   int warm_ = 0;                                      // the next views use every program once, so none is compiled in mid-game
@@ -186,19 +191,31 @@ class Gfx {
   int pExposure = -1, pSat = -1, pCon = -1, pVig = -1, pTint = -1, pFlash = -1, pRes = -1, pDesat = -1, pLift = -1, pGain = -1, pBloom = -1,
       pSsao = -1, pNearFar = -1, pTime = -1;
   int bThresh = -1, bTexel = -1, blDir = -1;
-  std::vector<Mesh> meshes_;
-  struct Bound { V3 c{}; float r = 0; bool ready = false; };
-  std::vector<Bound> bounds_;
-  const Bound& boundOf(int mesh);
-  bool cullOn_ = false; V3 cullCam_{}; float cullK_ = 0, cullMargin_ = 0; float cullPl_[6][4] = {};
+  // All shapes live in one vertex and one index buffer (a second pair holds the street of the running shift), so that going from one shape
+  // to the next changes nothing but a few numbers: switching buffers was the dearest part of a draw call.
+  struct Vtx { V3 p; short n[4]; V2 uv; unsigned char c[4]; };
+  struct Pool { std::vector<Vtx> v; std::vector<unsigned short> i; unsigned vao = 0, vbo = 0, ebo = 0; bool dirty = false; int live = 0; };
+  struct Geo { int pool = 0, first = 0, count = 0, base = 0; V3 c{}; float r = 0; };   // c, r: a ball around it
+  Pool pool_[2]; int boundPool_ = -1;
+  std::vector<Geo> meshes_; std::vector<int> freeIds_;
+  void bindPool(int k);
+  bool cullOn_ = false; V3 cullCam_{}; float cullK_ = 0; float cullPl_[6][4] = {};
   V3 shCtr_{}, shR_{}, shU_{}; void shadowFrame(V3 focus, V3 camFwd); float fadeDist(V3 w) const;
-  int lod_[P_BUILTIN_COUNT][2] = {}, rboxLow_ = -1;   // the same shapes with fewer corners, for when they are small on the screen
-  int rboxUnit_ = -1;
+  // The same shapes with fewer corners, for when they are small: `below` = the radius in pixels under which the silhouette of `mesh` strays
+  // by less than about a quarter of a pixel. In the sun's map the same rule counts in texels, twice as generous: its edges are three texels soft.
+  struct Lod { int mesh = -1; float below = 0; };
+  static constexpr int LODS = 3;
+  std::vector<std::array<Lod, LODS>> lods_;           // per mesh, coarsest first
+  int lodOf(int mesh, float px) const { if (mesh < (int)lods_.size()) for (const Lod& l : lods_[(size_t)mesh]) if (l.mesh >= 0 && px < l.below) return l.mesh; return mesh; }
+  void setLods(int mesh, std::initializer_list<Lod> l);
+  int rboxUnit_ = -1, rboxLow_ = -1, rboxSharp_ = -1;
+  void push(int mesh, Mode mode, int share, const Inst& m);
+  V3 shL_{0, 1, 0};
   static constexpr int kRBoxVirt = 1 << 24;
   // Instances of one mesh and mode, sorted by who needs them, so that every pass draws one run: the sun's map S_SHADOW..S_BOTH (and
   // S_BOTHF), the picture S_BOTH..S_VIEW, and the pieces that may dissolve in front of the player S_BOTHF..S_VIEWF.
   enum Share { S_SHADOW, S_BOTH, S_VIEW, S_BOTHF, S_VIEWF, SHARES };
-  struct Batch { std::vector<Matrix> m[SHARES]; int base[SHARES + 1] = {}; bool used = false; };
+  struct Batch { std::vector<Inst> m[SHARES]; int base[SHARES + 1] = {}; bool used = false; };
   std::vector<Batch> batches_;   // index = mesh * MODES + mode
   std::vector<int> used_;
   bool staged_ = false;

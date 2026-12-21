@@ -13,21 +13,29 @@ struct M {
   Gfx& g; Xf base; float flash = 0; Mode mode = Mode::Toon; int mat = 0;
   float ex() const { return exOf(flash, mat); }
   M& m_(int mm) { mat = mm; return *this; }
+  // base * place * turn (y, x, z) * size, without the sums that change nothing (most pieces are not turned)
+  Xf at(float x, float y, float z, float yaw, float rx, float rz, float sx, float sy, float sz) const {
+    Xf f = base; f.t = base.apply(V3{x, y, z});
+    if (yaw != 0.f) f = f * Xf::RY(yaw);
+    if (rx != 0.f) f = f * Xf::RX(rx);
+    if (rz != 0.f) f = f * Xf::RZ(rz);
+    f.x = f.x * sx; f.y = f.y * sy; f.z = f.z * sz; return f;
+  }
   // bevelled box: `r` is the physical bevel radius in metres
   void rbox(float x, float y, float z, float sx, float sy, float sz, float r, Color c, float yaw = 0, float rx = 0, float rz = 0) {
     auto f = [&](float d) { return std::min(0.5f, r / std::max(d, 0.001f)); };
-    g.add(g.rbox(f(sx), f(sy), f(sz)), base * Xf::T(x, y, z) * Xf::RY(yaw) * Xf::RX(rx) * Xf::RZ(rz) * Xf::S(sx, sy, sz), c, mode, ex());
+    g.add(g.rbox(f(sx), f(sy), f(sz)), at(x, y, z, yaw, rx, rz, sx, sy, sz), c, mode, ex());
   }
   void rboxm(int mm, float x, float y, float z, float sx, float sy, float sz, float r, Color c, float yaw = 0, float rx = 0, float rz = 0) { int o = mat; mat = mm; rbox(x, y, z, sx, sy, sz, r, c, yaw, rx, rz); mat = o; }
-  void box(float x, float y, float z, float sx, float sy, float sz, Color c, float yaw = 0, float rx = 0, float rz = 0) { g.add(P_BOX, base * Xf::T(x, y, z) * Xf::RY(yaw) * Xf::RX(rx) * Xf::RZ(rz) * Xf::S(sx, sy, sz), c, mode, ex()); }
-  void sph(float x, float y, float z, float sx, float sy, float sz, Color c) { g.add(P_SPHERE, base * Xf::T(x, y, z) * Xf::S(sx, sy, sz), c, mode, ex()); }
+  void box(float x, float y, float z, float sx, float sy, float sz, Color c, float yaw = 0, float rx = 0, float rz = 0) { g.add(P_BOX, at(x, y, z, yaw, rx, rz, sx, sy, sz), c, mode, ex()); }
+  void sph(float x, float y, float z, float sx, float sy, float sz, Color c) { g.add(P_SPHERE, at(x, y, z, 0, 0, 0, sx, sy, sz), c, mode, ex()); }
   void sph(float x, float y, float z, float s, Color c) { sph(x, y, z, s, s, s, c); }
-  void cyl(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0, float yaw = 0) { g.add(P_CYL, base * Xf::T(x, y, z) * Xf::RY(yaw) * Xf::RX(rx) * Xf::RZ(rz) * Xf::S(sx, sy, sz), c, mode, ex()); }
-  void cone(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0) { g.add(P_CONE, base * Xf::T(x, y, z) * Xf::RX(rx) * Xf::RZ(rz) * Xf::S(sx, sy, sz), c, mode, ex()); }
-  void dome(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0) { g.add(P_DOME, base * Xf::T(x, y, z) * Xf::RX(rx) * Xf::RZ(rz) * Xf::S(sx, sy, sz), c, mode, ex()); }
-  void tor(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0) { g.add(P_TORUS, base * Xf::T(x, y, z) * Xf::RX(rx) * Xf::RZ(rz) * Xf::S(sx, sy, sz), c, mode, ex()); }
-  void prism(float x, float y, float z, float sx, float sy, float sz, Color c, float yaw = 0) { g.add(P_PRISM, base * Xf::T(x, y, z) * Xf::RY(yaw) * Xf::S(sx, sy, sz), c, mode, ex()); }
-  void wedge(float x, float y, float z, float sx, float sy, float sz, Color c, float yaw = 0) { g.add(P_WEDGE, base * Xf::T(x, y, z) * Xf::RY(yaw) * Xf::S(sx, sy, sz), c, mode, ex()); }
+  void cyl(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0, float yaw = 0) { g.add(P_CYL, at(x, y, z, yaw, rx, rz, sx, sy, sz), c, mode, ex()); }
+  void cone(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0) { g.add(P_CONE, at(x, y, z, 0, rx, rz, sx, sy, sz), c, mode, ex()); }
+  void dome(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0) { g.add(P_DOME, at(x, y, z, 0, rx, rz, sx, sy, sz), c, mode, ex()); }
+  void tor(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0) { g.add(P_TORUS, at(x, y, z, 0, rx, rz, sx, sy, sz), c, mode, ex()); }
+  void prism(float x, float y, float z, float sx, float sy, float sz, Color c, float yaw = 0) { g.add(P_PRISM, at(x, y, z, yaw, 0, 0, sx, sy, sz), c, mode, ex()); }
+  void wedge(float x, float y, float z, float sx, float sy, float sz, Color c, float yaw = 0) { g.add(P_WEDGE, at(x, y, z, yaw, 0, 0, sx, sy, sz), c, mode, ex()); }
   void eyes(float x, float y, float z, float r, float sp, float lx, float ly) { drawEyes(g, base * Xf::T(x, y, z), r * 1.6f, sp * 1.35f, V2{lx, ly}, V2{lx * 0.8f, ly}, 0.f, 0.3f, true, true, -1.f, 0.28f, Color{74, 62, 74, 255}, x * 3.f + y * 5.f, 0.f); }
 };
 

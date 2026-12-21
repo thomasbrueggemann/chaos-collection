@@ -15,24 +15,6 @@
 namespace cc {
 
 // ====================================================================== meshes
-Mesh Mb::upload() {
-  Mesh m{};
-  m.vertexCount = count();
-  m.triangleCount = (int)idx.size() / 3;
-  m.vertices = (float*)MemAlloc(v.size() * sizeof(float));
-  m.normals = (float*)MemAlloc(n.size() * sizeof(float));
-  m.texcoords = (float*)MemAlloc(uv.size() * sizeof(float));
-  m.colors = (unsigned char*)MemAlloc(c.size());
-  m.indices = (unsigned short*)MemAlloc(idx.size() * sizeof(unsigned short));
-  std::memcpy(m.vertices, v.data(), v.size() * sizeof(float));
-  std::memcpy(m.normals, n.data(), n.size() * sizeof(float));
-  std::memcpy(m.texcoords, uv.data(), uv.size() * sizeof(float));
-  std::memcpy(m.colors, c.data(), c.size());
-  std::memcpy(m.indices, idx.data(), idx.size() * sizeof(unsigned short));
-  UploadMesh(&m, false);
-  return m;
-}
-
 static V3 nrm(V3 v) { float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); return l < 1e-6f ? V3{0, 1, 0} : V3{v.x / l, v.y / l, v.z / l}; }
 
 static void quadFace(Mb& b, V3 p0, V3 p1, V3 p2, V3 p3, V3 n) {  // ccw seen from n
@@ -40,7 +22,7 @@ static void quadFace(Mb& b, V3 p0, V3 p1, V3 p2, V3 p3, V3 n) {  // ccw seen fro
   b.tri(a, c, d); b.tri(a, d, e);
 }
 
-static Mesh genBox() {
+static Mb genBox() {
   Mb b; float h = 0.5f;
   quadFace(b, {-h, -h, h}, {h, -h, h}, {h, h, h}, {-h, h, h}, {0, 0, 1});
   quadFace(b, {h, -h, -h}, {-h, -h, -h}, {-h, h, -h}, {h, h, -h}, {0, 0, -1});
@@ -48,10 +30,10 @@ static Mesh genBox() {
   quadFace(b, {-h, -h, -h}, {-h, -h, h}, {-h, h, h}, {-h, h, -h}, {-1, 0, 0});
   quadFace(b, {-h, h, h}, {h, h, h}, {h, h, -h}, {-h, h, -h}, {0, 1, 0});
   quadFace(b, {-h, -h, -h}, {h, -h, -h}, {h, -h, h}, {-h, -h, h}, {0, -1, 0});
-  return b.upload();
+  return b;
 }
 
-static Mesh genSphere(int seg = 28, int rings = 18, bool dome = false) {
+static Mb genSphere(int seg = 28, int rings = 18, bool dome = false) {
   Mb b;
   int r1 = dome ? rings / 2 : rings;
   for (int i = 0; i <= r1; i++) {
@@ -72,10 +54,10 @@ static Mesh genSphere(int seg = 28, int rings = 18, bool dome = false) {
     for (int j = 0; j <= seg; j++) { float ph = (float)j / seg * TAU_F; b.vert({std::cos(ph) * 0.5f, 0, std::sin(ph) * 0.5f}, {0, -1, 0}, nrm({std::cos(ph), -0.3f, std::sin(ph)}), 0, 0); }
     for (int j = 0; j < seg; j++) b.tri(center, base + j + 1, base + j);
   }
-  return b.upload();
+  return b;
 }
 
-static Mesh genCyl(int seg = 28, float topR = 0.5f, float botR = 0.5f) {
+static Mb genCyl(int seg = 28, float topR = 0.5f, float botR = 0.5f) {
   Mb b;
   float slope = (botR - topR);
   for (int j = 0; j <= seg; j++) {
@@ -93,10 +75,10 @@ static Mesh genCyl(int seg = 28, float topR = 0.5f, float botR = 0.5f) {
     for (int j = 0; j <= seg; j++) { float ph = (float)j / seg * TAU_F; b.vert({std::cos(ph) * r, y, std::sin(ph) * r}, n, nrm({std::cos(ph), n.y * 0.35f, std::sin(ph)}), 0, 0); }
     for (int j = 0; j < seg; j++) { if (cap) b.tri(center, base + j, base + j + 1); else b.tri(center, base + j + 1, base + j); }
   }
-  return b.upload();
+  return b;
 }
 
-static Mesh genCone(int seg = 24) {
+static Mb genCone(int seg = 24) {
   Mb b;
   for (int j = 0; j <= seg; j++) {
     float u = (float)j / seg, ph = u * TAU_F, c = std::cos(ph), s = std::sin(ph);
@@ -109,10 +91,10 @@ static Mesh genCone(int seg = 24) {
   int base = b.count();
   for (int j = 0; j <= seg; j++) { float ph = (float)j / seg * TAU_F; b.vert({std::cos(ph) * 0.5f, -0.5f, std::sin(ph) * 0.5f}, {0, -1, 0}, nrm({std::cos(ph), -0.4f, std::sin(ph)}), 0, 0); }
   for (int j = 0; j < seg; j++) b.tri(center, base + j, base + j + 1);
-  return b.upload();
+  return b;
 }
 
-static Mesh genPrism() {  // roof wedge: triangle (-.5,-.5),(.5,-.5),(0,.5) in XY, extruded along Z
+static Mb genPrism() {  // roof wedge: triangle (-.5,-.5),(.5,-.5),(0,.5) in XY, extruded along Z
   Mb b; float h = 0.5f;
   V3 nl = nrm({-1, 1, 0}), nr = nrm({1, 1, 0});
   quadFace(b, {-h, -h, h}, {0, h, h}, {0, h, -h}, {-h, -h, -h}, nl);
@@ -122,10 +104,10 @@ static Mesh genPrism() {  // roof wedge: triangle (-.5,-.5),(.5,-.5),(0,.5) in X
   b.tri(a, c, d);
   a = b.vert({h, -h, -h}, {0, 0, -1}, nrm({h, -h, -h})); c = b.vert({-h, -h, -h}, {0, 0, -1}, nrm({-h, -h, -h})); d = b.vert({0, h, -h}, {0, 0, -1}, {0, 1, 0});
   b.tri(a, c, d);
-  return b.upload();
+  return b;
 }
 
-static Mesh genWedge() {  // ramp: right triangle in YZ, rising toward +z; extruded in x
+static Mb genWedge() {  // ramp: right triangle in YZ, rising toward +z; extruded in x
   Mb b; float h = 0.5f;
   V3 ns = nrm({0, 1, -1});
   quadFace(b, {-h, -h, -h}, {-h, h, h}, {h, h, h}, {h, -h, -h}, nrm({0, 1, -1}));
@@ -136,26 +118,26 @@ static Mesh genWedge() {  // ramp: right triangle in YZ, rising toward +z; extru
   a = b.vert({-h, -h, -h}, {-1, 0, 0}, {-1, -1, -1}); c = b.vert({-h, -h, h}, {-1, 0, 0}, {-1, -1, 1}); d = b.vert({-h, h, h}, {-1, 0, 0}, {-1, 1, 1});
   b.tri(a, c, d);
   (void)ns;
-  return b.upload();
+  return b;
 }
 
-static Mesh genDisc(int seg = 28) {
+static Mb genDisc(int seg = 28) {
   Mb b;
   int center = b.vert({0, 0, 0}, {0, 1, 0}, {0, 1, 0}, 0.5f, 0.5f);
   for (int j = 0; j <= seg; j++) { float ph = (float)j / seg * TAU_F, c = std::cos(ph), s = std::sin(ph); b.vert({c * 0.5f, 0, s * 0.5f}, {0, 1, 0}, {c, 0.2f, s}, 0.5f + c * 0.5f, 0.5f + s * 0.5f); }
   for (int j = 0; j < seg; j++) b.tri(center, center + j + 2, center + j + 1);
-  return b.upload();
+  return b;
 }
 
-static Mesh genQuad() {
+static Mb genQuad() {
   Mb b; float h = 0.5f;
   int a = b.vert({-h, -h, 0}, {0, 0, 1}, {-1, -1, 0}, 0, 1), c = b.vert({h, -h, 0}, {0, 0, 1}, {1, -1, 0}, 1, 1), d = b.vert({h, h, 0}, {0, 0, 1}, {1, 1, 0}, 1, 0), e = b.vert({-h, h, 0}, {0, 0, 1}, {-1, 1, 0}, 0, 0);
   b.tri(a, c, d); b.tri(a, d, e);
   b.tri(a, d, c); b.tri(a, e, d);   // double sided
-  return b.upload();
+  return b;
 }
 
-static Mesh genTorus(float minor = 0.14f, int seg = 28, int ring = 12) {
+static Mb genTorus(float minor = 0.14f, int seg = 28, int ring = 12) {
   Mb b; float R = 0.5f - minor;
   for (int i = 0; i <= seg; i++) {
     float u = (float)i / seg * TAU_F, cu = std::cos(u), su = std::sin(u);
@@ -166,13 +148,13 @@ static Mesh genTorus(float minor = 0.14f, int seg = 28, int ring = 12) {
     }
   }
   for (int i = 0; i < seg; i++) for (int j = 0; j < ring; j++) { int a = i * (ring + 1) + j, c = a + ring + 1; b.tri(a, a + 1, c); b.tri(a + 1, c + 1, c); }
-  return b.upload();
+  return b;
 }
 
 
 // rounded box: unit cube whose edges and corners are rounded with per-axis radii (bx,by,bz in unit space), so a box
 // scaled to any size can keep one physical bevel. Normals follow the ellipsoid; hull = smooth normal.
-static Mesh genRBox(float bx, float by, float bz, int steps = 3) {   // steps: facets from the flat side to the edge
+static Mb genRBox(float bx, float by, float bz, int steps = 3) {   // steps: facets from the flat side to the edge
   Mb mb; float h = 0.5f;
   float bb[3] = {bx, by, bz};
   const int N = steps * 2 + 2;
@@ -206,11 +188,11 @@ static Mesh genRBox(float bx, float by, float bz, int steps = 3) {   // steps: f
       if (!flip) { mb.tri(v00, v10, v11); mb.tri(v00, v11, v01); } else { mb.tri(v00, v11, v10); mb.tri(v00, v01, v11); }
     }
   }
-  return mb.upload();
+  return mb;
 }
 
 // grass tuft: five tapered blades fanned out, y in 0..1 (wind bends by height), unit footprint ~0.5
-static Mesh genTuft() {
+static Mb genTuft() {
   Mb mb;
   for (int bl = 0; bl < 5; bl++) {
     float a = bl * 1.2566f + 0.3f, lean = 0.18f + 0.1f * (bl % 3);
@@ -228,11 +210,11 @@ static Mesh genTuft() {
     }
     for (int sgm = 0; sgm < 3; sgm++) { int v0 = base + sgm * 2; mb.tri(v0, v0 + 1, v0 + 3); mb.tri(v0, v0 + 3, v0 + 2); }
   }
-  return mb.upload();
+  return mb;
 }
 
 // ====================================================================== surface nets
-Mb sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist) {
+Mb sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float aoDist, int lods) {
   int nx = (int)std::ceil((hi.x - lo.x) / cell) + 1, ny = (int)std::ceil((hi.y - lo.y) / cell) + 1, nz = (int)std::ceil((hi.z - lo.z) / cell) + 1;
   std::vector<float> s((size_t)nx * ny * nz);
   auto at = [&](int i, int j, int k) -> float& { return s[((size_t)k * ny + j) * nx + i]; };
@@ -284,6 +266,14 @@ Mb sdfMesh(const std::function<float(V3)>& f, V3 lo, V3 hi, float cell, float ao
     quad(cid(i - 1, j - 1, k), cid(i, j - 1, k), cid(i, j, k), cid(i - 1, j, k), a < 0);
   }
   if (b.count() > 65000) { std::fprintf(stderr, "sdfMesh too big: %d verts\n", b.count()); }
+  for (int k = 0; k < std::min(lods, 3); k++) {
+    static const float grow[3] = {1.5f, 2.4f, 4.f}; const float c2 = cell * grow[k]; Mb m = sdfMesh(f, lo, {hi.x + c2, hi.y + c2, hi.z + c2}, c2, aoDist); if (m.idx.size() < 60 ) break;
+    auto P = [&](unsigned short i) { return V3{m.v[i * 3u], m.v[i * 3u + 1], m.v[i * 3u + 2]}; };
+    float err = 0.f;                              // measured in the middle of every triangle and at every corner
+    for (int i = 0; i < m.count(); i++) err = std::max(err, std::fabs(f(P((unsigned short)i))));
+    for (size_t t = 0; t + 2 < m.idx.size(); t += 3) err = std::max(err, std::fabs(f((P(m.idx[t]) + P(m.idx[t + 1]) + P(m.idx[t + 2])) * (1.f / 3.f))));
+    b.coarse.push_back({std::move(m), err});
+  }
   return b;
 }
 
@@ -357,22 +347,27 @@ bool Gfx::init() {
   bThresh = GetShaderLocation(brightShader_, "uThreshold"); bTexel = GetShaderLocation(brightShader_, "uTexel");
   blDir = GetShaderLocation(blurShader_, "uDir");
   // primitives in enum order
-  meshes_.push_back(genBox());               // P_BOX
-  meshes_.push_back(genSphere());            // P_SPHERE
-  meshes_.push_back(genCyl());               // P_CYL
-  meshes_.push_back(genCone());              // P_CONE
-  meshes_.push_back(genPrism());             // P_PRISM
-  meshes_.push_back(genDisc());              // P_DISC
-  meshes_.push_back(genQuad());              // P_QUAD
-  meshes_.push_back(genSphere(24, 18, true));// P_DOME
-  meshes_.push_back(genTorus());             // P_TORUS
-  meshes_.push_back(genCyl(20, 0.28f, 0.5f));// P_CAPSULE (tapered stump, used for stems and cups)
-  meshes_.push_back(genWedge());             // P_WEDGE
-  meshes_.push_back(genTuft());              // P_TUFT
-  meshes_.push_back(genTorus(0.055f, 36, 10)); // P_HOOP
-  const Mesh low[P_BUILTIN_COUNT][2] = {{}, {genSphere(16, 10), genSphere(10, 6)}, {genCyl(16), genCyl(10)}, {genCone(14), genCone(8)}, {}, {genDisc(16), genDisc(10)}, {}, {genSphere(16, 12, true), genSphere(10, 8, true)},
-                                        {genTorus(0.14f, 18, 8), genTorus(0.14f, 12, 5)}, {genCyl(14, 0.28f, 0.5f), genCyl(8, 0.28f, 0.5f)}, {}, {}, {genTorus(0.055f, 24, 6), genTorus(0.055f, 16, 4)}};
-  for (int p = 0; p < P_BUILTIN_COUNT; p++) for (int k = 0; k < 2; k++) lod_[p][k] = low[p][k].vertexCount ? addMesh(low[p][k]) : p;
+  addMesh(genBox());               // P_BOX
+  addMesh(genSphere());            // P_SPHERE
+  addMesh(genCyl());               // P_CYL
+  addMesh(genCone());              // P_CONE
+  addMesh(genPrism());             // P_PRISM
+  addMesh(genDisc());              // P_DISC
+  addMesh(genQuad());              // P_QUAD
+  addMesh(genSphere(24, 18, true));// P_DOME
+  addMesh(genTorus());             // P_TORUS
+  addMesh(genCyl(20, 0.28f, 0.5f));// P_CAPSULE (tapered stump, used for stems and cups)
+  addMesh(genWedge());             // P_WEDGE
+  addMesh(genTuft());              // P_TUFT
+  addMesh(genTorus(0.055f, 36, 10)); // P_HOOP
+  setLods(P_SPHERE, {{addMesh(genSphere(6, 4)), 1.8f}, {addMesh(genSphere(10, 6)), 5.f}, {addMesh(genSphere(16, 10)), 13.f}});
+  setLods(P_CYL, {{addMesh(genCyl(6)), 1.8f}, {addMesh(genCyl(10)), 5.f}, {addMesh(genCyl(16)), 13.f}});
+  setLods(P_CONE, {{addMesh(genCone(8)), 5.f}, {addMesh(genCone(14)), 13.f}});
+  setLods(P_DISC, {{addMesh(genDisc(10)), 5.f}, {addMesh(genDisc(16)), 13.f}});
+  setLods(P_DOME, {{addMesh(genSphere(10, 8, true)), 5.f}, {addMesh(genSphere(16, 12, true)), 13.f}});
+  setLods(P_TORUS, {{addMesh(genTorus(0.14f, 12, 5)), 5.f}, {addMesh(genTorus(0.14f, 18, 8)), 13.f}});
+  setLods(P_CAPSULE, {{addMesh(genCyl(8, 0.28f, 0.5f)), 5.f}, {addMesh(genCyl(14, 0.28f, 0.5f)), 13.f}});
+  setLods(P_HOOP, {{addMesh(genTorus(0.055f, 16, 4)), 5.f}, {addMesh(genTorus(0.055f, 24, 6)), 13.f}});
   additive = std::getenv("CC_ADDITIVE") != nullptr;
   warm_ = 1; ready = true;
   return true;
@@ -381,43 +376,70 @@ bool Gfx::init() {
 void Gfx::shutdown() {
   if (fullVao_) { glDeleteVertexArrays(1, &fullVao_); fullVao_ = 0; }
   if (ubo_[0]) { glDeleteBuffers(INST_RING, ubo_); ubo_[0] = 0; }
-  for (unsigned& t : instTex_) { if (t) rlUnloadTexture(t); t = 0; }
+  if (instTex_[0]) { glDeleteTextures(INST_RING, instTex_); glDeleteBuffers(INST_RING, instBuf_); instTex_[0] = 0; }
   if (shFbo_) { glDeleteFramebuffers(1, &shFbo_); shFbo_ = 0; }
   if (shTex_) { glDeleteTextures(1, &shTex_); shTex_ = 0; }
   for (Bloom& b : bloom_) { freeTarget(b.half); freeTarget(b.quarter); freeTarget(b.quarterB); freeTarget(b.eighth); freeTarget(b.eighthB); }
-  for (Mesh& m : meshes_) UnloadMesh(m);
+  for (Pool& p : pool_) { if (p.vao) { glDeleteVertexArrays(1, &p.vao); glDeleteBuffers(1, &p.vbo); glDeleteBuffers(1, &p.ebo); } p = Pool{}; }
   meshes_.clear();
   for (auto& pr : prog_) for (Prog& p : pr) if (p.sh.id) { UnloadShader(p.sh); p = Prog{}; }
   if (ready) { UnloadShader(postShader); UnloadShader(brightShader_); UnloadShader(blurShader_); }
   ready = false;
 }
 
-int Gfx::addMesh(Mesh m) { meshes_.push_back(m); return (int)meshes_.size() - 1; }
+int Gfx::addMesh(const Mb& b, bool forShift) {
+  Pool& p = pool_[forShift]; Geo g; g.pool = forShift; g.first = (int)p.i.size(); g.count = (int)b.idx.size(); g.base = (int)p.v.size();
+  V3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}; const int n = b.count(); p.v.reserve(p.v.size() + (size_t)n);
+  for (int i = 0; i < n; i++) {
+    const float *q = &b.v[(size_t)i * 3], *m = &b.n[(size_t)i * 3]; const unsigned char* c = &b.c[(size_t)i * 4];
+    lo = {std::min(lo.x, q[0]), std::min(lo.y, q[1]), std::min(lo.z, q[2])}; hi = {std::max(hi.x, q[0]), std::max(hi.y, q[1]), std::max(hi.z, q[2])};
+    auto s = [](float f) { return (short)std::lround(clampf(f, -1.f, 1.f) * 32767.f); };
+    p.v.push_back(Vtx{{q[0], q[1], q[2]}, {s(m[0]), s(m[1]), s(m[2]), 0}, {b.uv[(size_t)i * 2], b.uv[(size_t)i * 2 + 1]}, {c[0], c[1], c[2], c[3]}});
+  }
+  if (!n) { lo = {-1, -1, -1}; hi = {1, 1, 1}; }
+  g.c = (lo + hi) * 0.5f; g.r = Vector3Length(hi - g.c) * 1.04f;
+  p.i.insert(p.i.end(), b.idx.begin(), b.idx.end()); p.dirty = true; p.live++;
+  int id; if (!freeIds_.empty()) { id = freeIds_.back(); freeIds_.pop_back(); meshes_[(size_t)id] = g; } else { id = (int)meshes_.size(); meshes_.push_back(g); }
+  std::array<Lod, LODS> l{}; int k = LODS;
+  for (const Mb::Coarse& c : b.coarse) if (k > 0) l[(size_t)--k] = Lod{addMesh(c.mesh, forShift), 0.125f / std::max(1e-5f, c.err)};   // radius in pixels = half a mesh unit: 0.25 px / (2 err)
+  if (k < LODS) { if ((int)lods_.size() <= id) lods_.resize((size_t)id + 1); lods_[(size_t)id] = l; }
+  return id;
+}
+
+void Gfx::freeMesh(int id) {   // only shapes of the shift, which have no coarser versions; the space comes back when the last one goes
+  Pool& p = pool_[meshes_[(size_t)id].pool]; meshes_[(size_t)id] = Geo{}; freeIds_.push_back(id);
+  if (--p.live == 0) { p.v.clear(); p.i.clear(); }
+}
+
+void Gfx::bindPool(int k) {
+  if (boundPool_ == k) return;
+  boundPool_ = k; Pool& p = pool_[k];
+  if (!p.vao) {
+    glGenVertexArrays(1, &p.vao); glGenBuffers(1, &p.vbo); glGenBuffers(1, &p.ebo);
+    glBindVertexArray(p.vao); glBindBuffer(GL_ARRAY_BUFFER, p.vbo); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, p.ebo);
+    auto at = [](unsigned loc, int n, GLenum type, bool norm, size_t off) { glEnableVertexAttribArray(loc); glVertexAttribPointer(loc, n, type, norm, sizeof(Vtx), (const void*)off); };
+    at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_POSITION, 3, GL_FLOAT, false, offsetof(Vtx, p)); at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_NORMAL, 3, GL_SHORT, true, offsetof(Vtx, n));
+    at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD, 2, GL_FLOAT, false, offsetof(Vtx, uv)); at(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, 4, GL_UNSIGNED_BYTE, true, offsetof(Vtx, c));
+  } else glBindVertexArray(p.vao);
+  if (p.dirty) {
+    p.dirty = false; glBindBuffer(GL_ARRAY_BUFFER, p.vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(p.v.size() * sizeof(Vtx)), p.v.data(), GL_STATIC_DRAW); glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(p.i.size() * 2), p.i.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+  }
+}
+
+void Gfx::setLods(int mesh, std::initializer_list<Lod> l) {
+  if ((int)lods_.size() <= mesh) lods_.resize((size_t)mesh + 1);
+  size_t k = 0; for (const Lod& q : l) lods_[(size_t)mesh][k++] = q;
+}
 
 // Rounded boxes share ONE mesh: the vertex shader re-derives the corner arcs from the instance's size and a physical radius
 // packed into `extra` (radius_cm * 64). That turns ~170 distinct bevel meshes (170 draw calls x3 passes x2 views) into one batch.
 // rbox() therefore returns a virtual id that add() resolves.
 int Gfx::rbox(float bx, float by, float bz) {
   auto q = [](float b) { return std::clamp((int)std::lround(b * 200.f), 1, 100); };
-  if (rboxUnit_ < 0) { rboxUnit_ = addMesh(genRBox(0.25f, 0.25f, 0.25f)); rboxLow_ = addMesh(genRBox(0.25f, 0.25f, 0.25f, 1)); }
+  if (rboxUnit_ < 0) { rboxUnit_ = addMesh(genRBox(0.25f, 0.25f, 0.25f)); rboxLow_ = addMesh(genRBox(0.25f, 0.25f, 0.25f, 1)); rboxSharp_ = addMesh(genBox()); }
   return kRBoxVirt + (q(bx) * 128 + q(by)) * 128 + q(bz);
-}
-
-const Gfx::Bound& Gfx::boundOf(int mesh) {
-  if ((int)bounds_.size() <= mesh) bounds_.resize(mesh + 1);
-  Bound& b = bounds_[mesh];
-  if (b.ready) return b;
-  const Mesh& m = meshes_[mesh];
-  V3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
-  for (int i = 0; i < m.vertexCount; i++) {
-    V3 v{m.vertices[i * 3], m.vertices[i * 3 + 1], m.vertices[i * 3 + 2]};
-    lo = {std::min(lo.x, v.x), std::min(lo.y, v.y), std::min(lo.z, v.z)}; hi = {std::max(hi.x, v.x), std::max(hi.y, v.y), std::max(hi.z, v.z)};
-  }
-  if (m.vertexCount == 0) { lo = {-1, -1, -1}; hi = {1, 1, 1}; }
-  b.c = (lo + hi) * 0.5f;
-  b.r = Vector3Length(hi - b.c) * 1.04f;
-  b.ready = true;
-  return b;
 }
 
 void Gfx::setCull(const Camera3D& cam, int w, int h) {
@@ -429,9 +451,6 @@ void Gfx::setCull(const Camera3D& cam, int w, int h) {
   V3 r = nrm(Vector3CrossProduct(f, cam.up));
   V3 u = Vector3CrossProduct(r, f);
   float asp = (float)w / (float)h;
-  // sun shadows from just outside the frustum still fall into view: widen by the shadow length of a tall object
-  float sy = std::max(0.25f, std::fabs(nrm(light.sunDir).y));
-  cullMargin_ = quality.shadowRes > 0 ? std::min(34.f, 9.f / sy) : 2.f;
   shadowFrame(cam.target, f);
   // side planes (inward normals): left, right, bottom, top, near
   V3 left = nrm(r + f * (th * asp)), right = nrm(r * -1.f + f * (th * asp));
@@ -444,6 +463,7 @@ void Gfx::setCull(const Camera3D& cam, int w, int h) {
 // the square of ground the sun's depth map covers: its centre and its two axes
 void Gfx::shadowFrame(V3 focus, V3 camFwd) {
   V3 L = nrm(light.sunDir), up = std::fabs(L.y) > 0.95f ? V3{0, 0, 1} : V3{0, 1, 0};
+  shL_ = L;
   shCtr_ = focus + V3{camFwd.x, 0, camFwd.z} * (shadowRange * 0.28f);
   shR_ = nrm(Vector3CrossProduct(V3{-L.x, -L.y, -L.z}, up)); shU_ = Vector3CrossProduct(shR_, V3{-L.x, -L.y, -L.z});
 }
@@ -475,46 +495,55 @@ void Gfx::add(int mesh, const Xf& where, Color c, Mode mode, float extra) {
     mesh = rboxUnit_;
   }
   const bool casts = mode == Mode::Toon || mode == Mode::Soft || mode == Mode::Lit, melts = casts || mode == Mode::Foliage || mode == Mode::Glass;
-  int share = casts ? S_BOTHF : (melts ? S_VIEWF : S_VIEW);
+  int share = casts ? S_BOTHF : (melts ? S_VIEWF : S_VIEW), shMesh = mesh;      // shMesh: what the sun's map draws
   if (fadeRadius <= 0.f && !nFadeSpheres) share = casts ? S_BOTH : S_VIEW;
-  if (cullOn_ && mode != Mode::Sky && mode != Mode::SkyV) {
-    const Bound& bd = boundOf(mesh);
-    float sc = std::max({Vector3Length(xf.x), Vector3Length(xf.y), Vector3Length(xf.z)});
-    float rad = bd.r * sc;
-    if (rad < 60.f) {
-      V3 w = xf.t + xf.x * bd.c.x + xf.y * bd.c.y + xf.z * bd.c.z;
-      V3 d = w - cullCam_;
-      float dist = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-      bool keep = rad * cullK_ >= 1.1f * dist;                                       // under about a pixel: invisible
+  if (cullOn_) {
+    const Geo& bd = meshes_[(size_t)mesh];
+    const float sc = std::sqrt(std::max({Vector3DotProduct(xf.x, xf.x), Vector3DotProduct(xf.y, xf.y), Vector3DotProduct(xf.z, xf.z)}));
+    const float rad = bd.r * sc;
+    const V3 w = xf.t + xf.x * bd.c.x + xf.y * bd.c.y + xf.z * bd.c.z;
+    if (mode == Mode::Sky || mode == Mode::SkyV) {                                 // clouds behind the camera
+      for (int i = 0; i < 5; i++) if (cullPl_[i][0] * w.x + cullPl_[i][1] * w.y + cullPl_[i][2] * w.z + cullPl_[i][3] < -rad) { culled++; return; }
+    } else if (rad < 60.f) {
+      const V3 d = w - cullCam_;
+      const float dist = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+      if (rad * cullK_ < 1.1f * dist) { culled++; return; }                          // under about a pixel: invisible
       const float grow = 0.1f + 0.01f * dist + (mode == Mode::Foliage ? 0.6f : 0.f);   // the outline, and grass in the wind, reach beyond the mesh
-      bool seen = keep;
-      for (int i = 0; i < 5 && keep; i++) {
-        float dd = cullPl_[i][0] * w.x + cullPl_[i][1] * w.y + cullPl_[i][2] * w.z + cullPl_[i][3];
-        if (dd < -(rad + (i == 4 ? 0.f : cullMargin_))) keep = false;
-        if (dd < -(rad + grow)) seen = false;
-      }
-      if (!keep) { culled++; return; }
       bool shaded = casts && quality.shadowRes > 0;                                  // can it throw a shadow into the sun's map?
       if (shaded) { const V3 q = w - shCtr_; const float R = shadowRange + rad + 0.5f; shaded = std::fabs(Vector3DotProduct(q, shR_)) < R && std::fabs(Vector3DotProduct(q, shU_)) < R; }
-      if (!seen && !shaded) { culled++; return; }
+      // out of the picture? A shadow still counts if the way from the thing down to (well below) the ground crosses the picture.
+      bool seen = true;
+      const float drop = shaded ? std::max(0.f, w.y + rad + 4.f) / std::max(0.1f, shL_.y) : 0.f;
+      for (int i = 0; i < 5; i++) {
+        const float* pl = cullPl_[i]; const float dd = pl[0] * w.x + pl[1] * w.y + pl[2] * w.z + pl[3];
+        if (dd >= -(rad + grow)) continue;
+        seen = false;
+        if (!shaded || dd - (pl[0] * shL_.x + pl[1] * shL_.y + pl[2] * shL_.z) * drop < -(rad + 0.5f)) { culled++; return; }
+      }
       const bool melt = melts && seen && share >= S_BOTHF && fadeDist(w) < rad + grow;
       share = !seen ? S_SHADOW : (melt ? (shaded ? S_BOTHF : S_VIEWF) : (shaded ? S_BOTH : S_VIEW));
-      // small on the screen: fewer corners, chosen so that the silhouette moves by less than about a quarter of a pixel
-      const float px = 0.5f * sc * cullK_ / std::max(0.1f, dist);
-      if (mesh < P_BUILTIN_COUNT) { if (px < 5.f) mesh = lod_[mesh][1]; else if (px < 13.f) mesh = lod_[mesh][0]; }
-      else if (mesh == rboxUnit_ && bevel * cullK_ < 3.f * dist) mesh = rboxLow_;
+      const float px = 0.5f * sc * cullK_ / std::max(0.1f, dist), tx = 0.25f * sc * (float)quality.shadowRes / (2.f * shadowRange);   // half its size in pixels, and (halved, see Lod) in the map's texels
+      if (mesh == rboxUnit_) {   // bevels under a third of a pixel are sharp edges
+        const float b = bevel * cullK_ / std::max(0.1f, dist);
+        mesh = b < 0.3f ? rboxSharp_ : b < 3.f ? rboxLow_ : rboxUnit_;
+        shMesh = bevel * (float)quality.shadowRes < 2.f * shadowRange ? rboxSharp_ : rboxLow_;
+      } else { mesh = lodOf(mesh, px); shMesh = lodOf(shMesh, tx); }
     }
   }
-  size_t need = (size_t)(mesh + 1) * (int)Mode::COUNT;
+  constexpr float k8 = 1.f / 255.f;
+  const Inst m{{xf.x.x, xf.x.y, xf.x.z, c.r * k8, xf.y.x, xf.y.y, xf.y.z, c.g * k8, xf.z.x, xf.z.y, xf.z.z, c.b * k8, xf.t.x, xf.t.y, xf.t.z, extra}};
+  // picture and sun's map want different meshes: two entries (all depth is one mode, which also saves draw calls)
+  if (share == S_SHADOW) { push(shMesh, Mode::Toon, S_SHADOW, m); return; }
+  if (shMesh != mesh && (share == S_BOTH || share == S_BOTHF)) { push(shMesh, Mode::Toon, S_SHADOW, m); share = share == S_BOTH ? S_VIEW : S_VIEWF; }
+  push(mesh, mode, share, m);
+}
+
+void Gfx::push(int mesh, Mode mode, int share, const Inst& m) {
+  const size_t need = (size_t)(mesh + 1) * (int)Mode::COUNT;
   if (batches_.size() < need) batches_.resize(need);
-  int key = mesh * (int)Mode::COUNT + (int)mode;
-  Batch& b = batches_[key];
+  const int key = mesh * (int)Mode::COUNT + (int)mode;
+  Batch& b = batches_[(size_t)key];
   if (!b.used) { b.used = true; used_.push_back(key); }
-  Matrix m{};
-  m.m0 = xf.x.x; m.m1 = xf.x.y; m.m2 = xf.x.z; m.m3 = c.r / 255.f;
-  m.m4 = xf.y.x; m.m5 = xf.y.y; m.m6 = xf.y.z; m.m7 = c.g / 255.f;
-  m.m8 = xf.z.x; m.m9 = xf.z.y; m.m10 = xf.z.z; m.m11 = c.b / 255.f;
-  m.m12 = xf.t.x; m.m13 = xf.t.y; m.m14 = xf.t.z; m.m15 = extra;
   b.m[share].push_back(m);
 }
 
@@ -526,7 +555,7 @@ void Gfx::prim(int p, V3 pos, V3 size, Color c, float yaw, Mode m, float extra) 
 void Gfx::clearBatches() {
   static const bool dbg = std::getenv("CC_BATCHDBG") != nullptr; static int fr = 0;   // developer: what the triangles are spent on
   if (dbg && ++fr % 120 == 0) {
-    std::vector<std::array<long, 4>> per; for (int k : used_) { long n = 0, s = (long)batches_[k].m[S_SHADOW].size(); for (auto& v : batches_[k].m) n += (long)v.size(); const Mesh& ms = meshes_[k / (int)Mode::COUNT]; per.push_back({n * ms.triangleCount, k, n, s}); }
+    std::vector<std::array<long, 4>> per; for (int k : used_) { long n = 0, s = (long)batches_[k].m[S_SHADOW].size(); for (auto& v : batches_[k].m) n += (long)v.size(); per.push_back({n * meshes_[(size_t)(k / (int)Mode::COUNT)].count / 3, k, n, s}); }
     std::sort(per.rbegin(), per.rend()); long sum = 0; for (auto& p : per) sum += p[0];
     std::fprintf(stderr, "batches %zu, %ld k triangles:", per.size(), sum / 1000);
     for (size_t i = 0; i < 14 && i < per.size(); i++) std::fprintf(stderr, " mesh%ld/%ld %ldx(%ld shadow only)=%ldk", per[i][1] / (int)Mode::COUNT, per[i][1] % (int)Mode::COUNT, per[i][2], per[i][3], per[i][0] / 1000);
@@ -540,7 +569,7 @@ void Gfx::clearBatches() {
 
 void Gfx::beginFrame() {}
 
-void Gfx::use(int mode, bool fade) { now_ = &prog_[mode][fade]; rlEnableShader(now_->sh.id); }
+void Gfx::use(int mode, bool fade) { now_ = &prog_[mode][fade]; rbNow_ = -1; rlEnableShader(now_->sh.id); }
 
 // everything the scene programs know about this view (the block Frame in shaders.cpp); cam is null in the shadow pass
 void Gfx::uniforms(const Camera3D* cam, int vw, int vpH, const Matrix& mvp) {
@@ -570,28 +599,26 @@ void Gfx::uniforms(const Camera3D* cam, int vw, int vpH, const Matrix& mvp) {
 void Gfx::drawBatch(int mesh, const Batch& b, int from, int to) {
   const int base = b.base[from], n = b.base[to + 1] - base;
   if (n <= 0) return;
-  const Mesh& ms = meshes_[mesh];
+  const Geo& ms = meshes_[(size_t)mesh];
   rlSetUniform(now_->base, &base, SHADER_UNIFORM_INT, 1);
-  int rb = mesh == rboxUnit_ || mesh == rboxLow_ ? 1 : 0;
-  rlSetUniform(now_->rb, &rb, SHADER_UNIFORM_INT, 1);
-  rlEnableVertexArray(ms.vaoId);
-  rlDrawVertexArrayElementsInstanced(0, ms.triangleCount * 3, 0, n);
+  const int rb = mesh == rboxUnit_ || mesh == rboxLow_ || mesh == rboxSharp_;
+  if (rb != rbNow_) { rlSetUniform(now_->rb, &rb, SHADER_UNIFORM_INT, 1); rbNow_ = rb; }
+  bindPool(ms.pool);
+  glDrawElementsInstancedBaseVertex(GL_TRIANGLES, ms.count, GL_UNSIGNED_SHORT, (const void*)(size_t)(ms.first * 2), n, ms.base);
   drawCalls++; instances += n;
 }
 
-// All instance matrices of a view live in one RGBA32F texture (4 texels each) that is uploaded once per view;
+// All instance matrices of a view live in one buffer texture (4 texels each) that is filled once per view;
 // every draw then only sets a base index. (raylib's DrawMeshInstanced rebuilt a VBO per call, and changing
 // instance attribute pointers per draw is slow on macOS' GL-on-Metal.)
 void Gfx::stageInstances() {
   if (staged_) return;
   staged_ = true;
   if (!instTex_[0]) {
-    for (unsigned& t : instTex_) {
-      t = rlLoadTexture(nullptr, INST_W, INST_H, RL_PIXELFORMAT_UNCOMPRESSED_R32G32B32A32, 1);
-      rlTextureParameters(t, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_NEAREST);
-      rlTextureParameters(t, RL_TEXTURE_MIN_FILTER, RL_TEXTURE_FILTER_NEAREST);
-      rlTextureParameters(t, RL_TEXTURE_WRAP_S, RL_TEXTURE_WRAP_CLAMP);
-      rlTextureParameters(t, RL_TEXTURE_WRAP_T, RL_TEXTURE_WRAP_CLAMP);
+    glGenTextures(INST_RING, instTex_); glGenBuffers(INST_RING, instBuf_);
+    for (int k = 0; k < INST_RING; k++) {
+      glBindBuffer(GL_TEXTURE_BUFFER, instBuf_[k]); glBufferData(GL_TEXTURE_BUFFER, INST_MAX * sizeof(Inst), nullptr, GL_STREAM_DRAW);
+      glBindTexture(GL_TEXTURE_BUFFER, instTex_[k]); glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, instBuf_[k]);
     }
   }
   if (warm_ > 0) {                        // one speck of everything, so that the card's programs are all built while loading
@@ -599,36 +626,29 @@ void Gfx::stageInstances() {
     for (int m = 0; m < (int)Mode::COUNT; m++) {
       const int key = P_BOX * (int)Mode::COUNT + m; if (batches_.size() <= (size_t)key) batches_.resize((size_t)key + 1);
       Batch& b = batches_[key]; if (!b.used) { b.used = true; used_.push_back(key); }
-      Matrix s{}; s.m13 = -500.f; b.m[m == (int)Mode::Foliage || m == (int)Mode::Glass ? S_VIEWF : S_BOTHF].push_back(s); b.m[S_BOTH].push_back(s);
+      Inst s{}; s.v[13] = -500.f; b.m[m == (int)Mode::Foliage || m == (int)Mode::Glass ? S_VIEWF : S_BOTHF].push_back(s); b.m[S_BOTH].push_back(s);
     }
   }
   stage_.clear();
-  const size_t cap = (size_t)INST_W / 4 * INST_H;
   for (int key : used_) {
-    Batch& b = batches_[key];
+    Batch& b = batches_[(size_t)key];
     for (int s = 0; s < SHARES; s++) {
       b.base[s] = (int)stage_.size();
-      if (stage_.size() + b.m[s].size() > cap) continue;
-      for (const Matrix& m : b.m[s]) {   // field-name order (m0..m15), like MatrixToFloatV
-        float16 f = MatrixToFloatV(m);
-        std::memcpy(&stage_.emplace_back(), f.v, sizeof(Matrix));
-      }
+      if (stage_.size() + b.m[s].size() <= (size_t)INST_MAX) stage_.insert(stage_.end(), b.m[s].begin(), b.m[s].end());
     }
     b.base[SHARES] = (int)stage_.size();
   }
-  int rows = (int)((stage_.size() + 511) / 512);
-  if (rows == 0) rows = 1;
-  stage_.resize((size_t)rows * 512);
   instIdx_ = (instIdx_ + 1) % INST_RING;
-  rlUpdateTexture(instTex_[instIdx_], 0, 0, INST_W, rows, RL_PIXELFORMAT_UNCOMPRESSED_R32G32B32A32, stage_.data());
+  glBindBuffer(GL_TEXTURE_BUFFER, instBuf_[instIdx_]); glBufferSubData(GL_TEXTURE_BUFFER, 0, (GLsizeiptr)(stage_.size() * sizeof(Inst)), stage_.data());
 }
 
 void Gfx::bindInstances() {
   rlActiveTextureSlot(1);
-  rlEnableTexture(instTex_[instIdx_]);
+  glBindTexture(GL_TEXTURE_BUFFER, instTex_[instIdx_]);
   rlActiveTextureSlot(2);
   glBindTexture(GL_TEXTURE_2D, shTex_);
   rlActiveTextureSlot(0);
+  boundPool_ = -1;
 }
 
 // the picture: first what can't dissolve (no discard: the card skips whatever is hidden), then the few pieces that may
@@ -640,7 +660,7 @@ void Gfx::drawModes(std::initializer_list<Mode> modes, int as) {
       const Batch& b = batches_[key]; const int from = fade ? S_BOTHF : S_BOTH, to = fade ? S_VIEWF : S_VIEW;
       if (b.base[to + 1] <= b.base[from]) continue;
       if (!any) { use(sm, fade); any = true; }
-      drawBatch(key / (int)Mode::COUNT, b, from, to);
+      const int mesh = key / (int)Mode::COUNT; drawBatch(as >= 0 && mesh == rboxSharp_ ? rboxLow_ : mesh, b, from, to);   // the outline needs the bevel's corners: the same line at every distance
     }
   }
 }

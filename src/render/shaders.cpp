@@ -45,7 +45,7 @@ in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec3 vertexNormal;
 in vec4 vertexColor;
-uniform sampler2D uInst;    // all instance matrices of this view: 4 RGBA32F texels per instance
+uniform samplerBuffer uInst;    // all instance matrices of this view: 4 RGBA32F texels per instance
 uniform int uBase;
 uniform int uRB;            // 1 while drawing the shared rounded-box mesh (bevel radius packed in extra)
 out vec3 vN;
@@ -59,8 +59,8 @@ out vec3 vNL;
 out float vDepth;
 void main() {
   int iid = uBase + gl_InstanceID;
-  ivec2 ip = ivec2((iid % 512) * 4, iid / 512);
-  mat4 M = mat4(texelFetch(uInst, ip, 0), texelFetch(uInst, ip + ivec2(1, 0), 0), texelFetch(uInst, ip + ivec2(2, 0), 0), texelFetch(uInst, ip + ivec2(3, 0), 0));
+  int ip = iid * 4;
+  mat4 M = mat4(texelFetch(uInst, ip), texelFetch(uInst, ip + 1), texelFetch(uInst, ip + 2), texelFetch(uInst, ip + 3));
   vCol = vec3(M[0].w, M[1].w, M[2].w);
   float ex = M[3].w;
   float bev = 0.0;
