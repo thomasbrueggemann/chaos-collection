@@ -19,7 +19,7 @@
 
 namespace cc {
 
-enum class Screen { Title, Join, Select, Garage, Play, Results, Wizard, Settings, Phone, Secrets };
+enum class Screen { Title, Join, Select, Garage, Play, Results, Wizard, Settings, Phone, Secrets, Levels };
 
 struct Slot {
   bool joined = false, buddy = false, ready = false;
@@ -166,6 +166,8 @@ class App {
   struct LastView { Camera3D cam{}; Rectangle r{}; } lastView[2]; int lastViews = 0;
   std::string bubbleSaid; float bubbleT = 0; int bubbleWords = 0;   // the call's speech bubble: when the last word came
   std::function<Camera3D()> camOverride;      // scripted scenes
+  bool hudOff = false;
+  int justOpened = 0;                          // results: this shift's score just opened this place (0 none)                        // scripted scenes: the picture only (the level select thumbnails)
   void phoneTick(float dt);
   void phoneStart();
   void phoneOpen(int next);
@@ -215,6 +217,7 @@ class App {
   void joinFrame(float dt);
   void selectFrame(float dt);
   void garageFrame(float dt);
+  void levelsFrame(float dt);              // levels.cpp: pick a place (picture cards) and the difficulty
   void resultsFrame(float dt);
   void settingsFrame(float dt);
   void secretsFrame(float dt);                // the secrets book (secrets_page.cpp)

@@ -541,8 +541,8 @@ void App::selectFrame(float dt) {
 }
 
 // ---------------------------------------------------------------- garage
-static const char* kRowNames[] = {"BODY", "PAINT", "ACCENT", "STRIPES", "HORN", "ORNAMENT", "WHEELS", "PERK", "SHIFT", "DIFFICULTY", "GO!"};
-constexpr int GARAGE_ROWS = 11;
+static const char* kRowNames[] = {"BODY", "PAINT", "ACCENT", "STRIPES", "HORN", "ORNAMENT", "WHEELS", "PERK", "GO!"};
+constexpr int GARAGE_ROWS = 9;   // the truck only: where to go (and how hard) is picked on the next screen (levels.cpp)
 
 static bool unlocked(const PartDef* defs, int i, int medals) { return defs[i].unlockMedals <= medals; }
 
@@ -556,8 +556,6 @@ void App::garageFrame(float dt) {
   audio.setMusic((int)MusicKind::Menu, 1.f);
   TruckStyle& st = cfg.style;
   int medals = cfg.medals;
-  int maxShift = std::min(SHIFT_COUNT, cfg.bestShift + 1);
-  if (shiftPick > maxShift) shiftPick = maxShift;
   bool go = false;
   for (int i = 0; i < 2; i++) {
     if (!slot[i].joined || slot[i].buddy) continue;
@@ -580,25 +578,22 @@ void App::garageFrame(float dt) {
         case 5: st.ornament = cycle(kOrnaments, ORN_COUNT, st.ornament, dir, medals); break;
         case 6: st.wheels = cycle(kWheels, WHEEL_COUNT, st.wheels, dir, medals); break;
         case 7: st.perk = cycle(kPerks, PERK_COUNT, st.perk, dir, medals); break;
-        case 8: shiftPick = std::clamp(shiftPick + dir, 1, maxShift); break;
-        case 9: cfg.difficulty = std::clamp(cfg.difficulty + dir, 0, 2); break;
         default: changed = false;
       }
       if (changed) { audio.play(Sfx::Pop, 0.7f, 1.f + 0.1f * dir); if (menuSel != 4) { sillyT = 0.2f; sillyKind = 2; } }
     }
     if (n.a || n.start) {
-      if (menuSel == 10 || n.start) go = true;
+      if (menuSel == GARAGE_ROWS - 1 || n.start) go = true;
       else if (menuSel == 4) { audio.play((Sfx)((int)Sfx::HornClassic + st.horn), 1.f); sillyT = 0.6f; sillyKind = 1; }
       else audio.play(Sfx::UiSelect, 0.7f);
-      menuSel = 10;                                              // the same key twice always starts the shift
+      menuSel = GARAGE_ROWS - 1;                                 // the same key twice always goes on
     }
     if (n.b) { for (Slot& s : slot) s.ready = false; changeScreen(Screen::Select); return; }
   }
   if (go) {
     saveCfg();
-    audio.play(Sfx::Fanfare);
-    if (cfg.phoneOn && !phoneAsked && !desk.ready && !args.bots) { phoneOpen(1); return; }   // once per session: want characters to call you?
-    startShift(shiftPick);
+    audio.play(Sfx::UiSelect);
+    changeScreen(Screen::Levels);
     return;
   }
   float u = U(H);
@@ -624,9 +619,7 @@ void App::garageFrame(float dt) {
       case 5: v = kOrnaments[st.ornament].name; break;
       case 6: v = kWheels[st.wheels].name; break;
       case 7: v = kPerks[st.perk].name; break;
-      case 8: v = std::to_string(shiftPick) + " - " + mood(shiftPick).name; break;
-      case 9: v = cfg.difficulty == 0 ? "Easy (forgiving)" : (cfg.difficulty == 1 ? "Normal" : "Hard (spicy)"); break;
-      default: v = "START SHIFT"; arrows = false;
+      default: v = "PICK A PLACE"; arrows = false;
     }
     menuRow(i, Rectangle{rx, ry + i * (rh + 8 * u), rw, rh}, kRowNames[i], v, i == menuSel, arrows);
   }
@@ -643,8 +636,7 @@ void App::garageFrame(float dt) {
     case 5: describe(kOrnaments, ORN_COUNT, st.ornament); break;
     case 6: describe(kWheels, WHEEL_COUNT, st.wheels); break;
     case 7: describe(kPerks, PERK_COUNT, st.perk); break;
-    case 8: desc = mood(shiftPick).subtitle; if (maxShift < SHIFT_COUNT) hint = "Clear " + std::string(mood(maxShift).name) + " to unlock the next place"; break;
-    case 10: desc = "Everybody ready? Nobody is."; break;
+    case GARAGE_ROWS - 1: desc = "Everybody ready? Nobody is."; break;
     default: desc = "Looking good. Smells worse.";
   }
   ui::text(desc, rx, ry + GARAGE_ROWS * (rh + 8 * u) + 6 * u, 30 * u, WHITE, Align::Left, INK, 3 * u);
@@ -884,10 +876,10 @@ void App::resultsFrame(float dt) {
   audio.setMusic((int)MusicKind::Results, 1.f);
   bool win = game.outcome == Outcome::Win;
   const bool nightNext = win && (game.cfg.shift >= SHIFT_COUNT || game.cfg.night > 0);     // after the third shift (and after every night shift): one more night
-  const bool nextShift = win && game.cfg.shift < SHIFT_COUNT && game.cfg.night == 0;
+  const bool nextShift = game.cfg.shift < SHIFT_COUNT && game.cfg.night == 0 && cfg.placeOpen(game.cfg.shift + 1);
   int opts = 3 + (nextShift ? 1 : 0) + (nightNext ? 1 : 0);
   std::vector<std::string> names;
-  if (nextShift) names.push_back("NEXT SHIFT");
+  if (nextShift) names.push_back("NEXT PLACE");
   if (nightNext) names.push_back("NIGHT SHIFT");
   names.push_back("PLAY AGAIN"); names.push_back("GARAGE"); names.push_back("TITLE");
   int pick = -1;
@@ -903,7 +895,7 @@ void App::resultsFrame(float dt) {
   if (pick >= 0) {
     audio.play(Sfx::UiSelect);
     const std::string& nm = names[pick];
-    if (nm == "NEXT SHIFT") { shiftPick = game.cfg.shift + 1; startShift(shiftPick); }
+    if (nm == "NEXT PLACE") { shiftPick = game.cfg.shift + 1; startShift(shiftPick); }
     else if (nm == "NIGHT SHIFT") { int n = game.cfg.night + 1; nextNight = n; startShift(SHIFT_COUNT - (n - 1) % SHIFT_COUNT); }   // the night shifts go round all the places, from the hill back to Maple Street
     else if (nm == "PLAY AGAIN") { nextNight = game.cfg.night; startShift(game.cfg.shift); }
     else if (nm == "GARAGE") { shiftPick = game.cfg.shift; changeScreen(Screen::Garage); }
@@ -950,6 +942,10 @@ void App::resultsFrame(float dt) {
   // headline
   ui::logoText(win ? "SHIFT COMPLETE!" : "KABLAMMO!", W * 0.5f, 10 * u, 120 * u, win ? C(255, 214, 50) : C(255, 100, 70), INK, timeS, screenT * 1.2f);
   if (title) ui::text(title, W * 0.5f, 138 * u, 38 * u, WHITE, Align::Center, INK, 3.5f * u);
+  if (justOpened > 0) {   // the score was good enough: the next place is open
+    float a = std::clamp(screenT * 2.f - 1.f, 0.f, 1.f), s = 1.f + 0.06f * std::sin(timeS * 5.f);
+    ui::text(std::string("NEW PLACE OPEN: ") + mood(justOpened).name + "!", W * 0.5f, H - 300 * u, 52 * u * s, ui::withAlpha(C(120, 255, 150), a), Align::Center, ui::withAlpha(INK, a), 5 * u);
+  }
   // the score card
   float cw = std::min(820.f * u, W * 0.5f), cx0 = 50 * u, cy0 = 200 * u, ch = H - cy0 - 220 * u;
   float slideIn = ui::easeOutBack(std::min(1.f, screenT * 2.2f));
@@ -1138,6 +1134,7 @@ void App::sceneSetup() {
   if (sc == "characters" || sc == "select") { slot[1].joined = true; slot[1].dev = DEV_KB1; slot[1].ch = 3; slot[1].col = 4; screen = Screen::Select; return; }
   if (sc == "garage") { slot[1].joined = true; slot[1].dev = DEV_KB1; slot[1].ch = 3; slot[1].col = 4; cfg.style = TruckStyle{}; cfg.style.paint = 3; cfg.style.ornament = std::getenv("CC_ORN") ? std::atoi(std::getenv("CC_ORN")) : 1; cfg.style.stripe = 1; screen = Screen::Garage; menuSel = 4; return; }
   if (sc == "settings") { screen = Screen::Settings; return; }
+  if (sc == "levels") { slot[1].joined = true; slot[1].dev = DEV_KB1; cfg.bestMedal[0] = 3; cfg.bestMedal[1] = 1; cfg.bestScore[0] = 1240; cfg.bestScore[1] = 1320; cfg.bestScore[2] = 700; shiftPick = 2; screen = Screen::Levels; return; }
   if (sc == "book") { screen = Screen::Secrets; for (int i : {0, 3, 4, 8, 13, 22, 27, 31}) cfg.secrets.insert(i); return; }
   if (sc == "wizard") {
     int id = input.attachVirtual(6, 12, 1);
@@ -1151,6 +1148,13 @@ void App::sceneSetup() {
   if (clearScene(sc)) return;
   if (wonderScene(sc)) return;
   if (sc == "shift") { startShift(args.shift); return; }
+  if (sc == "thumb") {   // the level select picture of a place: no HUD, a high three-quarter view of the first house and the street
+    startShift(args.shift); hudOff = true;
+    const World& w = game.world; const Stop& st = w.stops[0]; const int sd = st.side;
+    const V3 eye = w.route.posAt(st.s - 30.f, -sd * 5.f) + V3{0, 10.f, 0}, at = w.route.posAt(st.s + 2.f, sd * 7.f) + V3{0, 1.2f, 0};
+    camOverride = [eye, at]() { Camera3D c{}; c.position = eye; c.target = at; c.up = {0, 1, 0}; c.fovy = 52.f; c.projection = CAMERA_PERSPECTIVE; return c; };
+    sceneT0 = game.t; return;
+  }
   if (sc == "idle") {   // dev: the two crew members just stand about (CC_CH0 / CC_CH1 pick who) so the idle gags can be eyeballed
     if (const char* e = std::getenv("CC_CH0")) slot[0].ch = std::atoi(e);
     if (const char* e = std::getenv("CC_CH1")) slot[1].ch = std::atoi(e);

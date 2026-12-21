@@ -20,6 +20,7 @@ struct Config {
   int bestShift = 0;                  // highest shift cleared (0 none)
   int bestScore[SHIFT_COUNT] = {};
   int bestMedal[SHIFT_COUNT] = {};    // 0..3 per shift; `medals` is their sum
+  bool placeOpen(int shift) const { return shift <= 1 || (shift <= SHIFT_COUNT && bestScore[shift - 2] >= unlockScore(shift - 1)); }
   bool screenShake = true;
   bool musicOn = true;
   int quality = 2;                    // 0 low .. 3 ultra

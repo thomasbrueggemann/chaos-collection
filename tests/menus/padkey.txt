@@ -24,6 +24,8 @@ shot garage_switched_to_keys
 pad 1 tap UP
 pad 1 tap A
 pad 1 tap A
+until levels
+pad 1 tap A
 until phone
 wait 1
 shot phone_pad

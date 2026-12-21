@@ -22,7 +22,7 @@ float easeOutElastic(float x) {
 Icon iconForLabel(const std::string& l) {
   struct M { const char* k; Icon i; };
   static const M m[] = {
-    {"PLAY AGAIN", Icon::Again}, {"NEXT SHIFT", Icon::Next}, {"NIGHT SHIFT", Icon::Skull}, {"PLAY", Icon::Play}, {"PRACTICE", Icon::Flag}, {"PAD SETUP", Icon::Pad}, {"SETTINGS", Icon::Gear}, {"QUIT TO TITLE", Icon::Home},
+    {"PLAY AGAIN", Icon::Again}, {"NEXT SHIFT", Icon::Next}, {"NEXT PLACE", Icon::Next}, {"NIGHT SHIFT", Icon::Skull}, {"PLAY", Icon::Play}, {"PRACTICE", Icon::Flag}, {"PAD SETUP", Icon::Pad}, {"SETTINGS", Icon::Gear}, {"QUIT TO TITLE", Icon::Home},
     {"QUIT", Icon::Quit}, {"GARAGE", Icon::Garage}, {"TITLE", Icon::Home}, {"BODY", Icon::Truck}, {"PAINT", Icon::Paint}, {"ACCENT", Icon::Paint}, {"STRIPES", Icon::Stripes},
     {"HORN", Icon::Horn}, {"ORNAMENT", Icon::Duck}, {"WHEELS", Icon::Wheel}, {"PERK", Icon::Perk}, {"SHIFT", Icon::Sun}, {"DIFFICULTY", Icon::Skull}, {"GO!", Icon::Flag},
     {"MASTER VOLUME", Icon::Volume}, {"MUSIC VOLUME", Icon::Music}, {"MUSIC", Icon::Music}, {"SFX VOLUME", Icon::Sound}, {"SCREEN SHAKE", Icon::Fist}, {"SPLIT SCREEN", Icon::Split},

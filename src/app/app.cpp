@@ -150,7 +150,7 @@ void App::saveCfg() {
   cfg.save();
 }
 
-void App::changeScreen(Screen s) { screen = s; screenT = 0; menuSel = s == Screen::Garage ? 10 : 0; menuSel2 = 0; quitAsk = false; hots.clear(); hotsNext.clear(); }   // the garage starts on GO!
+void App::changeScreen(Screen s) { screen = s; screenT = 0; menuSel = s == Screen::Garage ? 8 : 0; menuSel2 = 0; quitAsk = false; hots.clear(); hotsNext.clear(); }   // the garage starts on GO!
 
 void App::takeScreenshot(const std::string& name) {
   Image img = LoadImageFromScreen();
@@ -269,6 +269,7 @@ void App::frame(float dt) {
     case Screen::Join: joinFrame(dt); break;
     case Screen::Select: selectFrame(dt); break;
     case Screen::Garage: garageFrame(dt); break;
+    case Screen::Levels: levelsFrame(dt); break;
     case Screen::Play: playFrame(dt); break;
     case Screen::Results: resultsFrame(dt); break;
     case Screen::Settings: settingsFrame(dt); break;
@@ -559,12 +560,14 @@ void App::drawPlayInner(float dt) {
     { prof::Scope p(prof::Post); gfx.drawTargetToScreen(tgt[v], r, scene->flash, damage, 0.f, v); }
     prof::Scope ph(prof::Hud);
     ui::setGlyphs(glyphsFor(input.find(game.pl[viewPl[v]].dev)));   // every half shows the buttons of its own player
+    if (hudOff) continue;
     ui::drawView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     ui::drawClearView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     rlDrawRenderBatchActive(); gpuMark("hud");
     g_prof.v[3] += q1 - q0; g_prof.v[5] += scene->buildMs;  g_prof.v[4] += nowMs() - q1;
   }
   prof::Scope ph(prof::Hud);
+  if (hudOff) return;
   if (n == 2) drawDivider(rv[0], rv[1]);
   if (practiceOn) { drawPractice(rv, n, viewPl); return; }
   shareGlyphs();
@@ -597,13 +600,15 @@ void App::drawDivider(Rectangle a, Rectangle b) {
 
 void App::endShiftToResults() {
   desk.leaveShift(game); phoneUsed |= game.phone.used;
+  const int si = std::clamp(game.cfg.shift - 1, 0, SHIFT_COUNT - 1);
+  const bool wasOpen = cfg.placeOpen(si + 2);
   if (game.outcome == Outcome::Win) {
     cfg.bestShift = std::max(cfg.bestShift, game.cfg.shift);
-    int si = std::clamp(game.cfg.shift - 1, 0, SHIFT_COUNT - 1);
     cfg.bestMedal[si] = std::max(cfg.bestMedal[si], game.medal);
     cfg.recount();
-    cfg.bestScore[si] = std::max(cfg.bestScore[si], game.score);
   }
+  cfg.bestScore[si] = std::max(cfg.bestScore[si], game.score);           // a good try counts too: the score opens the next place
+  justOpened = (!wasOpen && si + 2 <= SHIFT_COUNT && cfg.placeOpen(si + 2)) ? si + 2 : 0;
   saveCfg();
   audio.silenceMusic();
   audio.setEngine(false, 0, 0);

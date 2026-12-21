@@ -112,6 +112,8 @@ struct Mood {
 const Mood& mood(int shift);   // shift 1..SHIFT_COUNT
 constexpr int SHIFT_COUNT = 6;
 inline Place placeOf(int shift) { return mood(shift).place; }
+// The next place opens once the best score here reaches this (any finished shift counts, made it to the dump or not).
+inline int unlockScore(int shift) { return 1000 + 200 * (std::clamp(shift, 1, SHIFT_COUNT) - 1); }
 // Old three-step tuning tables (first, middle, last shift) spread over all the shifts.
 inline float shiftK(const float (&k)[3], int shift) {
   float t = clampf((float)(shift - 1) / (float)(SHIFT_COUNT - 1), 0.f, 1.f) * 2.f;

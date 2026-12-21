@@ -28,5 +28,8 @@ repeat ENTER garage 90
 click PAINT
 shot garage_keys
 click GO!
+until levels
+shot levels_mouse
+tap ENTER
 until shift
 expect solo
