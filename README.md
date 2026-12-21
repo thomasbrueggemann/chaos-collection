@@ -141,6 +141,7 @@ every start. The server starts with the PHONE screen and ends with the game.
 | Trouble | What helps |
 |---|---|
 | The page does not load | Same Wi-Fi? Guest networks often keep devices apart. If macOS asked whether Python may accept connections, the answer must be *Allow* (System Settings > Network > Firewall > Options). A VPN can block it too. |
+| Game sound stutters or hangs | The game writes `sound.log` next to its settings: which output, how many frames per block, every hiccup. If the sound card stops asking for sound it is started again after a second by itself. |
 | It does not ring | Page open, phone unlocked, volume up (use the test ring on the page). Two or three calls per shift is all there is. |
 | The warning comes back | The computer got a new address in the network. Accept it again. |
 | "All telephone lines are busy" | Another copy of the game is running. |

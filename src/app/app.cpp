@@ -105,6 +105,7 @@ bool App::init() {
   scene = std::make_unique<Scene>(gfx);
   input.useKeyboard = true;
   input.init(&cfg);
+  if (!shots || own) audio.logPath = dir + "/sound.log";
   bool audioOk = audio.init(!args.noAudio && (!shots || args.benchPaced));
   (void)audioOk;
   audio.master = args.bench > 0 ? 0.f : cfg.master; audio.musicVol = cfg.music; audio.sfxVol = cfg.sfx; audio.musicOn = cfg.musicOn;
