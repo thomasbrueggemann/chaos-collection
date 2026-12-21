@@ -10,6 +10,7 @@ struct HsRun { int mode = 0; float truckGap = 40.f; };       // mode 0 adult alo
 static void hsPark(Game& g, int lot, float gap) {            // the truck stands `gap` metres up the street from the house (far away)
   const Route& R = g.world.route; const float s0 = R.project(g.world.lots[lot].center); float s = s0 + gap; if (s > g.world.dumpS - 25.f) s = s0 - gap * 0.7f; s = std::clamp(s, 12.f, g.world.dumpS - 25.f);
   g.tr.pos = R.posAt(s, 1.9f); g.tr.yaw = R.yawAt(s); g.tr.s = s; g.tr.speed = 0;
+  for (int k = 0; k < 20 && distXZ(g.tr.pos, g.world.lots[lot].center) > gap + 2.f; k++) { s += s > s0 ? -1.f : 1.f; g.tr.pos = R.posAt(s, 1.9f); g.tr.yaw = R.yawAt(s); g.tr.s = s; }   // set-back lots (the city's shops): not beyond the catch-up catapult
   while (g.tr.nextStop < (int)g.world.stops.size() && g.world.stops[g.tr.nextStop].s + 9.f < s) g.tr.nextStop++;
 }
 static void hsClear(Game& g, V3 at, float r) { for (Item& it : g.items) if (it.alive && distXZ(it.pos, at) < r) it.alive = false; for (Resident& q : g.res) if (distXZ(q.pos, at) < 3.f) q.pos = at + v3(0, 0, 12.f); }

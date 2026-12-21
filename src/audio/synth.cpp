@@ -417,8 +417,29 @@ Pcm make(Sfx id) {
 
 
     // ======== Neon Night Market (city) sounds ========
-    case Sfx::TramBell: { Buf a = clang(1320.f, 0.9f, 1.2f); Buf b2 = clang(1320.f, 0.6f, 1.2f); size_t off = (size_t)(0.22f * SR); a.v.resize(std::max(a.v.size(), off + b2.v.size())); for (size_t i = 0; i < b2.v.size(); i++) a.v[off + i] += b2.v[i]; return finish(a, 0.6f); }
-    case Sfx::TramHum: { Buf a = horn(70.f, 75.f, 1.6f, 1.005f, 400.f, 0.02f, 0.15f, seed); return finish(a, 0.45f, 0.2f); }
+    case Sfx::TramBell: {   // the friendly tram's "ding-ding": a bright hand bell, struck twice, the second a touch softer
+      auto ding = [](float f0, float vol) {
+        static const float ratios[] = {1.f, 2.f, 3.01f, 4.18f, 5.43f};
+        return gen(0.75f, [=](float t, size_t) {
+          float x = 0;
+          for (int k = 0; k < 5; k++) x += std::sin(TWO_PI * f0 * ratios[k] * t + k) * std::exp(-t * (4.5f + k * 3.f)) / (1.f + k * 0.8f);
+          x += std::sin(TWO_PI * 3900.f * t) * std::exp(-t * 90.f) * 0.5f;   // the striker's tick
+          return x * vol * std::min(1.f, t * 900.f);
+        });
+      };
+      Buf a(0.95f); a.mix(ding(1318.f, 1.f), 0.f); a.mix(ding(1318.f, 0.75f), 0.19f);
+      return finish(a, 0.55f, 0.05f); }
+    case Sfx::TramHum: {    // the tram rolling by: a low electric hum, a motor whine that rises, and the clack-clack of the rail joints
+      Noise n(seed); LP l; l.set(900.f);
+      Buf a = gen(1.5f, [&](float t, size_t) {
+        const float u = t / 1.5f;
+        float x = std::sin(TWO_PI * 100.f * t) * 0.5f + std::sin(TWO_PI * 200.f * t) * 0.25f;
+        x += std::sin(TWO_PI * (330.f + 190.f * u) * t) * 0.18f;
+        x += l.run(n.next()) * 0.25f;
+        for (float c0 : {0.35f, 0.47f, 1.05f, 1.17f}) if (t > c0) x += std::sin(TWO_PI * 180.f * (t - c0)) * std::exp(-(t - c0) * 60.f) * 0.9f;
+        return x * envAR(t, 1.5f, 0.25f, 0.4f);
+      });
+      return finish(a, 0.4f, 0.2f); }
 
     default: break;
   }
