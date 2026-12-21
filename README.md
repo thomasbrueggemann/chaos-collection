@@ -49,7 +49,7 @@ once, and pads and keyboard can be mixed.
 | L: lift arm (near the hopper or in the cab) | L | Q | U |
 | C-up: honk or taunt | C-up | R | I |
 | C-down: get in / out of the truck | C-down | C | K |
-| C-left / C-right: turn camera (tap C-right in solo: change buddy order) | C-left / C-right | Z / X | J / L |
+| C-left / C-right: swing the camera left / right, like the N64 classics (tap C-right in solo: change buddy order) | C-left / C-right | Z / X | J / L |
 | Start: join, pause, take over the robot buddy | Start | Tab | Enter |
 
 One person at the keyboard can use both columns at once (plus Space to grab); the keys are only split when a second person

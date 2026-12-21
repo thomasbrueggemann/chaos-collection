@@ -264,6 +264,9 @@ them in the garbage truck too, for extra sillyness"
   (steals a hat, marches along, sits on the truck) and never knocks a player down, blocks or makes them drop things. One honk, boop or any food sends
   it off happily, or makes it a friend that helps. The same test for every other pest: annoying twice is too much.
 - **Lift anything**: trees, light posts, street signs, hedges, parked cars, sheds and whole houses can be pulled out and fed to the truck.
+  So can nearly all other scenery of the six places (cones, benches, snowmen, boats, market stalls, tractors, even the windmill): `upSpot()` says how heavy each
+  piece is and how large it looks on the shoulders. Fixed: puddles, the dump and its gate, the pier, flags over the road. Cows and hens can be carried and
+  tossed too, but the truck never eats an animal. Preview: `--scene liftshow --shift N`, `--scene cowlift`; quick test: `chaos_tests --lift`.
   Same button as always (grab; hold for big things) with a strain animation, wobble, then POP. Size shows: tree and post alone (waddling under
   it), house with both players or the robot, or alone with a long funny struggle. Roots, cables, a bath and a surprised resident in the tub stay behind; the
   house keeps its lights on, curtains twitch, someone waves from the window. The truck opens its mouth absurdly wide, gulps, bulges in the shape of
