@@ -63,7 +63,7 @@ static const ItemDef kItemTable[(int)ItemId::COUNT] = {
   {"Beach Ball (Over-Inflated)",  0.55f, 1.1f, 0.5f, 15, 0.0f, 0, LT | RL,    R::Inflate,    Sfx::Boing,     "BWOING!"},
   {"Prize Sandcastle",            0.70f, 1.0f, 2.f, 35, 0.0f, 0, FX | PR,    R::Splat,      Sfx::Splat,     "SPLUMPH!"},
   {"Surfboard (Never Surfed)",    0.60f, 0.3f, 1.5f, 25, 0.0f, 0, FL,        R::Splash,     Sfx::Splash,    "COWABUNGA!"},
-  {"Runaway Hay Bale",            0.90f, 1.2f, 3.f, 30, 0.0f, 0, FL | RL | HV, R::Sneeze,   Sfx::Sneeze,    "HAY-CHOO!"},
+  {"Runaway Hay Bale",            0.90f, 1.4f, 2.5f, 40, 0.0f, 0, FL | RL,   R::Sneeze,     Sfx::Sneeze,    "HAY-CHOO!"},
   {"Milk Churn (Mostly Milk)",    0.40f, 1.0f, 2.f, 20, 0.0f, 0, RL,         R::Yum,        Sfx::Slurp,     "GLUG GLUG!"},
   {"Snowman (Very Proud)",        0.80f, 1.9f, 3.f, 40, 0.0f, 0, FX | PR,    R::Frost,      Sfx::Squelch,   "BRRRR-FLUMPF!"},
   {"Wooden Sled",                 0.70f, 0.5f, 1.5f, 20, 0.0f, 0, FL,        R::Squeak,     Sfx::SlideDown, "WHEEEE!"},

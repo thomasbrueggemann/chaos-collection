@@ -53,6 +53,7 @@ enum class PropKind : int { Tree, Pine, Lamp, Hydrant, Bush, Cone, Sign, Flowers
   Palm, Parasol, Lifeguard, Boat, HayStack, Windmill, Rail, Silo, SnowPine, Snowman, SkiRack, Stall, Neon, Awning, TramPole, Bunting,
   BeachDeco, Kiosk, Pier,   // beach: small seaside things (variant), the ice-cream kiosk, the pier
   CityBit,                  // city: planter, bench, bike rack, sandwich board, fountain, vending machine (variant)
+  Tractor, Corn, PumpkinPatch, FarmStand, FarmPole,   // farm (render/places/farm_art.cpp)
   COUNT };
 struct Prop {
   PropKind kind; V3 pos; float yaw = 0; float scale = 1; Color col{}; int variant = 0;

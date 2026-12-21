@@ -409,8 +409,35 @@ Pcm make(Sfx id) {
       return finish(a, 0.62f, 0.06f); }
 
     // ======== Pumpkin Farm Lane sounds ========
-    case Sfx::Moo: { Buf a = horn(150.f, 112.f, 1.1f, 1.01f, 900.f, 0.05f, 0.1f, seed); BP f; f.set(600.f, 0.3f); for (float& x : a.v) x = x * 0.5f + f.run(x) * 1.2f; return finish(a, 0.65f, 0.08f); }
-    case Sfx::Cluck: { Buf a = gibberish(520.f, 3, seed, 1.4f, 2.2f); return finish(a, 0.5f); }
+    case Sfx::Moo: {   // "mmm-MOOOO-oo": hums through the nose, opens up, sags at the end; a wobble of a cow voice
+      const float len = 1.25f; Buf a(len); BP f1, f2; LP lp; lp.set(2200.f); Noise nn(seed);
+      float ph = 0;
+      for (size_t i = 0; i < a.n(); i++) {
+        float t = (float)i / SR, u = t / len;
+        float hz = (u < 0.18f ? lerpf(108.f, 132.f, u / 0.18f) : lerpf(132.f, 92.f, smooth((u - 0.18f) / 0.82f))) * (1.f + 0.025f * std::sin(t * 31.f) * sat((t - 0.4f) * 3.f));
+        ph += hz / SR;
+        float src = saw(ph) * 0.7f + sqr(ph, 0.3f) * 0.3f;
+        float open = smooth((t - 0.12f) / 0.25f);                       // the mouth opens after the hum
+        f1.set(lerpf(260.f, 420.f, open), 0.25f); f2.set(lerpf(500.f, 820.f, open) - 120.f * u, 0.3f);
+        float v = f1.run(src) * 1.3f + f2.run(src) * 0.7f * open;
+        v = lp.run(v) * envAR(t, len, 0.06f, 0.35f) * (0.45f + 0.55f * open) + nn.next() * 0.02f * open;
+        a.v[i] = v;
+      }
+      return finish(a, 0.7f, 0.08f); }
+    case Sfx::Cluck: {   // "bok-bok-ba-GAWK": two or three clucks and, now and then, the big squawk
+      Noise nn(seed); const int n = 2 + (int)(seed % 2); const bool gawk = seed % 3 != 0;
+      Buf a(n * 0.13f + (gawk ? 0.36f : 0.05f));
+      for (int k = 0; k < n; k++) {
+        Buf b(0.09f); BP f; f.set(1300.f + 150.f * k, 0.3f); float ph = 0;
+        for (size_t i = 0; i < b.n(); i++) { float t = (float)i / SR; ph += lerpf(760.f, 520.f, t / 0.09f) / SR; b.v[i] = (f.run(sqr(ph, 0.35f)) * 1.4f + nn.next() * 0.15f) * env(t, 0.004f, 45.f); }
+        a.mix(b, k * 0.13f, 1.f - k * 0.1f);
+      }
+      if (gawk) {
+        Buf b(0.34f); BP f; f.set(1500.f, 0.25f); float ph = 0;
+        for (size_t i = 0; i < b.n(); i++) { float t = (float)i / SR; ph += (t < 0.06f ? 560.f : lerpf(900.f, 700.f, (t - 0.06f) / 0.28f)) / SR; b.v[i] = (f.run(saw(ph)) * 1.2f + sqr(ph) * 0.15f) * envAR(t, 0.34f, 0.01f, 0.12f); }
+        a.mix(b, n * 0.13f);
+      }
+      return finish(a, 0.5f); }
 
 
     // ======== Frostbite Village sounds ========
