@@ -153,7 +153,11 @@ void App::levelsFrame(float dt) {
       DrawRectangleLinesEx(bar, 2 * u, INK);
     }
     ui::text(m.name, q.x + q.width * 0.5f, pic.y + pic.height + 10 * u * pop, 38 * u * pop, locked ? C(120, 110, 140) : INK, ui::Center, C(0, 0, 0, 0), 0);
-    if (cfg.bestScore[i] > 0) ui::text("BEST " + std::to_string(cfg.bestScore[i]), q.x + q.width - 16 * u, pic.y + pic.height + 16 * u * pop, 20 * u * pop, C(110, 70, 150), ui::Right, C(0, 0, 0, 0), 0);
+    if (cfg.bestScore[i] > 0) {   // the best score, as a ribbon on the picture (long place names need the whole line below)
+      Rectangle rb{pic.x + pic.width - 170 * u * pop, pic.y + pic.height - 34 * u * pop, 170 * u * pop, 34 * u * pop};
+      DrawRectangleRec(rb, C(110, 70, 150, 235));
+      ui::text("BEST " + std::to_string(cfg.bestScore[i]), rb.x + rb.width - 12 * u, rb.y + 5 * u * pop, 22 * u * pop, WHITE, ui::Right, INK, 2.5f * u);
+    }
     if (!locked && i + 1 < SHIFT_COUNT && !cfg.placeOpen(i + 2)) {   // the score that opens the next place, as a ribbon on the picture
       Rectangle rb{pic.x, pic.y + pic.height - 34 * u * pop, 210 * u * pop, 34 * u * pop};
       DrawRectangleRec(rb, C(255, 110, 140, 235));
