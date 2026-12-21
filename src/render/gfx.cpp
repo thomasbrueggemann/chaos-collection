@@ -404,6 +404,7 @@ int Gfx::addMesh(const Mb& b, bool forShift) {
   if (!n) { lo = {-1, -1, -1}; hi = {1, 1, 1}; }
   g.c = (lo + hi) * 0.5f; g.r = Vector3Length(hi - g.c) * 1.04f;
   p.i.insert(p.i.end(), b.idx.begin(), b.idx.end()); p.live++;
+  if (p.v.size() > 100000) { boundPool_ = -1; bindPool(forShift); glBindVertexArray(0); boundPool_ = -1; }   // while loading: in portions, not all of it in memory at once
   int id; if (!freeIds_.empty()) { id = freeIds_.back(); freeIds_.pop_back(); meshes_[(size_t)id] = g; } else { id = (int)meshes_.size(); meshes_.push_back(g); }
   std::array<Lod, LODS> l{}; int k = LODS;
   for (const Mb::Coarse& c : b.coarse) if (k > 0) l[(size_t)--k] = Lod{addMesh(c.mesh, forShift), 0.125f / std::max(1e-5f, c.err)};   // radius in pixels = half a mesh unit: 0.25 px / (2 err)
@@ -423,9 +424,9 @@ void Gfx::bindPool(int k) {
   glBindVertexArray(p.vao);
   if (p.v.empty() && p.i.empty()) return;
   // new shapes go behind the ones that are there; a buffer that is too small moves on the card, not through the processor
-  auto put = [](unsigned& buf, size_t& cap, size_t& n, const void* data, size_t add, size_t each) {
+  auto put = [](unsigned& buf, size_t& cap, size_t& n, const void* data, size_t add, size_t each, size_t atLeast) {
     if (!buf || n + add > cap) {
-      const size_t want = n ? (n + add) * 5 / 4 : n + add; unsigned nb = 0; glGenBuffers(1, &nb);
+      const size_t want = std::max(n ? (n + add) * 5 / 4 : n + add, atLeast); unsigned nb = 0; glGenBuffers(1, &nb);
       glBindBuffer(GL_COPY_WRITE_BUFFER, nb); glBufferData(GL_COPY_WRITE_BUFFER, (GLsizeiptr)(want * each), nullptr, GL_STATIC_DRAW);
       if (buf && n) { glBindBuffer(GL_COPY_READ_BUFFER, buf); glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, 0, 0, (GLsizeiptr)(n * each)); glBindBuffer(GL_COPY_READ_BUFFER, 0); }
       if (buf) glDeleteBuffers(1, &buf);
@@ -433,7 +434,7 @@ void Gfx::bindPool(int k) {
     } else glBindBuffer(GL_COPY_WRITE_BUFFER, buf);
     glBufferSubData(GL_COPY_WRITE_BUFFER, (GLintptr)(n * each), (GLsizeiptr)(add * each), data); glBindBuffer(GL_COPY_WRITE_BUFFER, 0); n += add;
   };
-  put(p.vbo, p.vcap, p.vn, p.v.data(), p.v.size(), sizeof(Vtx)); put(p.ebo, p.icap, p.in, p.i.data(), p.i.size(), 2);
+  put(p.vbo, p.vcap, p.vn, p.v.data(), p.v.size(), sizeof(Vtx), k ? 0 : 1300000); put(p.ebo, p.icap, p.in, p.i.data(), p.i.size(), 2, k ? 0 : 7800000);   // room for every body at once
   std::vector<Vtx>().swap(p.v); std::vector<unsigned short>().swap(p.i);
   glBindBuffer(GL_ARRAY_BUFFER, p.vbo); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, p.ebo);
   auto at = [](unsigned loc, int n, GLenum type, bool norm, size_t off) { glEnableVertexAttribArray(loc); glVertexAttribPointer(loc, n, type, norm, sizeof(Vtx), (const void*)off); };
