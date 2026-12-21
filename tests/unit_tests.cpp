@@ -341,6 +341,7 @@ static void testRage() {
 #include "goals_tests.inc"
 #include "clear_tests.inc"
 #include "place_beach_tests.inc"
+#include "place_snow_tests.inc"
 
 #include "sound_tests.inc"
 
@@ -348,6 +349,7 @@ int main(int argc, char** argv) {
   if (argc > 3 && std::string(argv[1]) == "--phone-server") return phoneServerRun(argv[2], argv[3]);   // by hand, see README
   if (argc > 1 && std::string(argv[1]) == "--clear") { testClear(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the clear tests only
   if (argc > 1 && std::string(argv[1]) == "--beach") { testBeach(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the beach tests only
+  if (argc > 1 && std::string(argv[1]) == "--snow") { testPlaceSnow(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the Frostbite Village tests only
   if (argc > 1 && std::string(argv[1]) == "--houses") { testHouses(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the house tests only
   testConfigRoundTrip();
   testSound();
@@ -369,6 +371,7 @@ int main(int argc, char** argv) {
   testGoals();
   testClear();
   testBeach();
+  testPlaceSnow();
   std::printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

@@ -395,8 +395,25 @@ Pcm make(Sfx id) {
 
 
     // ======== Frostbite Village sounds ========
-    case Sfx::IceCrack: { Buf a = clang(2400.f, 0.25f, 1.6f); Buf n2 = noiseBurst(0.25f, 5000.f, 30.f, seed); for (size_t i = 0; i < a.v.size() && i < n2.v.size(); i++) a.v[i] = a.v[i] * 0.5f + n2.v[i] * 0.6f; return finish(a, 0.55f); }
-    case Sfx::SnowCrunch: { Buf a = noiseBurst(0.18f, 1600.f, 22.f, seed); return finish(a, 0.45f); }
+    case Sfx::IceCrack: {   // a sharp crack, a scatter of tiny ticks running away through the ice, and the "pyeww" zing a frozen pond makes
+      Noise n(seed); HP h; h.set(2500.f); float ph = 0;
+      Buf a = gen(0.7f, [&](float t, size_t) {
+        float x = h.run(n.next()) * std::exp(-t * 45.f) * 1.2f;                                       // the crack
+        for (int k = 0; k < 6; k++) { float t0 = 0.04f + k * 0.045f + 0.02f * (float)((seed >> k) & 1u); if (t > t0) x += h.run(n.next()) * std::exp(-(t - t0) * 140.f) * (0.7f - k * 0.09f); }   // ticks
+        float f = 3400.f * std::exp(-t * 4.2f) + 700.f; ph += f / SR;
+        x += std::sin(TWO_PI * ph) * 0.35f * std::exp(-t * 6.f) * (t > 0.02f ? 1.f : t / 0.02f);   // the zing, dropping in pitch
+        return x;
+      });
+      Buf c2 = clang(2400.f, 0.25f, 1.6f); a.mix(c2, 0, 0.25f);
+      return finish(a, 0.55f); }
+    case Sfx::SnowCrunch: {   // a squeaky footstep in fresh snow: a quick run of grainy little crunches
+      Noise n(seed); LP l; l.set(2600.f); HP h; h.set(500.f);
+      Buf a = gen(0.2f, [&](float t, size_t) {
+        float grains = 0.f;
+        for (int k = 0; k < 5; k++) { float t0 = k * 0.03f + 0.008f * (float)((seed >> (k * 2)) & 3u); if (t > t0) grains += std::exp(-(t - t0) * 90.f) * (1.f - k * 0.12f); }
+        return h.run(l.run(n.next())) * grains * std::exp(-t * 6.f);
+      });
+      return finish(a, 0.45f); }
 
 
     // ======== Neon Night Market (city) sounds ========
