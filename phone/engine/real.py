@@ -51,6 +51,7 @@ WRITE_LIMIT = 6.0        # seconds the writer and the voice may take for a reply
 ANSWERS = 2              # replies to remarks that were no choice, per call
 EXCHANGES = 2            # how often the chat after the choice goes back and forth
 CHAT_PATIENCE = 4.5      # seconds of silence in the chat until the character says goodbye
+FILLER_ERRORS = 0.25     # word errors a filler's take may have
 CLEAR = 0.25             # word errors up to which a freshly spoken sentence may be heard
 OWN_WORDS = 0.6          # over its own voice at least this share of the words must be somebody else's
 AUDIBLE = 0.012          # loudness (RMS) of somebody speaking into the phone
@@ -314,6 +315,9 @@ class LiveCall:
             texts["reaction:" + option] = own.get(option) or lines["reaction"].format(choice=label.rstrip("!?. "))
         for key in ("goodbye", "again", "silent", "back", "filler", "filler2", "filler3", "give_up"):
             texts[key] = lines[key].format(choices=choices)
+        if not self.role.get("animal"):     # what the caller says while a reply is made: its own, else the common ones
+            for n, text in enumerate(self.role.get("fillers") or self.engine.cast.get("fillers", [])):
+                texts[f"filler:{n}"] = text
         return texts
 
     # ------------------------------------------------------------ contract
@@ -401,6 +405,9 @@ class LiveCall:
                 self.clips[key] = replace(clip, ready=None)     # the shelf is shared: others speak higher
         for spare in ("filler2", "filler3"):      # nice to have
             self.clips.setdefault(spare, self.clips.get("filler"))
+        for key in [k for k in self.texts if k.startswith("filler:") and (k not in self.clips or self.clips[k].errors > FILLER_ERRORS)]:
+            self.clips.pop(key, None)       # not made yet (python -m engine.studio), or not clearly said: the old fillers do
+            del self.texts[key]
         missing = [key for key in self.texts if self.clips.get(key) is None]
         if missing == ["opening"]:      # the game has a new question: there is just time to learn it
             started = time.perf_counter()
@@ -494,6 +501,7 @@ class LiveCall:
         self.answering = False      # ... to a remark that was no choice
         self.exchanges, self.fillers = 0, 0
         self.filled = None          # what the child had said when a filler was last heard
+        self.filler_order = None    # the caller's own fillers still to say
         self.asked_back = False     # the character has asked something in the chat
         self.chat_text = None       # the caller's answer to that
         self.last_activity, self.last_word_at = 0.0, 0
@@ -577,7 +585,8 @@ class LiveCall:
         """Generator for the first gaps: the sound of every line that may come, the likely ones first. The two goodbyes
         are among them, so that they need nothing more if the voice breaks down in the middle of the call."""
         rest = [key for key in self.clips if key.startswith("reaction:")]
-        for key in [*rest, "give_up", "goodbye", "filler", "filler2", "filler3", "again", "back", "silent"]:
+        fillers = [key for key in self.clips if key.startswith("filler:")]
+        for key in [*rest, "give_up", "goodbye", *fillers, "filler", "filler2", "filler3", "again", "back", "silent"]:
             yield from self._sound_of(self.clips[key])
 
     def _farewell(self):
@@ -925,7 +934,14 @@ class LiveCall:
     def _filler(self):
         """A little sound of surprise at once, so that nobody waits in silence for the reply."""
         self.fillers += 1
-        self.waiting.append(self.clips[("filler2", "filler3", "filler")[(self.fillers - 1) % 3]])
+        # The caller's own little stories ("Hold on, my toast just jumped!"), in a new order every call and never twice;
+        # only when they are used up the short common ones.
+        if self.filler_order is None:
+            self.filler_order = sorted((k for k in self.clips if k.startswith("filler:")), key=lambda k: hash((k, self.started)))
+        if self.filler_order:
+            self.waiting.append(self.clips[self.filler_order.pop(0)])
+            return
+        self.waiting.append(self.clips[("filler3", "filler", "filler2")[(self.fillers - 1) % 3]])
 
     def _waiting_for_reply(self, now):
         """True while the reply is being made. It must come within a few seconds after the character has fallen silent."""

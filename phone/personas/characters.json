@@ -1,5 +1,5 @@
 {
- "about": "Who can ring. voice: clip in voices/ (made by the model itself, no real person). sound: see VoiceEffect in engine/dsp.py. Lines of a character replace the common lines.",
+ "about": "Who can ring. voice: clip in voices/ (made by the model itself, no real person). sound: see VoiceEffect in engine/dsp.py. Lines of a character replace the common lines. fillers: what the caller says while a reply is made (no two the same in a call).",
  "lines": {
   "hello": "Hello? Is this the garbage crew?",
   "reaction": "{choice}! Yes! What a great idea!",
@@ -22,7 +22,13 @@
    "persona": "Bob is a sleepy, friendly neighbour who wears his bathrobe all day. He is surprised by everything, giggles at himself and loves breakfast.",
    "lines": {
     "goodbye": "Okay, my toast is ready! Bye-bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, my toast just jumped out of the toaster!",
+    "Oops, I spilled cereal in my slipper. One second!",
+    "Wait, my bathrobe belt is stuck in the door!",
+    "Hmm, let me scratch my sleepy head. Scratch, scratch!"
+   ]
   },
   "gladys": {
    "name": "Gladys",
@@ -34,7 +40,13 @@
    "persona": "Gladys is a dramatic, posh neighbour with a purple hat. Everything is a sensation for her. She gasps, she is thrilled, and she is very kind underneath.",
    "lines": {
     "goodbye": "Oh, how exciting! Goodbye, darling!"
-   }
+   },
+   "fillers": [
+    "Oh my goodness, hold on, my hat is flying away!",
+    "Wait, darling! I must fan myself, this is too exciting!",
+    "Just a moment, my poodle wants to listen too!",
+    "Ooh, let me sit down on my velvet sofa for this!"
+   ]
   },
   "pool_pete": {
    "name": "Sleepy Pete",
@@ -50,7 +62,13 @@
    "persona": "Sleepy Pete lies in his swimming pool all day and nearly falls asleep while he talks. He is relaxed, slow and friendly.",
    "lines": {
     "goodbye": "Good. Nap time now. Bye!"
-   }
+   },
+   "fillers": [
+    "Mmm, wait, I am floating away, let me paddle back.",
+    "Hold on, a duck is sitting on my belly.",
+    "Oh, sorry, I almost fell asleep. What a nice idea.",
+    "Let me think, slowly, very slowly, like a sleepy turtle."
+   ]
   },
   "yoga_yvonne": {
    "name": "Yvonne",
@@ -62,7 +80,13 @@
    "persona": "Yvonne does yoga everywhere, even on the phone. She is bubbly, cheerful and out of breath, and finds everything wonderful.",
    "lines": {
     "goodbye": "Wonderful! And breathe out! Bye-bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, I am stuck in a pretzel pose!",
+    "Breathe in, and breathe out. Okay, I am listening!",
+    "Wait, I am upside down, my ears are on the floor!",
+    "One second, my cat is doing yoga on my head!"
+   ]
   },
   "griller_gary": {
    "name": "Grill Gary",
@@ -74,7 +98,13 @@
    "persona": "Grill Gary loves sausages and his barbecue more than anything. He is loud, hearty and laughs a lot.",
    "lines": {
     "goodbye": "Ha ha, super! My sausages are calling! Bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, I have to flip my sausages! Sizzle sizzle!",
+    "Wait, a seagull is stealing my hot dog! Shoo, shoo!",
+    "Ooh, let me sniff the barbecue first. Smells great!",
+    "One second, my apron is on fire. Just kidding!"
+   ]
   },
   "kite_kid": {
    "name": "Kite Kid",
@@ -86,7 +116,13 @@
    "persona": "Kite Kid is a small, wildly excited child with a kite. Speaks very fast, is curious and thinks everything is cool.",
    "lines": {
     "goodbye": "So cool! I have to catch my kite! Bye!"
-   }
+   },
+   "fillers": [
+    "Wait wait wait, my kite is pulling me up!",
+    "Hold on, a bird is sitting on my kite string!",
+    "Wait, my kite is stuck in a tree again!",
+    "One second, my shoe flew away with the wind!"
+   ]
   },
   "mr_binoculars": {
    "name": "Mr. Binoculars",
@@ -98,7 +134,13 @@
    "persona": "Mr. Binoculars watches the street through his binoculars and thinks he is a secret agent. He whispers importantly about very unimportant things.",
    "lines": {
     "goodbye": "Understood. I keep watching. Over and out!"
-   }
+   },
+   "fillers": [
+    "Shh, wait, I see a squirrel. Very suspicious.",
+    "Hold on, I must write this in my secret notebook.",
+    "One moment, my binoculars are upside down again.",
+    "Psst, let me check if anybody is listening. All clear."
+   ]
   },
   "grandma": {
    "name": "Grandma Gertrude",
@@ -114,7 +156,13 @@
    "persona": "Grandma Gertrude is a cheeky, warm old grandma. She calls everybody dearie, always offers food and giggles.",
    "lines": {
     "goodbye": "Lovely, dearie! Put on a scarf! Bye-bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, dearie, my cookies are ready in the oven!",
+    "Wait, I can't find my glasses. Oh, they are on my head!",
+    "One moment, dearie, my knitting fell on the cat!",
+    "Let me put the kettle on, dearie. This is good."
+   ]
   },
   "big_barb": {
    "name": "Big Barb",
@@ -126,7 +174,13 @@
    "persona": "Big Barb is the strongest person on the garbage crew. She is loud, calm and proud of her muscles, and soft about kittens.",
    "lines": {
     "goodbye": "Strong answer! See you, champ! Bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, I am lifting a fridge with one hand.",
+    "Wait, a kitten is sitting on my boot. So cute!",
+    "One second, let me flex my muscles. Okay, ready!",
+    "Hmm, let me think with my big strong brain."
+   ]
   },
   "skinny_pete": {
    "name": "Skinny Pete",
@@ -138,7 +192,13 @@
    "persona": "Skinny Pete is a thin, nervous and far too curious garbage collector. He talks fast, stumbles over his words and laughs nervously.",
    "lines": {
     "goodbye": "Okay, okay, okay! What could go wrong? Bye!"
-   }
+   },
+   "fillers": [
+    "Oh, uh, wait, I dropped the phone into a bin!",
+    "Hold on, hold on, a bee is in my sleeve!",
+    "Um, um, let me think, my brain is wiggling!",
+    "Sorry, sorry, I tripped over a banana peel again!"
+   ]
   },
   "nana_compost": {
    "name": "Nana Compost",
@@ -154,7 +214,13 @@
    "persona": "Nana Compost is an old lady on the garbage crew who can repair everything and talks to her flowers. Warm, wise and a little bit crazy.",
    "lines": {
     "goodbye": "Well done, my little radish! Bye-bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, my tulips want to hear this too.",
+    "Wait, dear, let me fix my glasses with a paper clip.",
+    "One moment, a worm is waving at me from the compost.",
+    "Let me ask my sunflower. It is very wise."
+   ]
   },
   "sir_reeks": {
    "name": "Sir Reeks-a-Lot",
@@ -167,7 +233,13 @@
    "persona": "Sir Reeks-a-Lot is a noble knight in armour made of garbage bins. He speaks grandly like in an old fairy tale and is very brave about small things.",
    "lines": {
     "goodbye": "So be it, brave friend! Farewell!"
-   }
+   },
+   "fillers": [
+    "Hold, brave one! My helmet has fallen over my eyes!",
+    "Wait, I must polish my shiny bin lid shield!",
+    "One moment, my noble horse is eating a lettuce!",
+    "Hark! Let me think with my most noble thoughts!"
+   ]
   },
   "gus_raccoon": {
    "name": "Gus",
@@ -179,7 +251,13 @@
    "persona": "Gus is a talking raccoon in a safety vest who works on the garbage crew. He is cheeky, always hungry and loves garbage.",
    "lines": {
     "goodbye": "Hee hee! I smell pizza! Bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, I found a half pizza in this bin. Yum!",
+    "Wait, my safety vest is on backwards again.",
+    "One second, I am licking yogurt off my paw.",
+    "Ooh, shiny bottle cap! Sorry, I am back!"
+   ]
   },
   "disco_dave": {
    "name": "Disco Dave",
@@ -191,7 +269,13 @@
    "persona": "Disco Dave is a happy disco dancer with glitter shoes who works on the garbage crew. Everything is groovy, baby.",
    "lines": {
     "goodbye": "Groovy, baby! Keep dancing! Bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, baby, I have to finish this spin! Whee!",
+    "Wait, my glitter shoes are too sparkly, I can't see!",
+    "One second, my disco ball is wobbling!",
+    "Ooh, let me do a little groovy dance while I think!"
+   ]
   },
   "gary9000": {
    "name": "GARY-9000",
@@ -204,7 +288,13 @@
    "persona": "GARY-9000 is the robot brain of the garbage truck: dry, a little vain, a little grumpy, and secretly very fond of the child.",
    "lines": {
     "goodbye": "Beep. I have to drive now. Goodbye!"
-   }
+   },
+   "fillers": [
+    "Processing. Processing. Please hold, tiny human.",
+    "Wait. My windshield wipers are tickling me.",
+    "Calculating. Beep boop. That is a lot of thinking.",
+    "Hold on. I must honk at a pigeon first. Honk!"
+   ]
   },
   "robot_buddy": {
    "name": "Robot Buddy",
@@ -217,7 +307,13 @@
    "persona": "Robot Buddy is a small helper robot. It is polite, takes everything literally, says beep and is very excited about feelings.",
    "lines": {
     "goodbye": "Beep beep! Thank you, human friend! Bye!"
-   }
+   },
+   "fillers": [
+    "Beep. Loading a feeling. Please wait. Beep boop.",
+    "Hold on, my antenna is picking up a funny signal!",
+    "Computing, computing. My lights are blinking very fast!",
+    "One second, I am oiling my squeaky elbow."
+   ]
   },
   "dump_boss": {
    "name": "Boss Bruno",
@@ -229,12 +325,86 @@
    "persona": "Boss Bruno runs the garbage dump. He is loud, proud and always in a hurry, but secretly soft as butter.",
    "lines": {
     "goodbye": "Good! Back to work! Bye!"
-   }
+   },
+   "fillers": [
+    "Hold on, a truck is honking at me! I'm busy!",
+    "Wait, a pile of tires just fell on my desk!",
+    "One second, my coffee is full of flies again!",
+    "Hmm! Let me think, and I think very fast!"
+   ]
   },
-  "officer_donut": {"name": "Officer Donut", "voice": "strong", "gender": "female", "sound": {"pitch": 3}, "persona": "Officer Donut is a big, jolly police officer who loves donuts more than anything. She tries to sound strict, but she always ends up laughing. She sweeps streets with a broom.", "lines": {"goodbye": "Okay! My donut is waiting! Bye-bye!"}},
-  "zelda_zoo": {"name": "Zelda from the Zoo", "voice": "sweet", "gender": "female", "sound": {"pitch": 6}, "persona": "Zelda is a zoo keeper who loses her animals every day and loves all of them. She is warm, messy and giggles a lot.", "lines": {"goodbye": "Thank you, sweetie! Mind the fish! Bye!"}},
-  "flash_news": {"name": "Flash from the News", "voice": "cheeky", "gender": "male", "sound": {"pitch": 3}, "persona": "Flash is a wildly excited newspaper reporter. Everything is the biggest news ever for him. He talks fast and loves photos.", "lines": {"goodbye": "What a story! Read the news! Bye!"}},
-  "hungry_harry": {"name": "Hungry Harry", "voice": "knight", "gender": "male", "sound": {"pitch": 4}, "persona": "Hungry Harry is always hungry and thinks about food in every sentence. He is polite, jolly and a little bit confused.", "lines": {"goodbye": "My tummy says thank you! Bye-bye!"}},
+  "officer_donut": {
+   "name": "Officer Donut",
+   "voice": "strong",
+   "gender": "female",
+   "sound": {
+    "pitch": 3
+   },
+   "persona": "Officer Donut is a big, jolly police officer who loves donuts more than anything. She tries to sound strict, but she always ends up laughing. She sweeps streets with a broom.",
+   "lines": {
+    "goodbye": "Okay! My donut is waiting! Bye-bye!"
+   },
+   "fillers": [
+    "Hold on, I have to write this down. Scribble, scribble!",
+    "Wait, my police radio is beeping! Okay, I'm back!",
+    "One second, a sprinkle fell on my shiny badge!",
+    "Hmm, let me think while I sweep. Swish, swish!"
+   ]
+  },
+  "zelda_zoo": {
+   "name": "Zelda from the Zoo",
+   "voice": "sweet",
+   "gender": "female",
+   "sound": {
+    "pitch": 6
+   },
+   "persona": "Zelda is a zoo keeper who loses her animals every day and loves all of them. She is warm, messy and giggles a lot.",
+   "lines": {
+    "goodbye": "Thank you, sweetie! Mind the fish! Bye!"
+   },
+   "fillers": [
+    "Hold on, a monkey is stealing my hat again!",
+    "Wait, a penguin is sitting on my phone!",
+    "One second, the giraffe is licking my ear!",
+    "Oh dear, an elephant is taking a bath next to me!"
+   ]
+  },
+  "flash_news": {
+   "name": "Flash from the News",
+   "voice": "cheeky",
+   "gender": "male",
+   "sound": {
+    "pitch": 3
+   },
+   "persona": "Flash is a wildly excited newspaper reporter. Everything is the biggest news ever for him. He talks fast and loves photos.",
+   "lines": {
+    "goodbye": "What a story! Read the news! Bye!"
+   },
+   "fillers": [
+    "Hold the front page! I have to write that down!",
+    "Wait, my camera flashed in my own eyes! Ow!",
+    "One second, my pencil broke from writing so fast!",
+    "Ooh, this is big news! Let me think of a headline!"
+   ]
+  },
+  "hungry_harry": {
+   "name": "Hungry Harry",
+   "voice": "knight",
+   "gender": "male",
+   "sound": {
+    "pitch": 4
+   },
+   "persona": "Hungry Harry is always hungry and thinks about food in every sentence. He is polite, jolly and a little bit confused.",
+   "lines": {
+    "goodbye": "My tummy says thank you! Bye-bye!"
+   },
+   "fillers": [
+    "Hold on, my tummy is talking. It says grumble!",
+    "Wait, I have to finish this sandwich first. Munch munch!",
+    "One second, let me check my fridge. Still empty!",
+    "Hmm, let me think. Thinking makes me hungry!"
+   ]
+  },
   "raccoon": {
    "name": "Raccoon",
    "voice": "cheeky",
@@ -261,5 +431,11 @@
    "only_script": true,
    "animal": true
   }
- }
+ },
+ "fillers": [
+  "Hold on, let me think about that one!",
+  "Ooh, wait, I have to write that down!",
+  "One second, my phone is tickling my ear!",
+  "Hmm, let me scratch my head. Scratch, scratch!"
+ ]
 }

@@ -184,6 +184,11 @@ a yellow *I HEAR YOU!* with the children's live voice level, *Hmm, thinking* whi
 `{"t":"ear","s":"listen|hear|think|talk|bye","v":0..1}` once a beat (when it changes, every beat while somebody is heard).
 Replies are spoken piece by piece (five words at least, so the voice check holds): the first piece starts while the next is made.
 When the child says something new during a reply, the character finishes its sentence and answers the newest thing.
+
+**v0.6.4.** While a reply is made the caller fills the wait with one of its own little stories (`fillers` in
+`personas/characters.json`, four each: "Hold on, my toast just jumped out of the toaster!"), in a new order every call and
+never twice; the short common ones only when they are used up. A filler whose take has more than 25 % word errors is left out.
+New fillers need their takes: `python -m engine.studio` from `phone/`.
 **Smooth voices.** The frames always left the Mac evenly, but home Wi-Fi regularly holds sound back for 100 to 200 ms, more than the phone's
 old reserve of 50 to 110 ms. The reserve is now 250 to 500 ms (`web/worklet.js`; test: pauses of 200 ms, never dry). Nothing is generated live
 any more either: every sentence is finished and checked by Whisper before a word of it is heard. The character therefore no longer reacts in
