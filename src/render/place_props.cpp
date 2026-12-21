@@ -20,5 +20,14 @@ void drawPlaceWorld(DrawCtx& c, const Game& g, const Mood& md) {
     default: break;
   }
 }
+void placeLights(const Game& g, V3 focus, float time, const LightAdd& add) {
+  switch (g.world.place) {
+    case Place::Beach: BeachLights(g, focus, time, add); break;
+    case Place::Farm: FarmLights(g, focus, time, add); break;
+    case Place::Snow: SnowLights(g, focus, time, add); break;
+    case Place::City: CityLights(g, focus, time, add); break;
+    default: break;
+  }
+}
 
 }  // namespace cc

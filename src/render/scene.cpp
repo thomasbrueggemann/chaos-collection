@@ -644,6 +644,8 @@ void Scene::collectLights(const Game& game, DrawCtx& c, int viewPlayer) {
       if ((int)i % 3 != 0) add(hb.apply(V3{-l.hw * 0.62f, 2.4f, l.hd + 2.2f}), 9.f, V3{1.1f, 0.78f, 0.38f}, 0.f);
     }
   }
+  // the place's own lights (neon, lanterns, the tram's headlights, ...): pos, radius, colour, priority (higher wins a slot)
+  placeLights(game, focus, time, [&](V3 pos, float radius, V3 col, float prio) { add(pos, radius, col, prio); });
   std::sort(cs.begin(), cs.end(), [](const Cand& a, const Cand& b) { return a.score < b.score; });
   for (size_t i = 0; i < cs.size() && i < 12; i++) L.lamps.push_back(cs[i].pl);
   (void)c;
