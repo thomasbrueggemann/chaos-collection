@@ -47,6 +47,7 @@ void Scene::applyMood(int sh) {
 void Scene::start(const Game& game) {
   shift = game.cfg.shift;
   applyMood(shift);
+  for (const std::vector<int>* old : {&geo.ground, &geo.marks, &geo.hills}) for (int id : *old) g_.freeMesh(id);   // the street before this one
   geo = StaticGeo{};
   buildStatic(g_, game.world, mood(shift), geo);
   parts.clear(); pops.clear(); decals.clear(); debris.clear(); shocks.clear(); tracks.clear(); scorch.clear(); trackAcc = 0;

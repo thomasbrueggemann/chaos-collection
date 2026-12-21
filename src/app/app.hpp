@@ -63,6 +63,7 @@ class App {
   double paceNext_ = 0;
   float earShown = 0;          // the level shown for the caller's voice
   Audio audio;
+  rlRenderBatch hudBatch{};
   Gfx gfx;
   std::unique_ptr<Scene> scene;
   Screen screen = Screen::Title;

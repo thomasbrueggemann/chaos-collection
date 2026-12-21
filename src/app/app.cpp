@@ -98,6 +98,9 @@ bool App::init() {
   openWindow(args.bench > 0 ? 1280 : args.width, args.bench > 0 ? 720 : args.height, "CHAOS COLLECTION", !shots, flags);   // never asks the OS for a window it cannot place (see window.hpp)
   if (!IsWindowReady()) return false;
   SetExitKey(0);
+  // Lettering and panels go through raylib's batch, which refills the same buffer several times a picture: the driver then waits until the
+  // card is done with it (5-10 ms, now and then). A ring of buffers, each long finished when its turn comes again.
+  hudBatch = rlLoadRenderBatch(24, 4096); rlSetRenderBatchActive(&hudBatch);
   W = GetScreenWidth(); H = GetScreenHeight();
   if (args.bench > 0) { W = args.width; H = args.height; }
   if (args.vsyncOff || shots) SetTargetFPS(0);
@@ -139,6 +142,7 @@ void App::shutdown() {
   for (Target& t : tgt) if (t.fbo) gfx.freeTarget(t);
   gfx.shutdown();
   ui::shutdownFont();
+  rlSetRenderBatchActive(nullptr); rlUnloadRenderBatch(hudBatch);
   CloseWindow();
   desk.stop();   // the window is gone already, so nobody waits for the phone server to pack up
 }
@@ -555,7 +559,12 @@ void App::drawPlayInner(float dt) {
     lastView[v].cam = cam; lastView[v].r = r; lastViews = n;
     double q0 = nowMs();
     scene->render(game, tgt[v], cam, viewPl[v]);
-    double q1 = nowMs();
+    g_prof.v[3] += nowMs() - q0; g_prof.v[5] += scene->buildMs;
+    prof::Scope p(prof::Post); gfx.bloom(tgt[v], v);
+  }
+  gfx.toScreen();
+  for (int v = 0; v < n; v++) {
+    const Rectangle r = rv[v]; const Camera3D& cam = lastView[v].cam; const double q1 = nowMs();
     float damage = game.tr.panic ? 0.6f : clampf(1.f - game.tr.stab / 40.f, 0.f, 0.5f);
     { prof::Scope p(prof::Post); gfx.drawTargetToScreen(tgt[v], r, scene->flash, damage, 0.f, v); }
     prof::Scope ph(prof::Hud);
@@ -564,7 +573,7 @@ void App::drawPlayInner(float dt) {
     ui::drawView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     ui::drawClearView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     rlDrawRenderBatchActive(); gpuMark("hud");
-    g_prof.v[3] += q1 - q0; g_prof.v[5] += scene->buildMs;  g_prof.v[4] += nowMs() - q1;
+    g_prof.v[4] += nowMs() - q1;
   }
   prof::Scope ph(prof::Hud);
   if (hudOff) return;

@@ -45,7 +45,7 @@ in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec3 vertexNormal;
 in vec4 vertexColor;
-uniform sampler2D uInst;    // all instance matrices of this view: 4 RGBA32F texels per instance
+uniform samplerBuffer uInst;    // all instance matrices of this view: 4 RGBA32F texels per instance
 uniform int uBase;
 uniform int uRB;            // 1 while drawing the shared rounded-box mesh (bevel radius packed in extra)
 out vec3 vN;
@@ -59,8 +59,8 @@ out vec3 vNL;
 out float vDepth;
 void main() {
   int iid = uBase + gl_InstanceID;
-  ivec2 ip = ivec2((iid % 512) * 4, iid / 512);
-  mat4 M = mat4(texelFetch(uInst, ip, 0), texelFetch(uInst, ip + ivec2(1, 0), 0), texelFetch(uInst, ip + ivec2(2, 0), 0), texelFetch(uInst, ip + ivec2(3, 0), 0));
+  int ip = iid * 4;
+  mat4 M = mat4(texelFetch(uInst, ip), texelFetch(uInst, ip + 1), texelFetch(uInst, ip + 2), texelFetch(uInst, ip + 3));
   vCol = vec3(M[0].w, M[1].w, M[2].w);
   float ex = M[3].w;
   float bev = 0.0;
@@ -384,17 +384,15 @@ vec3 groundAlbedo(vec3 base, float code, out float wetMask, out float gloss) {
     wheel += smoothstep(0.5, 0.0, abs(abs(lat) - 0.7) - 0.1) * 0.05;
     c *= 1.0 - wheel;
     if (near > 0.0) {
-      vec2 cl = cell(xz * 0.55);
-      float crack = smoothstep(0.05, 0.0, cl.y - cl.x - 0.0) * step(0.62, h21(floor(xz * 0.55)));
-      c *= 1.0 - 0.55 * crack * near;
-      vec2 cl2 = cell(xz * 0.17 + 40.0);
-      float crack2 = smoothstep(0.022, 0.0, cl2.y - cl2.x) * step(0.55, h21(floor(xz * 0.17 + 40.0)));
-      c *= 1.0 - 0.6 * crack2 * near;
+      // only some of the slabs are cracked: ask that first, the search for the crack is the dear part
+      if (h21(floor(xz * 0.55)) >= 0.62) { vec2 cl = cell(xz * 0.55); c *= 1.0 - 0.55 * smoothstep(0.05, 0.0, cl.y - cl.x) * near; }
+      if (h21(floor(xz * 0.17 + 40.0)) >= 0.55) { vec2 cl2 = cell(xz * 0.17 + 40.0); c *= 1.0 - 0.6 * smoothstep(0.022, 0.0, cl2.y - cl2.x) * near; }
     }
     float patchTone = smoothstep(0.62, 0.7, vn2(xz * 0.08 + 3.0));
     c *= 1.0 - 0.1 * patchTone;
     // patched repair strip + the odd oil stain
-    c *= 1.0 - 0.18 * smoothstep(0.7, 0.9, vn2(xz * 0.22 + 21.0)) * smoothstep(0.35, 0.2, vn2(xz * 1.3));
+    float rep = smoothstep(0.7, 0.9, vn2(xz * 0.22 + 21.0));
+    if (rep > 0.0) c *= 1.0 - 0.18 * rep * smoothstep(0.35, 0.2, vn2(xz * 1.3));
     wetMask = uWet > 0.0 ? smoothstep(0.38, 0.62, fbm2c(xz * 0.09 + 7.0)) : 0.0;
     gloss = 0.25;
     return c;
