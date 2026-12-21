@@ -86,9 +86,81 @@ static void testBeach() {
     bchStep(g, 60 * 4);
     CHECK(b.thief.state == 0);
   }
-  // 4. deterministic
+  // 4. deterministic (the whale too)
   {
-    auto sig = [](uint64_t seed) { Game g = bchGame(seed, Ctl::Idle); bchStep(g, 60 * 75); char buf[160]; std::snprintf(buf, sizeof buf, "%d|%d|%d|%.3f|%.3f", g.plc.beach.waves, g.plc.beach.washed, g.score, g.tr.pos.x, g.tr.pos.z); return std::string(buf); };
+    auto sig = [](uint64_t seed) { Game g = bchGame(seed, Ctl::Idle); bchStep(g, 60 * 75); char buf[200]; std::snprintf(buf, sizeof buf, "%d|%d|%d|%.3f|%.3f|%d|%d|%.1f", g.plc.beach.waves, g.plc.beach.washed, g.score, g.tr.pos.x, g.tr.pos.z, g.plc.beach.whale.wave, g.plc.beach.whale.state, g.plc.beach.whale.s); return std::string(buf); };
     CHECK(sig(51) == sig(51));
+  }
+  // 5. the whale: a whole shift with bots. It comes exactly once, with the 2nd or 3rd wave, lands where the crew can see it, lets the
+  //    truck squeeze past (the truck never touches it, never gets stuck), and the next wave takes it home
+  for (uint64_t seed : {21ull, 23ull, 27ull}) {
+    Game g = bchGame(seed, Ctl::Bot);
+    const BeachWhale& wh = g.plc.beach.whale;
+    int lands = 0, leaves = 0, prev = 0, landWave = -1; float landGap = 0, beached = 0;
+    for (int i = 0; i < 60 * 700 && g.outcome == Outcome::Running; i++) {
+      for (int k = 0; k < 2; k++) g.setInput(k, g.botFrame(g.pl[k], tune::SIM_DT));
+      g.step(tune::SIM_DT); g.events.clear();
+      if (wh.state == 3 && prev != 3) {
+        lands++; landWave = g.plc.beach.waves;
+        float m = 0; for (const Player& p : g.pl) m += g.world.route.project(p.pos) * 0.5f;
+        landGap = std::fabs(wh.s - m);
+      }
+      if (wh.state == 4 && prev != 4) leaves++;
+      if (wh.state == 3) beached += tune::SIM_DT;
+      prev = wh.state;
+    }
+    if (lands != 1 || leaves != 1 || !g.tr.reachedDump) std::printf("whale seed %d: lands %d leaves %d dump %d waves %d wave %d state %d\n", (int)seed, lands, leaves, (int)g.tr.reachedDump, g.plc.beach.waves, wh.wave, wh.state);
+    CHECK(lands == 1);
+    CHECK(landWave >= 2 && landWave <= 4);
+    CHECK(landGap < 40.f);                    // near the crew: they see it arrive
+    CHECK(leaves == 1);                       // and the next wave carries it home
+    CHECK(beached > 10.f && beached < 60.f);
+    CHECK(g.tr.reachedDump && g.outcome == Outcome::Win);
+    CHECK(g.maxStuck < 3.f);
+    CHECK(wh.closest > -0.05f);               // the truck's body never pressed into the whale's: a lane stays free
+    CHECK(wh.spouts >= 2);
+    CHECK(!g.nanFound && !g.outOfWorld);
+    std::printf("whale seed %d: wave %d, %.0f s on the street, %d spouts, closest truck %.2f m, truck stuck max %.2f s\n", (int)seed, landWave, beached, wh.spouts, wh.closest, g.maxStuck);
+  }
+  // 6. staged: it lands next to someone (who is nudged out, not trapped), honking makes it wiggle and spout, and a beach ball beside its
+  //    blowhole goes up and lands where people can pick it up
+  {
+    Game g = bchGame(61);
+    bchStep(g, 60);
+    BeachSim& b = g.plc.beach;
+    b.whale.wave = 1; b.next = 0.01f;
+    bchStep(g, 2);
+    if (b.whale.state != 1) std::printf("staged whale: state %d wave %d waves %d phase %d truck s %.1f s0 %.0f s1 %.0f\n", b.whale.state, b.whale.wave, b.waves, b.phase, g.tr.s, b.s0, b.s1);
+    CHECK(b.whale.state == 1 && b.big);
+    WhalePose q = beachWhalePose(g, b.whale.s, b.whale.dir, b.whale.land);
+    Player& p = g.pl[0]; p.pos = q.circ[1]; p.pos.y = 0; p.vel = v3(); p.st = PState::Walk;
+    for (int i = 0; i < 60 * 10 && b.whale.state != 3; i++) { g.pl[0].pos = q.circ[1]; bchStep(g); }
+    CHECK(b.whale.state == 3);
+    bchStep(g, 30);
+    for (int k = 0; k < 3; k++) CHECK(distXZ(p.pos, q.circ[k]) >= q.r[k] + tune::PLAYER_RADIUS - 0.05f);
+    // a ball beside the blowhole, nobody near it
+    V3 hole = q.c + fwdFromYaw(q.yaw) * 1.5f;
+    V3 side = rightOf(q.yaw);
+    V3 at = hole + side * 2.9f; if (g.world.pointInObstacle(at, 0.4f)) at = hole - side * 2.9f;
+    for (Player& pp : g.pl) pp.pos = at + v3(8, 0, 8);
+    g.world.resolveCircle(g.pl[0].pos, 0.5f); g.world.resolveCircle(g.pl[1].pos, 0.5f);
+    int ball = g.spawnItem(ItemId::BeachBall, at);
+    g.items[ball].st = IState::Rest; g.items[ball].vel = v3();
+    bchStep(g, 5);
+    int launched0 = b.whale.launched, honks0 = b.whale.honks;
+    b.whale.spoutAge = 5.f; b.whale.wiggle = 0;
+    g.tr.hornCd = 0; g.honkTruck(0);
+    CHECK(b.whale.honks == honks0 + 1 && b.whale.wiggle > 1.f);
+    if (b.whale.launched < launched0 + 1) std::printf("staged whale: launched %d -> %d, ball at %.2f %.2f %.2f vel %.2f %.2f %.2f st %d dist to hole %.2f\n", launched0, b.whale.launched, g.items[ball].pos.x, g.items[ball].pos.y, g.items[ball].pos.z, g.items[ball].vel.x, g.items[ball].vel.y, g.items[ball].vel.z, (int)g.items[ball].st, distXZ(g.items[ball].pos, hole));
+    CHECK(b.whale.launched >= launched0 + 1);
+    CHECK(g.items[ball].vel.y > 5.f);
+    float top = 0;
+    for (int i = 0; i < 60 * 4; i++) { bchStep(g); top = std::max(top, g.items[ball].pos.y); }
+    if (top <= 2.5f) std::printf("staged whale: top %.2f\n", top);
+    CHECK(top > 2.5f);
+    const Item& it = g.items[ball];
+    CHECK(it.alive && it.pos.y < 0.6f && it.st != IState::Stolen);
+    CHECK(!g.world.pointInObstacle(it.pos, 0.f));
+    CHECK(beachSeaLat(g, it.pos) < g.world.seaLat - 1.f);
   }
 }

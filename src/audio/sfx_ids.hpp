@@ -13,6 +13,7 @@ enum class Sfx : int {
   AngryGibber, SlipperWhoosh, SlipperSlap, KettleWhistle, TugCreak,
   // places (each place's block in synth.cpp)
   Wave, Gull, Moo, Cluck, IceCrack, SnowCrunch, TramBell, TramHum,
+  Whale,   // beach: the whale's happy hum
   COUNT
 };
 constexpr int SFX_COUNT = (int)Sfx::COUNT;
