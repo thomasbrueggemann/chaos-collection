@@ -5,6 +5,22 @@ Drive the garbage truck or walk behind it, feed it every bin, gnome, flamingo an
 put out the fires you start by accident, and reach the dump without the truck exploding.
 Only the explosion loses. Everything else just makes the neighbours complain.
 
+## Six places
+
+Pick one on the PICK A PLACE screen (after the truck garage). The next place opens once your best score on the one before
+reaches its target (1000 on Maple Street, then +200 per place); the card shows the target and how close your best try got.
+
+| # | Place | What makes it different |
+|---|---|---|
+| 1 | Maple Street | the suburb: hedges, gnomes, barbecues, raging neighbours |
+| 2 | Seagull Bay | beach huts on stilts, a pier; waves wash over the road every ~30 s (and once a giant friendly whale), thief gulls (honk!), soft sand |
+| 3 | Pumpkin Farm Lane | farmhouses and barns; cows wander onto the lane (honk or shove), gusts roll hay bales, mud slows you |
+| 4 | Frostbite Village | snowy chalets; ice you slide on, roof snow that slides onto the yard (snow hats), a runaway snowball |
+| 5 | Neon Night Market | shops, stalls and neon; a smiling tram with barriers, it scoops up whoever stands on the rails for a free ride |
+| 6 | Thunderstorm Hill | the old night street: rain, lightning, the most chaos |
+
+The pictures on the cards are drawn by the game (`zsh tools/make_thumbs.sh build/chaos`, then rebuild) into `assets/thumbs`.
+
 C++20, raylib 6.0 (fetched by CMake), SDL2 for the controllers. No external assets: every model is built from
 primitives and every sound and tune is synthesized at startup.
 
@@ -169,7 +185,7 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --config-dir DIR                 config and pad profiles (default ~/Library/Application Support/ChaosCollection)
   --pad-debug                      live pad readout (--seconds N to stop by itself)
   --dump-audio DIR                 render every synthesized sound to WAV files
-  --scene NAME                     title|join|join2|characters|select|garage|settings|wizard|solo|shift|boom|results|chars|
+  --scene NAME                     title|join|join2|characters|select|garage|levels|thumb|settings|wizard|solo|shift|boom|results|chars|
                                    phoneqr|phonesetup|phoneready|phoneerror|phonering|phonecall|phonesplash|phonefx
                                    (CC_SIT=0..11 picks the situation, CC_OPT=0..2 the answer, CC_SAY=text other words)|practice|practice1
   --practice                       straight into the practice yard with the connected pads (else WASD keys); --solo: one player
@@ -186,7 +202,7 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
                                    CC_AUDIOLOG=1 prints what the sound card saw (gaps, underruns) at the end
                                    CC_FPSLOG=1 prints pictures per second every 5 s (at most 60, 30 during a call)
   --headless                       no window; combine with --bots | --idle | --solo | --handover; prints a JSON summary
-        --seed S --shift 1..3 --difficulty 0..2 (easy/normal/hard) --seconds N --chaos X --skill 0..1 --expect win|lose
+        --seed S --shift 1..6 --difficulty 0..2 (easy/normal/hard) --seconds N --chaos X --skill 0..1 --expect win|lose
 ```
 
 Headless examples:
@@ -207,7 +223,7 @@ by playing them with scripted keys, mouse and pads (needs a graphics card, so no
 `tests/menu_walk.sh $PWD/build/chaos /some/empty/folder` runs the scripts in tests/menus.
 
 ```
-cd build && ctest        # unit tests, audio dump, and seeded headless soak runs for all three shifts
+cd build && ctest        # unit tests, audio dump, and seeded headless soak runs for all six places
 ```
 
 The soak tests check win rates for bots, solo play and mid-shift handover, that autopilot always finishes, and that no

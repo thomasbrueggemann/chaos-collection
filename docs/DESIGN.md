@@ -34,7 +34,9 @@ Driving: stick steer, A gas, B brake/reverse, Z handbrake, R hydraulic crusher, 
 On-screen prompts must use the N64 button names and colours (A blue, B green, C yellow).
 
 ## Core loop
-1. Title -> join -> character select -> truck garage -> shift -> results (medals, silly stats) -> next shift/retry.
+1. Title -> join -> character select -> truck garage -> PICK A PLACE (picture cards, difficulty) -> shift -> results
+   (medals, silly stats) -> next place/retry. Six places (sim/places, render/places): each has its own buildings, props,
+   ground and one signature mechanic (waves, cows and hay, ice and roof snow, trams). A place opens by score on the one before.
 2. A shift is a procedurally generated suburban street route (bends, junctions, cul-de-sac) with 8-14 houses,
    ending at the dump. Target 6-9 minutes. At least 3 shifts with rising chaos and different mood
    (sunny morning; windy autumn/Halloween; night in a thunderstorm).
