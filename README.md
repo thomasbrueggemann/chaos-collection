@@ -5,6 +5,15 @@ Drive the garbage truck or walk behind it, feed it every bin, gnome, flamingo an
 put out the fires you start by accident, and reach the dump without the truck exploding.
 Only the explosion loses. Everything else just makes the neighbours complain.
 
+![The title screen](docs/screenshots/title.jpg)
+
+<table>
+<tr><td width="50%"><img src="docs/screenshots/maple-street.jpg" alt="Maple Street: something always lands on the lens"><br><sub>Maple Street: something always lands on the lens</sub></td><td width="50%"><img src="docs/screenshots/trash-dash.jpg" alt="Trash Dash, one of the sudden mini games"><br><sub>Trash Dash, one of the sudden mini games</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/seagull-bay.jpg" alt="Seagull Bay: swim, splash, get swept away"><br><sub>Seagull Bay: swim, splash, get swept away</sub></td><td width="50%"><img src="docs/screenshots/bumper-bins.jpg" alt="Bumper Bins on the bouncy castle in the sky"><br><sub>Bumper Bins on the bouncy castle in the sky</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/pumpkin-farm.jpg" alt="Pumpkin Farm Lane"><br><sub>Pumpkin Farm Lane</sub></td><td width="50%"><img src="docs/screenshots/frostbite.jpg" alt="Frostbite Village, with a small barbecue problem"><br><sub>Frostbite Village, with a small barbecue problem</sub></td></tr>
+<tr><td width="50%"><img src="docs/screenshots/night-market.jpg" alt="Neon Night Market"><br><sub>Neon Night Market</sub></td><td width="50%"><img src="docs/screenshots/phone-call.jpg" alt="Characters call your real phone"><br><sub>Characters call your real phone</sub></td></tr>
+</table>
+
 ## Six places
 
 Pick one on the PICK A PLACE screen (after the truck garage). The next place opens once your best score on the one before
@@ -174,6 +183,8 @@ Everybody speaks English. Settings > PHONE CALLS switches the feature off.
 **Between calls the phone helps out.** Four buttons do something in the street: HONK the truck's horn, a RAIN cloud that puts out fires, a PARCEL
 on a parachute, and a DISCO that calms cross neighbours. They cost stars, which fill up by themselves. In a mini game the phone turns into a stick
 and a button, and whoever holds it takes over GARY's place: that makes three players.
+
+<img src="docs/screenshots/phone-gadgets.jpg" width="240" alt="Four gadget buttons on the phone"> <img src="docs/screenshots/phone-stick.jpg" width="240" alt="The phone as a stick in a mini game">
 
 **Privacy**: the voice runs on your computer. Photos never leave the phone. What you say travels only between phone and computer in your own network, encrypted; it is
 not recorded, not written to disk and not logged. The page is reachable only with the secret address in the code, which changes with
