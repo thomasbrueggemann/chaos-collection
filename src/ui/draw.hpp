@@ -26,6 +26,7 @@ float glyphWidth(const GlyphSet& g, Btn b, float r);
 void setGlyphs(const GlyphSet& a, const GlyphSet* b = nullptr);   // whose buttons the following buttonIcon calls show; two sets: both, side by side
 void buttonIcon(Btn b, float cx, float cy, float r);
 float buttonWidth(Btn b, float r);
+float buttonSpan(Btn b, float r);                                 // the whole width of buttonIcon, both sets included
 void pictogram(Ico i, float cx, float cy, float r, Color c);
 const char* icoLabel(Ico i);
 void drawStar(float cx, float cy, float r, Color c, float rot = 0);

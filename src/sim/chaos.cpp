@@ -703,7 +703,7 @@ void Game::updateCatchup(float dt) {
   catchupCd = std::max(0.f, catchupCd - dt);
   for (Player& p : pl) {
     if (!p.joined || p.ctl == Ctl::Away) continue;
-    if (p.st == PState::Walk && p.seat == Seat::None) {
+    if ((p.st == PState::Walk || p.st == PState::Swim) && p.seat == Seat::None) {
       float d = distXZ(p.pos, tr.pos);
       if (d > goalsCatchDist(p)) p.catchupT += dt; else p.catchupT = std::max(0.f, p.catchupT - dt * 2);
       if (p.catchupT > 3.f && catchupCd <= 0) {

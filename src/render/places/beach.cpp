@@ -1072,6 +1072,21 @@ static void drawBunting(DrawCtx& c, const Game& g) {
 // ====================================================================== the whale
 // A giant, glossy, very happy blue whale: pale grooved throat, big shiny eyes that blink, rosy cheeks, a wide smile, flippers that
 // flap, a tail that swishes (and waves goodbye), a blowhole that spouts, a wet sheen, and a gull that has decided it lives there now.
+static void drawDolphin(DrawCtx& c, const BeachDolphin& d) {   // the taxi: grey-blue, smiling, always on time
+  if (!d.state || distXZ(d.pos, c.cam) > 90.f) return;
+  const float t = c.time, up = d.state == 1 ? lerpf(-1.1f, 0.f, sat(d.t)) : d.state == 2 ? std::fabs(std::sin(t * 3.2f)) * 0.35f : -0.15f - 0.5f * sat(d.t * 0.5f) + d.leap * 2.3f;
+  const float pitch = d.state == 3 && d.leap > 0 ? (d.t - 1.8f) * 1.5f : std::cos(t * 3.2f) * 0.12f, tail = std::sin(t * 11.f) * 0.35f;
+  M m{c.g, Xf::T(d.pos.x, up + 0.05f, d.pos.z) * Xf::RY(d.yaw) * Xf::RX(pitch), 0, Mode::Toon};
+  const Color top = C(92, 142, 186), belly = C(232, 242, 248);
+  m.sph(0, 0.1f, 0, 0.95f, 0.85f, 2.9f, top); m.sph(0, -0.04f, 0.1f, 0.86f, 0.72f, 2.6f, belly);
+  m.sph(0, 0.2f, 1.25f, 0.8f, 0.72f, 0.95f, top); m.sph(0, 0.08f, 1.82f, 0.3f, 0.2f, 0.7f, top); m.sph(0, 0.0f, 1.8f, 0.28f, 0.14f, 0.66f, belly);
+  drawEyes(c.g, m.base * Xf::T(0, 0.42f, 1.52f), 0.17f, 0.27f, V2{0, 0}, V2{0, 0}, 0.f, 0.36f, false, true, -1.f, 0.12f, top, 1.f, t);
+  m.cone(0, 0.68f, -0.35f, 0.16f, 0.6f, 0.62f, top, -0.5f);
+  for (int s = -1; s <= 1; s += 2) m.sphr(s * 0.6f, 0.0f, 0.5f, 0.75f, 0.1f, 0.34f, top, 0, s * -0.35f);
+  m.sphr(0, 0.1f + tail * 0.3f, -1.55f, 0.36f, 0.34f, 0.9f, top, tail * 0.5f, 0); for (int s = -1; s <= 1; s += 2) m.sph(s * 0.36f, 0.1f + tail * 0.7f, -1.95f, 0.7f, 0.09f, 0.36f, top);
+  if (up < 0.8f) c.g.add(P_DISC, Xf::T(d.pos.x, 0.03f, d.pos.z) * Xf::RY(d.yaw) * Xf::S(2.2f, 1, 4.4f), C(250, 252, 255), Mode::Alpha, 0.35f);
+}
+
 static void drawWhale(DrawCtx& c, const Game& g) {
   const BeachSim& b = g.plc.beach;
   const BeachWhale& wh = b.whale;
@@ -1227,6 +1242,7 @@ void drawBeachWorld(DrawCtx& c, const Game& g, const Mood& md) {
   if (g.world.seaSide == 0) return;
   drawTide(c, g);
   drawWhale(c, g);
+  for (const BeachDolphin& d : g.plc.beach.dolphin) drawDolphin(c, d);
   drawSeaLife(c, g);
   drawGulls(c, g);
   drawBunting(c, g);

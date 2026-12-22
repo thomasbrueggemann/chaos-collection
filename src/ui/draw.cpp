@@ -130,6 +130,7 @@ void glyph(const GlyphSet& g, Btn b, float x, float y, float r, bool on, float g
 static GlyphSet gNow, gAlso; static bool gBoth = false;
 void setGlyphs(const GlyphSet& a, const GlyphSet* b) { gNow = a; gBoth = b != nullptr; if (b) gAlso = *b; }
 float buttonWidth(Btn b, float r) { return glyphWidth(gNow, b, r); }
+float buttonSpan(Btn b, float r) { return buttonWidth(b, r) + (gBoth && (gNow.keys != gAlso.keys || (gNow.keys && gNow.label[4 + (int)b] != gAlso.label[4 + (int)b])) ? 2.6f * r : 0.f); }
 void buttonIcon(Btn b, float cx, float cy, float r) {
   if (gBoth && (gNow.keys != gAlso.keys || (gNow.keys && gNow.label[4 + (int)b] != gAlso.label[4 + (int)b]))) { glyph(gNow, b, cx - 1.3f * r, cy, r); glyph(gAlso, b, cx + 1.3f * r, cy, r); }
   else glyph(gNow, b, cx, cy, r);
@@ -140,7 +141,7 @@ const char* icoLabel(Ico i) {
     case Ico::Hand: return "GRAB"; case Ico::Feed: return "FEED!"; case Ico::Drop: return "DROP"; case Ico::Throw: return "THROW";
     case Ico::Door: return "DOOR"; case Ico::Horn: return "HONK"; case Ico::Spray: return "SPRAY"; case Ico::Wrench: return "WHACK";
     case Ico::Crush: return "CRUNCH"; case Ico::Arm: return "LIFT"; case Ico::Slap: return "BOOP"; case Ico::Kick: return "KICK";
-    case Ico::Pull: return "PULL"; case Ico::Dive: return "DIVE"; case Ico::Taunt: return "TAUNT"; case Ico::Seat: return "SEAT"; case Ico::Give: return "GIVE BACK"; case Ico::Uproot: return "HOLD!";
+    case Ico::Pull: return "PULL"; case Ico::Dive: return "DIVE"; case Ico::Taunt: return "TAUNT"; case Ico::Seat: return "SEAT"; case Ico::Give: return "GIVE BACK"; case Ico::Uproot: return "HOLD!"; case Ico::Splash: return "SPLASH"; case Ico::Stroke: return "SWIM!";
     default: return "";
   }
 }
@@ -173,6 +174,8 @@ void pictogram(Ico i, float cx, float cy, float r, Color c) {
     case Ico::Arm: DrawRectangle((int)(cx - r * 0.1f), (int)(cy - r * 0.8f), (int)(r * 0.2f), (int)(r * 1.5f), c); DrawRectangle((int)(cx - r * 0.7f), (int)(cy + r * 0.5f), (int)(r * 1.4f), (int)(r * 0.3f), c); break;
     case Ico::Slap: case Ico::Kick: drawStar(cx, cy, r * 0.9f, c, 0.3f); break;
     case Ico::Dive: tri(cx, cy, r * 0.9f, 0.f, c); DrawRectangle((int)(cx - r * 0.9f), (int)(cy - r * 0.1f), (int)(r * 0.8f), (int)(r * 0.2f), c); break;
+    case Ico::Stroke: for (int k = 0; k < 2; k++) for (int j = 0; j < 4; j++) DrawLineEx(Vector2{cx + (j - 2) * r * 0.45f, cy + r * (0.15f + 0.45f * k) + (j % 2 ? -r * 0.16f : r * 0.16f)}, Vector2{cx + (j - 1) * r * 0.45f, cy + r * (0.15f + 0.45f * k) + (j % 2 ? r * 0.16f : -r * 0.16f)}, r * 0.2f, c); DrawCircle((int)(cx + r * 0.35f), (int)(cy - r * 0.45f), r * 0.3f, c); break;
+    case Ico::Splash: for (int k = 0; k < 3; k++) { const float a = -2.3f + k * 0.72f; const float px = cx + std::cos(a) * r * 0.55f, py = cy + r * 0.3f + std::sin(a) * r * 0.75f; DrawCircle((int)px, (int)py, r * 0.24f, c); tri(px, py - r * 0.26f, r * 0.26f, -1.5708f, c); } DrawRectangleRounded(Rectangle{cx - r * 0.8f, cy + r * 0.45f, r * 1.6f, r * 0.25f}, 1.f, 4, c); break;
     case Ico::Taunt: DrawCircle((int)cx, (int)cy, r * 0.7f, c); DrawCircle((int)(cx - r * 0.25f), (int)(cy - r * 0.15f), r * 0.14f, dk); DrawCircle((int)(cx + r * 0.25f), (int)(cy - r * 0.15f), r * 0.14f, dk); DrawCircleSectorLines(Vector2{cx, cy + r * 0.1f}, r * 0.4f, 20.f, 160.f, 8, dk); break;
     case Ico::Seat: DrawRectangleRounded(Rectangle{cx - r * 0.6f, cy - r * 0.1f, r * 1.2f, r * 0.7f}, 0.3f, 6, c); DrawRectangleRounded(Rectangle{cx - r * 0.6f, cy - r * 0.8f, r * 0.3f, r * 1.0f}, 0.3f, 6, c); break;
     case Ico::Uproot: {   // a tree going up

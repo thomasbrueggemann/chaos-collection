@@ -94,6 +94,27 @@ the pause menu).
 - **Secrets.** Lift sheds, cars, trees, bushes, lamps and signs: 27 small scenes hide there, 10 more surprises live in the street, different every time.
   SECRETS in the title menu is the book of what you have found.
 
+## Sudden mini games
+
+Up to three times in a shift the street holds its breath and everybody competes for half a minute: the crew against each other, against GARY and
+against Granny. A card explains the rules, both players press A, and off it goes. Afterwards the shift goes on exactly where it stopped. There is
+nothing to lose, only points (and a prouder truck if one of you wins).
+
+| | |
+|---|---|
+| **TRASH DASH** | A kart race down the very street you are working in. You only steer; yellow arrows make you fast, ramps make you fly, purple bins hide turbo beans, banana peels and a tuba. |
+| **BUMPER BINS** | Bump the others off a bouncy castle in the sky. It shrinks. |
+| **IT'S RAINING TRASH** | Catch things with the basket on your head. Trophies count triple, green bags stink. |
+| **STINKY POTATO** | Don't be the one holding the bag when it goes SPLOOSH. |
+| **SAUSAGE SPIN** | Jump over a giant sausage that turns faster and faster. |
+
+Settings > MINI GAMES switches them off. `./run.sh --mini 0` (to 4) starts one right away.
+
+## The sea at Seagull Bay
+
+The sea is for swimming: walk in, and you wade, then swim. The current pulls you along the shore and a little out, big waves carry you back in.
+Z is a strong stroke, B splashes your partner. Whoever is swept too far out gets a lift home from a dolphin taxi.
+
 ## Practice yard
 
 After a new pad (or the keyboard) is used for the first time, every player gets about a minute in a fenced yard: first the moves
@@ -150,6 +171,10 @@ street: think about it before you say yes. The reporter wants a **photo of your 
 the three pictures and snap. Your photo lands on the front page (and stays on your phone).
 Everybody speaks English. Settings > PHONE CALLS switches the feature off.
 
+**Between calls the phone helps out.** Four buttons do something in the street: HONK the truck's horn, a RAIN cloud that puts out fires, a PARCEL
+on a parachute, and a DISCO that calms cross neighbours. They cost stars, which fill up by themselves. In a mini game the phone turns into a stick
+and a button, and whoever holds it takes over GARY's place: that makes three players.
+
 **Privacy**: the voice runs on your computer. Photos never leave the phone. What you say travels only between phone and computer in your own network, encrypted; it is
 not recorded, not written to disk and not logged. The page is reachable only with the secret address in the code, which changes with
 every start. The server starts with the PHONE screen and ends with the game.
@@ -186,7 +211,8 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --pad-debug                      live pad readout (--seconds N to stop by itself)
   --dump-audio DIR                 render every synthesized sound to WAV files
   --scene NAME                     title|join|join2|characters|select|garage|levels|thumb|settings|wizard|solo|shift|boom|results|chars|
-                                   phoneqr|phonesetup|phoneready|phoneerror|phonering|phonecall|phonesplash|phonefx
+                                   phoneqr|phonesetup|phoneready|phoneerror|phonering|phonecall|phonesplash|phonefx|
+                                   swim|dolphin|gadgets|mini_race|mini_bumper|mini_rain|mini_potato|mini_sausage
                                    (CC_SIT=0..11 picks the situation, CC_OPT=0..2 the answer, CC_SAY=text other words)|practice|practice1
   --practice                       straight into the practice yard with the connected pads (else WASD keys); --solo: one player
   --out DIR --screenshot-at T,T    save screenshots (seconds) from a scene and exit; prints frame-time JSON
@@ -195,7 +221,8 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --render-scale PCT               internal resolution 50..200% of the (Retina) window; also in Settings > RENDER SCALE
   --hidpi / --no-hidpi             native Retina rendering (default on for the live window)
   --bots [--bot-seconds N]         windowed: let scripted bots play (and exit after N seconds)
-  --phone-fake                     a pretend phone: P connects, picks up and hangs up, 1 2 3 decide. With --bots or --headless the
+  --mini 0..4                      a shift that soon turns into this mini game; --minis: mini games in --bots and --headless runs as well
+  --phone-fake                     a pretend phone: P connects, picks up and hangs up, 1 2 3 decide, 4 5 6 7 are the gadgets. With --bots or --headless the
                                    answers come by themselves (seeded); without it headless runs have no calls
   --bench SECONDS                  plays --scene from a fixed seed in a hidden window and prints the time per picture and the longest ones;
                                    --bench-paced runs it at 60 Hz with the sound mixer on, silently. All scenes: tests/bench.sh build/chaos

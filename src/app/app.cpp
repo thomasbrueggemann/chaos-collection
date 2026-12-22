@@ -1,5 +1,6 @@
 #include <thread>
 #include "ui/tips_hud.hpp"
+#include "ui/mini_hud.hpp"
 #include "app/app.hpp"
 #include "app/guide.hpp"
 #include "app/window.hpp"
@@ -291,6 +292,7 @@ void App::startShift(int shift) {
   gc.seed = args.seed != 1 ? args.seed : (uint64_t)(GetTime() * 1000.0) % 100000 + 7;
   if (!args.outDir.empty() || args.bench > 0) gc.seed = args.seed;
   gc.shift = shift; gc.difficulty = cfg.difficulty; gc.chaos = args.chaos; gc.style = cfg.style;
+  gc.minis = (cfg.miniOn || args.minis) && args.outDir.empty() && args.bench <= 0;   // sudden mini games: staged pictures and benchmarks go without
   gc.solo = buddyMode; gc.secretsFound = cfg.secretMask();
   // shift twists: from the second shift of a session on (and always on a night shift), never the same as last time; --twist N forces one
   gc.startLevel = std::min(5, 1 + gc.night);
@@ -300,7 +302,8 @@ void App::startShift(int shift) {
   std::array<Player, 2> ps = crewFromSlots();
   game = Game{};
   game.init(gc, ps);
-  game.phone.used = phoneUsed;
+  game.phone.used = phoneUsed; game.mini.used = miniUsed;
+  if (args.mini >= 0) { game.mini.due = 1.5f; game.mini.used = ((1u << MINI_COUNT) - 1) & ~(1u << (args.mini % MINI_COUNT)); }
   gameLive = true;
   scene->start(game);
   accum = 0; paused = false; botClock = 0; snapPrev.valid = false;
@@ -373,6 +376,7 @@ void App::layoutViews(Rectangle out[2], int& n) const {
   int bots = 0;
   for (const Player& p : game.pl) if (p.joined) bots++;
   n = humans > 0 ? humans : std::max(1, bots);
+  if (game.mini.arena()) n = 1;      // everybody on one bouncy castle: one big picture
   if (n == 1) { out[0] = Rectangle{0, 0, (float)W, (float)H}; return; }
   float div = 8.f;
   if (!cfg.splitVertical) { out[0] = Rectangle{0, 0, W / 2.f - div / 2, (float)H}; out[1] = Rectangle{W / 2.f + div / 2, 0, W / 2.f - div / 2, (float)H}; }
@@ -481,11 +485,13 @@ void App::audioFrame(float dt) {
   if (screen != Screen::Play) return;
   float lowStab = 1.f - clampf(game.tr.stab / tune::STAB_MAX, 0.f, 1.f);
   float tempo = 1.f + std::max(0.f, lowStab - 0.4f) * 0.4f + (game.tr.panic ? 0.15f : 0.f);
-  int kind = (int)(game.polkaT > 0 ? MusicKind::Polka : MusicKind::Game);
+  const bool mini = game.mini.on();
+  int kind = (int)(game.polkaT > 0 || mini ? MusicKind::Polka : MusicKind::Game);
   if (game.outcome == Outcome::Lose) kind = -1;
   if (desk.frozen()) kind = -1;      // silence on the line, please
   audio.setMusic(paused ? (int)MusicKind::Menu : kind, tempo);
   bool eng = !desk.frozen() && !game.tr.exploded && !paused && game.outcome != Outcome::Lose;
+  if (mini) { tempo = game.mini.playing() ? 1.12f : 1.f; eng = game.mini.race() && game.mini.playing() && !paused && !desk.frozen(); audio.setMusic(paused ? (int)MusicKind::Menu : kind, tempo); audio.setEngine(eng, clampf(game.mini.r[0].v.z / 15.f, 0.f, 1.2f), 0.45f); return; }
   audio.setEngine(eng, clampf(std::fabs(game.tr.speed) / 14.f, 0.f, 1.2f), 0.6f);
 }
 
@@ -548,6 +554,7 @@ void App::drawPlayInner(float dt) {
     for (int i = 0; i < 2; i++) if (game.pl[i].joined && (game.pl[i].ctl == Ctl::Human)) viewPl[k++] = i;
     if (k < 2) { viewPl[0] = 0; viewPl[1] = 1; }
   }
+  if (game.mini.on() && !camOverride) { drawMiniGame(dt, rv, n, viewPl); return; }
   if (camOverride) n = 1;
   if (camOverride) rv[0] = Rectangle{0, 0, (float)W, (float)H};
   ui::HudLayout hudL = ui::computeLayout(game, Rectangle{0, 0, (float)W, (float)H}, n, cfg.splitVertical);
@@ -591,6 +598,28 @@ void App::drawPlayInner(float dt) {
   if (game.handoverT > 0 && game.handoverT < 2.f) {}
 }
 
+// ---------------------------------------------------------------- a mini game has the screen
+void App::drawMiniGame(float dt, Rectangle rv[2], int n, const int viewPl[2]) {
+  game.mini.alpha = paused || desk.frozen() ? 1.f : std::clamp(accum / tune::SIM_DT, 0.f, 1.f);
+  for (int v = 0; v < n; v++) {
+    const Rectangle r = rv[v]; viewTarget(v, std::max(64, (int)r.width), std::max(64, (int)r.height));
+    lastView[v].cam = scene->miniCamera(game, viewPl[v], paused ? 0.f : dt, r.width / r.height); lastView[v].r = r; lastViews = n;
+    scene->render(game, tgt[v], lastView[v].cam, viewPl[v]); gfx.bloom(tgt[v], v);
+  }
+  gfx.toScreen();
+  for (int v = 0; v < n; v++) {
+    gfx.drawTargetToScreen(tgt[v], rv[v], scene->flash, 0.f, 0.f, v);
+    if (hudOff) continue;
+    if (n == 2) ui::setGlyphs(glyphsFor(input.find(game.pl[viewPl[v]].dev))); else shareGlyphs();
+    ui::drawMiniView(*scene, game, rv[v], viewPl[v], lastView[v].cam, timeS, game.mini.arena());
+  }
+  if (n == 2) drawDivider(rv[0], rv[1]);
+  if (hudOff) return;
+  shareGlyphs();
+  const ui::GlyphSet own[2] = {glyphsFor(input.find(game.pl[0].dev)), glyphsFor(input.find(game.pl[1].dev))};
+  ui::drawMiniShared(game, Rectangle{0, 0, (float)W, (float)H}, timeS, own);
+}
+
 void App::drawDivider(Rectangle a, Rectangle b) {
   if (!cfg.splitVertical) {
     float x = a.x + a.width, w = b.x - x;
@@ -608,7 +637,7 @@ void App::drawDivider(Rectangle a, Rectangle b) {
 }
 
 void App::endShiftToResults() {
-  desk.leaveShift(game); phoneUsed |= game.phone.used;
+  desk.leaveShift(game); phoneUsed |= game.phone.used; miniUsed = game.mini.used;
   const int si = std::clamp(game.cfg.shift - 1, 0, SHIFT_COUNT - 1);
   const bool wasOpen = cfg.placeOpen(si + 2);
   if (game.outcome == Outcome::Win) {

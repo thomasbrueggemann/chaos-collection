@@ -653,7 +653,7 @@ static std::string pct(float v) { return std::to_string((int)std::round(v * 100)
 
 void App::settingsFrame(float dt) {
   audio.setMusic((int)MusicKind::Menu, 1.f);
-  const int rows = 11;
+  const int rows = 12;
   for (Device& d : input.devices()) {
     if (!d.connected) continue;
     Nav n = nav(d, dt);
@@ -674,7 +674,8 @@ void App::settingsFrame(float dt) {
       case 7: if (dir || act) { cfg.qualityAuto = false; cfg.quality = (cfg.quality + (dir ? dir : 1) + 4) % 4; gfx.setQuality(Quality::preset(cfg.quality)); audio.play(Sfx::Pop); } break;
       case 8: if (dir || act) { static const int steps[] = {50, 75, 100, 125, 150, 200}; int k = 2; for (int i = 0; i < 6; i++) if (steps[i] == cfg.renderScale) k = i; k = (k + (dir ? dir : 1) + 6) % 6; cfg.renderScale = steps[k]; audio.play(Sfx::Pop); } break;
       case 9: if (dir || act) { cfg.phoneOn = !cfg.phoneOn; if (!cfg.phoneOn) desk.requestStop(); audio.play(Sfx::Pop); } break;
-      case 10: if (act || n.b) { saveCfg(); changeScreen(Screen::Title); audio.play(Sfx::UiSelect); return; } break;
+      case 10: if (dir || act) { cfg.miniOn = !cfg.miniOn; audio.play(Sfx::Pop); } break;
+      case 11: if (act || n.b) { saveCfg(); changeScreen(Screen::Title); audio.play(Sfx::UiSelect); return; } break;
       default: break;
     }
     if (n.b) { saveCfg(); changeScreen(Screen::Title); return; }
@@ -691,12 +692,12 @@ void App::settingsFrame(float dt) {
   backdropTint(*this, 0.12f);
   ui::halftone(Rectangle{W - 520 * u, H - 380 * u, 520 * u, 380 * u}, C(255, 255, 255, 60), 22 * u, timeS, 3);
   ui::logoText("SETTINGS", W / 2.f, 20 * u, 100 * u, C(255, 220, 50), INK, timeS, screenT * 1.5f);
-  float rw = 760 * u, rh = 56 * u, rx = W / 2.f - rw / 2 - 260 * u, ry = 175 * u;
+  float rw = 760 * u, rh = 52 * u, rx = W / 2.f - rw / 2 - 260 * u, ry = 168 * u;
   if (rx < 20) rx = 20;
   static const char* qn[4] = {"Low", "Medium", "High", "Ultra"};
-  std::string vals[11] = {pct(cfg.master), pct(cfg.music), pct(cfg.sfx), diffName(cfg.difficulty), cfg.screenShake ? "On" : "Off", cfg.splitVertical ? "Top / Bottom" : "Side by Side", cfg.musicOn ? "On" : "Off", qn[std::clamp(cfg.quality, 0, 3)], std::to_string(cfg.renderScale) + "%", cfg.phoneOn ? "On" : "Off", ""};
-  const char* names[11] = {"MASTER VOLUME", "MUSIC VOLUME", "SFX VOLUME", "DIFFICULTY", "SCREEN SHAKE", "SPLIT SCREEN", "MUSIC", "GRAPHICS", "RENDER SCALE", "PHONE CALLS", "BACK"};
-  for (int i = 0; i < rows; i++) menuRow(i, Rectangle{rx, ry + i * (rh + 7 * u), rw, rh}, names[i], vals[i], i == menuSel, i < 10);
+  std::string vals[12] = {pct(cfg.master), pct(cfg.music), pct(cfg.sfx), diffName(cfg.difficulty), cfg.screenShake ? "On" : "Off", cfg.splitVertical ? "Top / Bottom" : "Side by Side", cfg.musicOn ? "On" : "Off", qn[std::clamp(cfg.quality, 0, 3)], std::to_string(cfg.renderScale) + "%", cfg.phoneOn ? "On" : "Off", cfg.miniOn ? "On" : "Off", ""};
+  const char* names[12] = {"MASTER VOLUME", "MUSIC VOLUME", "SFX VOLUME", "DIFFICULTY", "SCREEN SHAKE", "SPLIT SCREEN", "MUSIC", "GRAPHICS", "RENDER SCALE", "PHONE CALLS", "MINI GAMES", "BACK"};
+  for (int i = 0; i < rows; i++) menuRow(i, Rectangle{rx, ry + i * (rh + 6 * u), rw, rh}, names[i], vals[i], i == menuSel, i < 11);
   hintBar({{Tip::Move, "CHOOSE"}, {Tip::Side, "CHANGE"}, {Tip::OK, "OK"}, {Tip::Back, "BACK"}});
   endDrawing();
 }
@@ -1147,6 +1148,7 @@ void App::sceneSetup() {
   if (phoneScene(sc)) return;
   if (clearScene(sc)) return;
   if (wonderScene(sc)) return;
+  if (miniScene(sc)) return;
   if (sc == "shift") { startShift(args.shift); return; }
   if (sc == "thumb") {   // the level select picture of a place: no HUD, a high three-quarter view of the first house and the street
     startShift(args.shift); hudOff = true;

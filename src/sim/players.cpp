@@ -28,11 +28,12 @@ void Game::noteFall(const Player& p, const char* kind, const Src& w) {
 void Game::wobble(Player& p, V3 impulse) {
   p.squash = -0.35f;
   V3 f = flat(impulse); float l = lenXZ(f); if (l > 3.f) f = f * (3.f / l);
-  if (p.st == PState::Walk || p.st == PState::Dive) p.vel = p.vel + f * 0.5f;
+  if (p.st == PState::Walk || p.st == PState::Dive || p.st == PState::Swim) p.vel = p.vel + f * 0.5f;
   if (p.wobbleCd <= 0) { p.wobbleCd = 2.5f; sfx(Sfx::Boing, p.pos, 1.3f + p.idx * 0.2f, 0.5f); fx(FxKind::Star, p.pos + v3(0, 2.1f, 0), 2, v3(0, 1, 0)); }
 }
 void Game::launchPlayer(Player& p, V3 vel, float stun, bool slapstick, Src w) {
   if (p.seat != Seat::None) return;
+  if (p.st == PState::Swim) { wobble(p, vel); return; }
   if (!canFall(p)) { noteFall(p, "launch-blocked", w); wobble(p, vel); return; }
   noteFall(p, "launch", w);
   if (steadyFeet(p) && !tr.exploded) { p.fallTok = 0.f; p.fallGap = 12.f; }
@@ -45,6 +46,7 @@ void Game::launchPlayer(Player& p, V3 vel, float stun, bool slapstick, Src w) {
 
 void Game::tumble(Player& p, float time, V3 impulse, const char* sound, Src w) {
   if (p.seat != Seat::None || p.st == PState::Slurp) return;
+  if (p.st == PState::Swim) { wobble(p, impulse); return; }   // nobody falls over in the water
   if (!canFall(p)) { noteFall(p, "tumble-blocked", w); wobble(p, impulse); return; }
   noteFall(p, "tumble", w);
   if (steadyFeet(p) && !tr.exploded && !fallForce && p.st != PState::Fly) { p.fallTok = 0.f; p.fallGap = 12.f; }
@@ -658,6 +660,7 @@ void Game::updatePlayer(Player& p, float dt) {
       p.pos = p.pos + p.vel * dt;
       if (p.pos.y <= 0) {
         p.pos.y = 0; p.stT = 0;
+        if (beachSink(*this, p.pos) > SWIM_IN) { beachEnterSea(*this, p, 1.f); break; }   // SPLASH instead of a bump
         if (spLandBounce(p)) break;
         { bool fl = fallForce; fallForce = true; tumble(p, steadyFeet(p) ? 0.7f : tune::TUMBLE_TIME * 0.85f, V3{p.vel.x * 0.4f, 0, p.vel.z * 0.4f}); fallForce = fl; }
         p.vel.y = 0;
@@ -676,6 +679,13 @@ void Game::updatePlayer(Player& p, float dt) {
       break;
     }
     case PState::Swatting: { p.st = PState::Walk; break; }
+    case PState::Swim: { beachSwim(*this, p, in, dt); break; }
+  }
+  // out of their depth: wading turns into swimming
+  p.splashCd = std::max(0.f, p.splashCd - dt);
+  if (world.seaSide) {
+    p.sink = p.seat == Seat::None && p.pos.y < 0.3f ? beachSink(*this, p.pos) : 0.f;
+    if (p.sink > SWIM_IN && p.pos.y <= 0.01f && (p.st == PState::Walk || p.st == PState::Dive || p.st == PState::Tumble || p.st == PState::Burn)) beachEnterSea(*this, p, p.st == PState::Walk ? 0.35f : 0.8f);
   }
 
   if (p.st != PState::Cab && p.st != PState::Slurp && p.st != PState::Catapult) {
@@ -760,6 +770,7 @@ void Game::computePrompts(Player& p) {
     else { add(Btn::R, Ico::Crush); add(Btn::L, Ico::Arm); add(Btn::CU, Ico::Horn); add(Btn::CD, Ico::Door); }
     return;
   }
+  if (p.st == PState::Swim) { add(Btn::Z, Ico::Stroke); add(Btn::B, Ico::Splash); return; }
   if (p.st != PState::Walk) return;
   if (pullingBig(p)) { add(Btn::A, Ico::Pull); return; }
   if (carryingBig(p)) { add(Btn::A, distXZ(p.pos, hopperPos()) < (upHuge(p) ? 9.5f : 6.5f) ? Ico::Feed : Ico::Drop); add(Btn::B, Ico::Throw); return; }

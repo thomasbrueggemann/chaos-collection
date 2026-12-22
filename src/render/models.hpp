@@ -30,6 +30,7 @@ struct M {
   void box(float x, float y, float z, float sx, float sy, float sz, Color c, float yaw = 0, float rx = 0, float rz = 0) { g.add(P_BOX, at(x, y, z, yaw, rx, rz, sx, sy, sz), c, mode, ex()); }
   void sph(float x, float y, float z, float sx, float sy, float sz, Color c) { g.add(P_SPHERE, at(x, y, z, 0, 0, 0, sx, sy, sz), c, mode, ex()); }
   void sph(float x, float y, float z, float s, Color c) { sph(x, y, z, s, s, s, c); }
+  void sphr(float x, float y, float z, float sx, float sy, float sz, Color c, float rx, float rz) { g.add(P_SPHERE, at(x, y, z, 0, rx, rz, sx, sy, sz), c, mode, ex()); }   // turned
   void cyl(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0, float yaw = 0) { g.add(P_CYL, at(x, y, z, yaw, rx, rz, sx, sy, sz), c, mode, ex()); }
   void cone(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0) { g.add(P_CONE, at(x, y, z, 0, rx, rz, sx, sy, sz), c, mode, ex()); }
   void dome(float x, float y, float z, float sx, float sy, float sz, Color c, float rx = 0, float rz = 0) { g.add(P_DOME, at(x, y, z, 0, rx, rz, sx, sy, sz), c, mode, ex()); }

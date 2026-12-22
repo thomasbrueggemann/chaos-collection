@@ -36,6 +36,7 @@ class PhoneDesk {
   float lookT = 0;                              // time on the close-up
   float noteT = 0; int noteSit = -1;            // small "nobody picked up" banner
   bool instant = false;
+  bool hold = false;                            // the game is paused: the phone's buttons wait
   static constexpr float IN = 0.55f, OUT_ = 0.4f, SPLASH = 2.0f;
 
   void update(Game* g, float dt);               // every frame (dt real time); g may be null outside a shift
@@ -51,6 +52,8 @@ class PhoneDesk {
   void handle(const JsonV& m, Game* g);
   void setPhase(PhonePhase p) { phase = p; phaseT = 0; }
   void sendRing(const Game& g);
+  void syncPlay(Game* g, float dt);             // tells the page what its buttons are for right now
+  std::string playSent; float playT = 0;
   void syncPlan(const Game* g);                 // tells the voice what will ring next, or that it won't
   int wire(int id) const { return id + base; }  // the numbers start again in every shift, the messages must not
   void finish(Game* g, int opt, bool wasMissed);

@@ -204,6 +204,33 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         game.send(t="outcome", id=number, text={"en": "ok"})
         self.assertEqual((await phone.wait("outcome"))["text"], "ok")
 
+    async def test_gadgets_and_mini_games(self):
+        game, phone = await self.ready()
+        await phone.send(t="gadget", id="honk")                         # the game has not asked for help yet
+        game.send(t="play", mode="street", energy=3, wait=False, secret="x")
+        self.assertEqual(await phone.wait("play"), {"t": "play", "mode": "street", "energy": 3, "wait": False})
+        for name in ("explode", 7, None, "rain", "rain", "rain"):
+            await phone.send(t="gadget", id=name)
+        await phone.send(t="pad", x=1, y=1, a=True)                     # no mini game
+        self.assertEqual((await self.hear(game, "gadget"))["id"], "rain")
+        await asyncio.sleep(0.3)
+        self.assertEqual([m["id"] for _, m in game.log if m["t"] == "gadget"], ["rain"])      # one at a time
+        self.assertFalse([m for _, m in game.log if m["t"] == "pad"])
+        game.send(t="play", mode="mini", game=1, name="N" * 99, rule=5, button="GO", phase="nonsense", place=77, score="x", item="bomb")
+        play = await phone.wait("play")
+        self.assertEqual((len(play["name"]), play["rule"], play["phase"], play["place"], play["score"], play["item"], play["hot"]), (40, "", "play", 4, -1, "", False))
+        await phone.send(t="pad", x=5, y="up", a="yes")
+        self.assertEqual(await self.hear(game, "pad"), {"t": "pad", "x": 1.0, "y": 0.0, "a": False})
+        for _ in range(200):
+            await phone.send(t="pad", x=0.5, y=-0.5, a=True)
+        await asyncio.sleep(0.5)
+        self.assertLess(sum(m["t"] == "pad" for _, m in game.log), 60)  # a wild page can't flood the game
+        await phone.send(t="gadget", id="honk")
+        await asyncio.sleep(0.2)
+        self.assertEqual(sum(m["t"] == "gadget" for _, m in game.log), 1)
+        game.send(t="play", mode="off")
+        self.assertEqual(await phone.wait("play"), {"t": "play", "mode": "off"})
+
     async def test_announced_call(self):
         game, phone = await self.ready()
         game.send(t="prepare", id=1, character="gary", options=[], context={"facts": ["A goose honked."]})

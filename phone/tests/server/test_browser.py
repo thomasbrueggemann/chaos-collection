@@ -152,6 +152,37 @@ class PageTest(unittest.IsolatedAsyncioTestCase):
                 await page.state("idle")
                 self.assertEqual(page.errors, [])
 
+    async def test_gadgets_and_the_stick(self):
+        async with Browser() as browser:
+            game = await self.game()
+            page = await self.open(browser, game)
+            await self.to_idle(page, game)
+            game.send(t="play", mode="street", energy=2, wait=False)
+            await page.state("street")
+            self.assertEqual(await page.js("document.querySelectorAll('#stars i.on').length"), 2)
+            await page.tap('.gadget[data-id="disco"]')                  # too expensive: nothing is sent
+            await page.tap('.gadget[data-id="rain"]')
+            self.assertEqual((await self.hear(game, "gadget"))["id"], "rain")
+            game.send(t="play", mode="mini", game=1, name="TRASH DASH", rule="Win!", button="GO", phase="play", place=2, score=-1, item="banana")
+            await page.state("mini")
+            await asyncio.sleep(0.6)
+            self.assertFalse([m for _, m in game.log if m["t"] == "pad"])     # nobody touched it: the robot drives
+            touch = """(kind, id, dx, dy) => { const e = document.getElementById(id), r = e.getBoundingClientRect();
+              e.dispatchEvent(new PointerEvent(kind, { pointerId: 5, bubbles: true, cancelable: true, clientX: r.left + r.width / 2 + dx * r.width, clientY: r.top + r.height / 2 + dy * r.height })); }"""
+            await page.js(f"({touch})('pointerdown', 'stick', 0, 0); ({touch})('pointermove', 'stick', 0.4, 0)")
+            pad = await self.hear(game, "pad", x=1)
+            self.assertEqual((pad["y"], pad["a"]), (0, False))
+            await page.js(f"({touch})('pointerdown', 'action', 0, 0)")
+            await self.hear(game, "pad", a=True)
+            await page.js(f"({touch})('pointerup', 'action', 0, 0); ({touch})('pointerup', 'stick', 0, 0)")
+            await self.hear(game, "pad", x=0, a=False)
+            number = game.ring(0)                                       # a call always comes first
+            await page.state("ring")
+            await page.tap("#decline")
+            await self.hear(game, "missed", id=number)
+            game.send(t="play", mode="off")
+            await page.state("idle", 15)
+
     async def test_no_camera_leaves_the_pictures_to_tap(self):
         game = await self.game()
         block = "const real = MediaDevices.prototype.getUserMedia; MediaDevices.prototype.getUserMedia = function (w) { return w.video ? Promise.reject(new DOMException('no', 'NotAllowedError')) : real.call(this, w); };"

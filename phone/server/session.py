@@ -2,8 +2,8 @@
 
 Page messages (JSON text frames; binary frames are s16le mono 24 kHz both ways):
   page -> server  hello{client,armed} armed{mic} answer{id} decline{id} hangup{id} choose{id,option}
-                  retry visible{v} stats{buffer}
-  server -> page  welcome{ready,setup,error,call} setup ready error ring ringstop{id,why}
+                  retry visible{v} stats{buffer} gadget{id} pad{x,y,a}
+  server -> page  welcome{ready,setup,error,call,play} play{mode,...} setup ready error ring ringstop{id,why}
                   call{id} say{text} decision{option} wrapup ended{id,why,option} outcome{id,text} busy bye
 Audio and words only pass through memory. Nothing here logs them.
 """
@@ -24,6 +24,9 @@ TAKEOVER_AFTER = 10        # another phone may take over when the first has been
 AUDIO_RATE = 24000 * 2     # bytes per second
 MAX_AUDIO_MESSAGE = 16 * 1024
 MOUTH_GAP = 1 / 16
+GADGETS = ("honk", "rain", "drop", "disco")
+GADGET_GAP = 0.25          # seconds between two buttons
+PAD_RATE, PAD_BURST = 40.0, 20.0   # stick messages per second, and in one go
 
 
 def _text(value, limit=300):
@@ -56,6 +59,32 @@ def _clean_ring(message):
     return {"id": number, "character": _text(message.get("character"), 64), "name": _text(message.get("name"), 64),
             "color": color, "situation": _text(message.get("situation"), 64), "options": options, "seconds": seconds,
             "photo": message.get("photo") is True}
+
+
+def _clean_play(message):
+    """What the phone's buttons are for at the moment: off, helping in the street, or playing along in a mini game."""
+    mode = message.get("mode")
+
+    def number(key, low, high):
+        value = message.get(key)
+        return max(low, min(high, int(value))) if isinstance(value, (int, float)) and value == value and abs(value) < 1e9 else low
+
+    if mode == "street":
+        return {"t": "play", "mode": mode, "energy": number("energy", 0, 9), "wait": message.get("wait") is True}
+    if mode == "mini":
+        phase, item = message.get("phase"), message.get("item")
+        return {"t": "play", "mode": mode, "game": number("game", 0, 999), "name": _text(message.get("name"), 40),
+                "rule": _text(message.get("rule"), 120), "button": _text(message.get("button"), 24),
+                "phase": phase if phase in ("intro", "count", "play", "result") else "play", "place": number("place", 1, 4),
+                "score": number("score", -1, 999), "item": item if item in ("turbo", "banana", "horn") else "",
+                "hot": message.get("hot") is True, "oops": message.get("oops") is True}
+    return {"t": "play", "mode": "off"}
+
+
+def _axis(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return 0.0
+    return round(min(1.0, max(-1.0, float(value))), 3)
 
 
 def _clean_context(value):
@@ -102,6 +131,9 @@ class Session:
         self.prepare_task = None
         self.planned = None             # the next call, announced early so that the engine can write its lines
         self._tasks = set()
+        self.play = {"t": "play", "mode": "off"}
+        self._gadget_at = 0.0
+        self._pads, self._pads_at = PAD_BURST, time.monotonic()
         self._mouth_at = 0.0
         self._allowance, self._allowance_at = float(AUDIO_RATE), time.monotonic()
 
@@ -176,7 +208,7 @@ class Session:
         call = self.call
         if call and call.lost:
             call.lost = False
-        self._page({"t": "welcome", "ready": self.ready, "setup": self.setup, "error": self.error,
+        self._page({"t": "welcome", "play": self.play, "ready": self.ready, "setup": self.setup, "error": self.error,
                     "call": None if not call or call.state == "closing" else
                     dict(call.shown, state=call.state, left=max(0, round(call.deadline - time.monotonic(), 1)),
                          elapsed=round(time.monotonic() - call.started, 1) if call.started else 0)})
@@ -213,6 +245,18 @@ class Session:
             self._tell_ready()
         elif kind == "retry":
             self.start_prepare()
+        elif kind == "gadget":
+            now = time.monotonic()
+            if message.get("id") in GADGETS and self.play["mode"] == "street" and not call and now - self._gadget_at >= GADGET_GAP:
+                self._gadget_at = now
+                self._to_game({"t": "gadget", "id": message["id"]})
+        elif kind == "pad":
+            now = time.monotonic()
+            self._pads = min(PAD_BURST, self._pads + (now - self._pads_at) * PAD_RATE)
+            self._pads_at = now
+            if self.play["mode"] == "mini" and self._pads >= 1:
+                self._pads -= 1
+                self._to_game({"t": "pad", "x": _axis(message.get("x")), "y": _axis(message.get("y")), "a": message.get("a") is True})
         elif kind == "stats":
             value = message.get("buffer")
             if isinstance(value, (int, float)) and 0 <= value < 10000:
@@ -256,6 +300,9 @@ class Session:
         if kind == "ring":
             self.planned = None
             self._ring(message)
+        elif kind == "play":
+            self.play = _clean_play(message)
+            self._page(self.play)
         elif kind == "prepare":
             if _clean_ring(message):
                 self.planned = dict(message, context=_clean_context(message.get("context")))

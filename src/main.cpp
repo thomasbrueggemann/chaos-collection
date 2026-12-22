@@ -9,7 +9,8 @@ int main(int argc, char** argv) {
                 "  --pad-debug  --dump-audio DIR\n"
                 "  --bench SECONDS [--bench-paced] --scene NAME --width W --height H [--hidpi]   measure every picture (see tests/bench.sh)\n"
                 "  --practice     straight into the practice yard (first two pads, or WASD keys; add --solo for one player)\n"
-                "  --phone-fake   a pretend phone: P picks up and hangs up, 1 2 3 decide (bots and --headless answer by themselves)\n");
+                "  --mini 0..4    a shift that soon turns into this mini game (race, bumper bins, trash rain, stinky potato, sausage spin)\n"
+                "  --phone-fake   a pretend phone: P picks up and hangs up, 1 2 3 decide, 4 5 6 7 are the gadgets (bots and --headless answer by themselves)\n");
     return 0;
   }
   if (!a.dumpAudio.empty()) return cc::runDumpAudio(a);

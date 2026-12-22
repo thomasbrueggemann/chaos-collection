@@ -35,6 +35,11 @@ struct BeachWhale {
   float closest = 99; // test: the closest the truck's body came to its body (m)
 };
 
+// SWIMMING (beach_swim.cpp): beyond the shoreline the sea gets deep. People wade in up to the waist, then they swim: slower than walking,
+// carried along the shore and gently outward by the current, nudged back in by the wave sets. Z is a strong stroke, B or R splashes a friend.
+// Nobody is ever lost: far out, or after a while of just floating, a friendly dolphin gives them a lift back to the sand.
+struct BeachDolphin { int state = 0; float t = 0, idle = 0, yaw = 0, leap = 0; V3 pos{}; };   // 0 none, 1 coming up, 2 carrying, 3 swimming off
+
 struct BeachSim {
   float t = 0;        // seconds since the shift started
   Rng rng{1};
@@ -61,14 +66,27 @@ struct BeachSim {
   // ambience
   float surfT = 2.f, gullT = 4.f;
   BeachWhale whale;
+  BeachDolphin dolphin[2];   // one per player
+  int swims = 0, rides = 0;  // times somebody started swimming / was brought home by the dolphin
+  float gillsT = 0;          // Gary only jokes about swimming now and then
   bool big = false;   // this wave is the whale's (taller swell, its own announcement)
 };
 
 struct Game;
+struct Player;
+struct PadFrame;
 // sea-signed lateral of a point (+ toward the sea, 0 = road centre); sOut: its route progress
 float beachSeaLat(const Game& g, V3 p, float* sOut = nullptr, float hint = -1.f);
 // sea-signed lateral where the water starts at route progress s right now (the shoreline when calm)
 float beachFront(const Game& g, float s);
+// how far a person standing/swimming at p is under water (m): 0 on land, up to SWIM_DEEP out at sea
+constexpr float SWIM_IN = 0.62f, SWIM_OUT = 0.48f, SWIM_DEEP = 1.02f, SWIM_EDGE = 12.5f;   // EDGE: metres beyond the shoreline where the dolphin comes
+float beachSink(const Game& g, V3 p);
+V3 beachCurrent(const Game& g, V3 p);          // where the water pushes a swimmer (m/s)
+void beachEnterSea(Game& g, Player& p, float splash);
+void beachSwim(Game& g, Player& p, const PadFrame& in, float dt);   // PState::Swim
+void beachSwimUpdate(Game& g, float dt);       // dolphins, and everybody who cannot swim stays on the sand
+PadFrame beachSwimAI(Game& g, Player& p);      // robots and test bots paddle straight back to the beach
 // 0..1 how deep the surge is at p (0 = dry)
 float beachDepth(const Game& g, V3 p);
 // the whale's body: middle, heading of its nose (yaw), and its three blocking circles (head, middle, tail) at lateral `lat`

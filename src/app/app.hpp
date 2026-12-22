@@ -168,6 +168,8 @@ class App {
   std::string bubbleSaid; float bubbleT = 0; int bubbleWords = 0;   // the call's speech bubble: when the last word came
   std::function<Camera3D()> camOverride;      // scripted scenes
   bool hudOff = false;
+  uint32_t miniUsed = 0;                      // mini games this session has seen: the next shift starts with new ones
+  void drawMiniGame(float dt, Rectangle rv[2], int n, const int viewPl[2]);
   int justOpened = 0;                          // results: this shift's score just opened this place (0 none)                        // scripted scenes: the picture only (the level select thumbnails)
   void phoneTick(float dt);
   void phoneStart();
@@ -177,6 +179,7 @@ class App {
   void drawPhoneOverlay(float dt);            // ringing bubble, "pull" meter, missed banner, splash
   bool phoneScene(const std::string& sc);
   bool clearScene(const std::string& sc);
+  bool miniScene(const std::string& sc);          // mini_scenes.cpp: swimming and the mini games, staged
   bool wonderScene(const std::string& sc);        // wonders_scenes.cpp: --scene wonder_<id> in the real street        // clear_scenes.cpp: staged pictures of the tips
 
   // what can be pressed: hint bar, mouse, focus, first-shift hints (guide.cpp)

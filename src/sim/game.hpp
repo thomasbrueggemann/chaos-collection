@@ -4,7 +4,9 @@
 #include "core/tuning.hpp"
 #include "core/util.hpp"
 #include "sim/defs.hpp"
+#include "sim/gadgets.hpp"
 #include "sim/goals.hpp"
+#include "sim/minigame.hpp"
 #include "sim/phonecall.hpp"
 #include "sim/place.hpp"
 #include "sim/secrets.hpp"
@@ -51,11 +53,11 @@ struct Event {
   std::string text;
 };
 
-enum class PState : int { Walk, Dive, Tumble, StuckBin, Slurp, Burn, Fly, Cab, Nap, Catapult, Swatting, Tug };
+enum class PState : int { Walk, Dive, Tumble, StuckBin, Slurp, Burn, Fly, Cab, Nap, Catapult, Swatting, Tug, Swim };
 enum class Seat : int { None, Driver, Shotgun, Step };
 enum class Ctl : int { Human, Bot, Buddy, Idle, Away };
 enum class Order : int { Follow, Collect, Drive };
-enum class Ico : int { None, Hand, Feed, Drop, Throw, Door, Horn, Spray, Wrench, Crush, Arm, Slap, Kick, Pull, Dive, Taunt, Seat, Give, Uproot };
+enum class Ico : int { None, Hand, Feed, Drop, Throw, Door, Horn, Spray, Wrench, Crush, Arm, Slap, Kick, Pull, Dive, Taunt, Seat, Give, Uproot, Splash, Stroke };
 
 struct PromptSlot { Btn btn = Btn::A; Ico ico = Ico::None; };
 
@@ -117,6 +119,8 @@ struct Player {
   float stuckItemT = 0;
   int stuckBin = -1;
   float fartCd = 0;
+  float sink = 0;            // how far the body is under water (m, beach only: see beachSink)
+  float splashCd = 0;
   int bounces = 0; float bounceCd = 0;   // trampoline chain
   float fallTok = 1.f, fallGap = 0, wobbleCd = 0;   // steady feet: a real fall needs a full token (refills in 45 s) and 12 s since the last one
 };
@@ -290,6 +294,7 @@ struct GameCfg {
   int twist = -1;         // shift twist (goals.cpp), -1 none: tests and headless runs keep none unless asked
   int night = 0;          // 0 a normal shift, n = the n-th night shift (endless extra shifts after the third)
   int startLevel = 1;     // chaos level the shift starts at
+  bool minis = false;     // sudden mini games: only the app turns them on, tests and headless runs do without unless asked
 };
 
 struct Stats {
@@ -454,6 +459,8 @@ struct Game {
 
   // ---- goals (goals.cpp): hungry dump gate, chaos levels, crew jobs, shift twists ----
   Goals goals;
+  GadgetSim gadgets;        // gadgets.cpp: what the connected phone does in the street
+  MiniGame mini;            // minigame.cpp: the street stands still while one is on
   void goalsInit(); void goalsUpdate(float dt);
   bool goalsTruck(float dt);                       // true: the truck is in the boot's hands this step (kick sequence), skip normal driving
   void goalsFed(const Item& it, int by);           // feedItem() hook
@@ -530,7 +537,7 @@ struct Game {
   void wobble(Player& p, V3 impulse);               // what a blocked fall turns into: a squash, a little shove, a funny sound, nothing lost
   void noteFall(const Player& p, const char* kind, const Src& w);
   std::map<std::string, int> fallLog[2];            // [0] players a person (or a bot standing in for one) steers, [1] the robot buddy
-  float lostT[2][12]{};                             // seconds per PState
+  float lostT[2][13]{};                             // seconds per PState
   float slipT[2]{}; int dropsByFall[2]{};
   void enterTruck(Player& p, Seat s);
   void exitTruck(Player& p, bool thrown = false);

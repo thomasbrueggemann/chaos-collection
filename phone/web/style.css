@@ -49,7 +49,7 @@ section { position: relative; z-index: 1; flex: 1; min-height: 0; display: none;
 body[data-state=start] [data-s=start], body[data-state=asking] [data-s=asking], body[data-state=nomic] [data-s=nomic],
 body[data-state=setup] [data-s=setup], body[data-state=trouble] [data-s=trouble], body[data-state=test] [data-s=test],
 body[data-state=idle] [data-s=idle], body[data-state=ring] [data-s=ring], body[data-state=call] [data-s=call],
-body[data-state=ended] [data-s=ended], body[data-state=gone] [data-s=gone] { display: flex; }
+body[data-state=ended] [data-s=ended], body[data-state=street] [data-s=street], body[data-state=mini] [data-s=mini], body[data-state=gone] [data-s=gone] { display: flex; }
 
 .logo { font-weight: 400; line-height: .92; transform: rotate(-3deg); }
 .logo b, .logo i { display: block; font-weight: 400; font-style: normal; text-shadow: 0 0 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 4px 0 var(--ink), 0 -4px 0 var(--ink), 3px 3px 0 var(--ink), -3px 3px 0 var(--ink), 3px -3px 0 var(--ink), -3px -3px 0 var(--ink), 0 9px 0 var(--ink); }
@@ -205,3 +205,35 @@ body[data-state=ring] .pair .go { width: calc(33 * var(--u)); height: calc(33 * 
 #ear[data-s="hear"] { background: #ffd23f; color: var(--ink); transform: scale(1.08); }
 #ear[data-s="think"] { background: var(--cream); color: var(--ink); }
 @keyframes earpulse { 50% { transform: scale(1.06); } }
+
+/* helping in the street: four fat buttons and a row of stars */
+[data-s=street] { justify-content: space-evenly; }
+#stars { display: flex; gap: calc(1.5 * var(--u)); }
+#stars i { width: calc(13 * var(--u)); height: calc(13 * var(--u)); transition: transform .3s var(--ease); }
+#stars i path { fill: #0003; transition: fill .3s; }
+#stars i.on path { fill: var(--yellow); }
+#stars i.on { transform: scale(1.12); }
+#stars svg { width: 100%; height: 100%; }
+#stars.poor { animation: nope .35s; }
+@keyframes nope { 25% { transform: translateX(-12px); } 75% { transform: translateX(12px); } }
+#gadgets { display: grid; grid-template-columns: 1fr 1fr; gap: calc(4 * var(--u)); width: 100%; max-width: calc(94 * var(--u)); }
+.gadget { aspect-ratio: 1; border: 5px solid var(--ink); border-radius: 22%; box-shadow: 0 7px 0 var(--ink), inset 0 7px 0 #fff6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(.5 * var(--u)); transition: transform .12s, box-shadow .12s, filter .2s, opacity .2s; }
+.gadget svg { width: calc(23 * var(--u)); height: calc(23 * var(--u)); }
+.gadget span { font-size: calc(6.4 * var(--u)); color: #fff; text-shadow: var(--out); }
+.gadget em { font-style: normal; font-size: calc(5 * var(--u)); line-height: 1; color: var(--yellow); text-shadow: var(--out); letter-spacing: 2px; }
+.gadget:active { transform: translateY(6px); box-shadow: 0 1px 0 var(--ink), inset 0 7px 0 #fff6; }
+.gadget.poor { filter: grayscale(.75); opacity: .6; }
+/* playing along in a mini game: a stick and a button */
+[data-s=mini] { justify-content: space-between; touch-action: none; }
+#mini-place { font-size: calc(17 * var(--u)); line-height: 1; color: var(--yellow); }
+#stick { position: relative; width: calc(62 * var(--u)); height: calc(62 * var(--u)); border-radius: 50%; background: #1b143366; border: 6px solid var(--ink); touch-action: none; flex: none; }
+#stick i { position: absolute; inset: 22%; border-radius: 50%; border: 4px dashed #fff8; }
+#stick b { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23%; border-radius: 50%; background: var(--pink); border: 6px solid var(--ink); box-shadow: inset 0 8px 0 #fff6; }
+#action { width: 100%; min-height: calc(36 * var(--u)); border: 6px solid var(--ink); border-radius: 28px; background: var(--blue); box-shadow: 0 8px 0 var(--ink), inset 0 8px 0 #fff5; color: #fff; font-size: calc(9 * var(--u)); text-shadow: var(--out); display: flex; align-items: center; justify-content: center; gap: 14px; touch-action: none; }
+#action.down { transform: translateY(6px); box-shadow: 0 2px 0 var(--ink), inset 0 8px 0 #fff5; }
+#action-icon { font-size: calc(15 * var(--u)); text-shadow: none; }
+#action-icon:empty { display: none; }
+[data-s=mini].hot { animation: hot .3s infinite alternate; }
+@keyframes hot { to { background: #6fbf3a99; } }
+@media (orientation: landscape) and (max-height: 520px) { #stick { width: 60vh; height: 60vh; } }
+@media (prefers-reduced-motion: reduce) { [data-s=mini].hot, #stars.poor { animation: none; } }

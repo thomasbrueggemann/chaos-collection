@@ -56,7 +56,7 @@ float Game::phoneTimeLeft() const {
 bool Game::phoneDramatic() const {
   if (outcome != Outcome::Running || tr.panic || tr.exploded || mobActive || !tr.hv.empty() || tr.jamT > 0 || lightning > 0.1f) return true;
   if (tr.fx[(int)TFx::Brakes] > 0 || tr.fire > 0.75f || tr.stab < 14.f || windT > 0) return true;
-  for (const Player& p : pl) if (p.joined && p.st != PState::Walk && p.st != PState::Cab && p.st != PState::Dive) return true;
+  for (const Player& p : pl) if (p.joined && p.st != PState::Walk && p.st != PState::Cab && p.st != PState::Dive && p.st != PState::Swim) return true;
   for (const Resident& r : res) if (r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride || r.st == ResState::Attack) return true;
   for (const Actor& a : actors) if (a.alive && (a.k == ActorKind::Rocket || a.k == ActorKind::Bees || a.k == ActorKind::Sinkhole)) return true;
   if (phone.mashT > 0 || upBusy()) return true;

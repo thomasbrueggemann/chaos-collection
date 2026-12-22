@@ -344,42 +344,25 @@ static void testRage() {
 #include "place_snow_tests.inc"
 #include "place_city_tests.inc"
 #include "place_farm_tests.inc"
+#include "minigame_tests.inc"
 
 #include "sound_tests.inc"
 
 int main(int argc, char** argv) {
   if (argc > 3 && std::string(argv[1]) == "--phone-server") return phoneServerRun(argv[2], argv[3]);   // by hand, see README
   if (argc > 1 && std::string(argv[1]) == "--clear") { testClear(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the clear tests only
-  if (argc > 1 && std::string(argv[1]) == "--beach") { testBeach(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the beach tests only
+  if (argc > 1 && std::string(argv[1]) == "--beach") { testBeach(); testSwim(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the beach tests only
+  if (argc > 1 && std::string(argv[1]) == "--minis") { testMinis(); testGadgets(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the mini games and the phone's gadgets
   if (argc > 1 && std::string(argv[1]) == "--snow") { testPlaceSnow(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the Frostbite Village tests only
   if (argc > 1 && std::string(argv[1]) == "--city") { testCity(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the city tests only
   if (argc > 1 && std::string(argv[1]) == "--farm") { testFarm(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the farm tests only
   if (argc > 1 && std::string(argv[1]) == "--lift") { testLiftScenery(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the scenery lifting tests only
   if (argc > 1 && std::string(argv[1]) == "--houses") { testHouses(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the house tests only
-  testConfigRoundTrip();
-  testSound();
-  testCapture();
-  testVirtualPads();
-  testUnknownPadStaysUnknown();
-  testIdenticalPadsShareSetup();
-  testSim();
-  testRage();
-  testPhone();
-  testPractice();
-  testKeys();
-  testSetPieces();
-  testUproot();
-  testLiftScenery();
-  testSecrets();
-  testHouses();
-  testWonders();
-  testSteadyFeet();
-  testGoals();
-  testClear();
-  testBeach();
-  testPlaceSnow();
-  testCity();
-  testFarm();
+  // "--part K N": only every N-th test starting at the K-th (0..N-1), so that ctest can run the parts side by side; no arguments: all of them
+  using Fn = void (*)();
+  static const Fn all[] = {testConfigRoundTrip, testSound, testCapture, testVirtualPads, testUnknownPadStaysUnknown, testIdenticalPadsShareSetup, testSim, testRage, testPhone, testPractice, testKeys, testSetPieces, testUproot, testLiftScenery, testSecrets, testHouses, testWonders, testSteadyFeet, testGoals, testClear, testBeach, testSwim, testPlaceSnow, testCity, testFarm, testMinis, testGadgets};
+  int part = 0, parts = 1; if (argc > 3 && std::string(argv[1]) == "--part") { part = std::atoi(argv[2]); parts = std::max(1, std::atoi(argv[3])); }
+  int n = 0; for (Fn f : all) if (n++ % parts == part) f();
   std::printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

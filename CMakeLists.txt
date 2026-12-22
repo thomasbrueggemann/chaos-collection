@@ -79,7 +79,9 @@ enable_testing()
 add_executable(chaos_tests tests/unit_tests.cpp)
 target_link_libraries(chaos_tests PRIVATE chaoslib)
 target_compile_options(chaos_tests PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME unit COMMAND chaos_tests)
+foreach(PART RANGE 0 7)   # side by side: a full run takes well over a minute
+  add_test(NAME unit_${PART} COMMAND chaos_tests --part ${PART} 8)
+endforeach()
 
 # ---- headless soak tests (deterministic: same seeds, same result) ----
 set(SOAK ${CMAKE_SOURCE_DIR}/tests/winrate.sh $<TARGET_FILE:chaos>)
@@ -89,6 +91,7 @@ foreach(SH 1 2 3 4 5 6)
   # the same crews with a (pretend) phone that rings and decides things: still winnable
   add_test(NAME phone_bots_shift${SH} COMMAND ${SOAK} ${SH} 7 12 --bots --phone-fake)
   add_test(NAME phone_solo_shift${SH} COMMAND ${SOAK} ${SH} 12 24 --solo --phone-fake)
+  add_test(NAME minis_shift${SH} COMMAND ${SOAK} ${SH} 7 12 --bots --minis)
   add_test(NAME handover_shift${SH} COMMAND ${SOAK} ${SH} 5 12 --solo --handover)
   # a crew that does nothing must still be carried to the dump by autopilot when chaos is off
   add_test(NAME autopilot_idle_shift${SH} COMMAND ${SOAK} ${SH} 5 5 --idle --chaos 0)

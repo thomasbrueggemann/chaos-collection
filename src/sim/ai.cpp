@@ -29,6 +29,10 @@ void setStick(Player& p, PadFrame& f, V3 dir, float mag = 1.f) {
 
 // Walk toward target; returns distance remaining.
 float walkTo(Game& g, Player& p, PadFrame& f, V3 target, float stopDist, float mag = 1.f) {
+  if (g.world.place == Place::Beach && g.world.seaSide) {   // robots and bots keep their feet dry
+    float s; const float L = beachSeaLat(g, target, &s);
+    if (L > g.world.seaLat + 0.8f) target = g.world.route.posAt(s, (float)g.world.seaSide * (g.world.seaLat + 0.8f));
+  }
   float d = distXZ(p.pos, target);
   if (d > stopDist) setStick(p, f, steerDir(g, p, target), mag);
   return d;
@@ -206,6 +210,7 @@ void work(Game& g, Player& p, PadFrame& f, float dt, bool binsOnly, float skill)
 
 PadFrame Game::botFrame(Player& p, float dt) {
   PadFrame f;
+  if (p.st == PState::Swim) return beachSwimAI(*this, p);
   if (p.ai.skill <= 0) p.ai.skill = 0.85f;
   // lazy reaction: ignore the world in short bursts at low skill
   p.ai.mistake -= dt;
@@ -217,6 +222,7 @@ PadFrame Game::botFrame(Player& p, float dt) {
 
 PadFrame Game::buddyFrame(Player& p, float dt) {
   PadFrame f;
+  if (p.st == PState::Swim) return beachSwimAI(*this, p);
   auto& ai = p.ai;
   const CharDef& cd = charDef(p.ch);
   if (ai.skill <= 0) ai.skill = 0.75f;

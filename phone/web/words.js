@@ -13,6 +13,8 @@ export const WORDS = {
   listening: 'Listening…',
   earListen: 'Talk! I am listening 👂', earHear: 'I hear you!', earThink: 'Hmm, thinking…', earTalk: '', earBye: '',
   snapOpen: 'Take the photo!', snapAim: 'Point me at ONE picture on the TV!', snapGot: 'Got it! Snap!', snapNone: 'Closer! I only see fluff.', snapNo: 'No camera? Tap a picture or say it!',
+  help: 'Help the crew!', helpHint: 'Stars fill up by themselves.', helpWait: 'Wait a moment…', helpPoor: 'Not enough stars yet!',
+  gadgets: { honk: 'HONK!', rain: 'RAIN', drop: 'PARCEL', disco: 'DISCO' }, places: ['', '1st!', '2nd', '3rd', '4th'], stick: 'You are in the game! Push the stick.', watch: 'Look at the TV!',
   jokes: ['Teaching the neighbours how to hold a phone…', 'Untangling the curly phone cord…', 'Gus bit through the cable. New cable…', 'Feeding Gary a cookie…',
   'Wiping banana off the buttons…', 'Grandma is looking for her other glasses…', 'Counting the raccoons… again…', 'Barb is warming up her voice. LA LA LA!',
   'Asking the goose to be quiet. She said no.', 'Sir Reeks forgot how phones work…', 'Smelling the speaker. Smells fine…', 'Dave is dancing on the telephone pole…'],

@@ -16,7 +16,7 @@ struct Debris { V3 p, v, rot, spin, size; Color c; int kind; float life, max; bo
 struct Shock { V3 p; float t, max, size; };
 struct Mark { V3 p; float yaw, life, len; };   // tyre tracks and scorch marks
 
-struct ViewCam { V3 pos{0, 5, -8}, target{0, 1, 0}; bool init = false; float fov = 52.f; float shakeSeed = 0; float zoom = 0; float lift = 0, liftWant = 0; float show = 0; V3 showAt{}; int showKind = 0, showSpot = 0; bool showHelper = false; V3 binOff{}; };   // show: how far the camera has swung to a phone decision
+struct ViewCam { V3 pos{0, 5, -8}, target{0, 1, 0}; bool init = false, mini = false; float fov = 52.f; float shakeSeed = 0; float zoom = 0; float lift = 0, liftWant = 0; float show = 0; V3 showAt{}; int showKind = 0, showSpot = 0; bool showHelper = false; V3 binOff{}; };   // show: how far the camera has swung to a phone decision
 
 class Scene {
  public:
@@ -39,7 +39,7 @@ class Scene {
   double buildMs = 0;
   double stage[4] = {0, 0, 0, 0}; long stageN = 0;
   ViewCam cams[2];
-  CharAnim anim[2];
+  CharAnim anim[2], miniAnim[MINI_RUNNERS];
   std::vector<CharAnim> resAnim, exAnim;
   int shift = 1;
   bool soloView = false;
@@ -50,6 +50,7 @@ class Scene {
   void consume(const Game& game, const std::vector<Event>& events);
   void update(const Game& game, float dt);
   Camera3D camera(const Game& game, int viewPlayer, float dt, float aspect);
+  Camera3D miniCamera(const Game& game, int viewPlayer, float dt, float aspect);   // mini_props.cpp
   // draws the 3D world from `cam` into `t`. Returns nothing; the target holds an HDR image.
   void render(const Game& game, const Target& t, const Camera3D& cam, int viewPlayer);
   V2 project(const Camera3D& cam, V3 p, int w, int h, bool* behind = nullptr) const;
@@ -61,6 +62,8 @@ class Scene {
   void drawCrewPreview(const Look& look, float yaw, float timeS, CharAnim& a, V3 pos, Arms arms = Arms::Hang);
 
  private:
+  void drawMini(DrawCtx& c, const Game& game);
+  void drawGadgets(DrawCtx& c, const Game& game);
   void emit(FxKind k, V3 at, float count, V3 vel, Color c, float scale);
   void drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx);
   void drawResident(DrawCtx& c, const Game& game, const Resident& r, int idx);

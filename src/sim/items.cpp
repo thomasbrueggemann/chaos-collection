@@ -76,6 +76,7 @@ void Game::init(const GameCfg& c, const std::array<Player, 2>& players) {
   quota = (int)(potential * (cfg.difficulty == 0 ? 0.5f : (cfg.difficulty == 1 ? 0.62f : 0.72f)));
   goalsInit();
   placeInit();
+  miniInit(*this);
 }
 
 void Game::populate() {

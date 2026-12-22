@@ -27,7 +27,7 @@ void PhoneDesk::requestStop() { if (link) { link->requestStop(); stop_ = true; c
 
 void PhoneDesk::stop() {
   link.reset(); stop_ = false; fakeLink = nullptr;
-  connected = ready = false; qr.clear(); url.clear(); stage.clear(); fraction = overall = 0; prepared = -1;
+  connected = ready = false; playSent.clear(); qr.clear(); url.clear(); stage.clear(); fraction = overall = 0; prepared = -1;
 }
 
 static std::string english(const std::string& en) { return "{\"en\":" + jsonQuote(en) + "}"; }
@@ -57,6 +57,26 @@ void PhoneDesk::syncPlan(const Game* g) {
   if (prepared >= 0 && link) link->send("{\"t\":\"unprepare\",\"id\":" + std::to_string(prepared) + "}");
   prepared = -1;
   if (want >= 0 && link) { link->send(prepareMessage(*g, want, earlier)); prepared = want; }
+}
+
+// {"t":"play"}: what the phone can do at this moment. Sent when it changes, a few times a second at the most.
+void PhoneDesk::syncPlay(Game* g, float dt) {
+  playT -= dt; if (playT > 0) return;
+  if (g) g->mini.phoneNear = ready && connected;
+  std::string j = "{\"t\":\"play\",\"mode\":\"off\"}";
+  if (ready && connected && g && g->outcome == Outcome::Running) {
+    char b[400]; const MiniGame& m = g->mini;
+    if (m.on()) {
+      const MiniRunner& r = m.r[2]; const char* ph = m.ph == MiniPh::Intro ? "intro" : m.ph == MiniPh::Count ? "count" : m.ph == MiniPh::Result ? "result" : "play"; int place = r.place;
+      if (!place) { place = 1; for (int i = 0; i < MINI_RUNNERS; i++) if (i != 2 && m.r[i].on && (m.k == MiniKind::Race ? m.r[i].p.z > r.p.z : m.r[i].score > r.score)) place++; }
+      static const char* items[] = {"", "turbo", "banana", "horn"}; const bool race = m.k == MiniKind::Race, sausage = m.k == MiniKind::Sausage;
+      std::snprintf(b, sizeof b, "{\"t\":\"play\",\"mode\":\"mini\",\"game\":%d,\"name\":%s,\"rule\":%s,\"button\":%s,\"phase\":\"%s\",\"place\":%d,\"score\":%d,\"item\":\"%s\",\"hot\":%s,\"oops\":%s}", m.played, jsonQuote(miniDef(m.k).name).c_str(), jsonQuote(miniDef(m.k).rule).c_str(), jsonQuote(miniDef(m.k).btn).c_str(), ph, place, race || sausage ? -1 : (int)r.score, items[(int)r.item & 3], m.holder == 2 ? "true" : "false", r.stun > 0 || r.spin > 0 || r.fall > 0 ? "true" : "false");
+    } else if (g->cfg.practice) std::snprintf(b, sizeof b, "{\"t\":\"play\",\"mode\":\"off\"}");
+    else std::snprintf(b, sizeof b, "{\"t\":\"play\",\"mode\":\"street\",\"energy\":%d,\"wait\":%s}", (int)g->gadgets.energy, hold ? "true" : "false");
+    j = b;
+  }
+  if (j == playSent || !link || (playSent.empty() && !g)) return;
+  link->send(j); playSent = j; playT = 0.15f;
 }
 
 void PhoneDesk::sendRing(const Game& g) {
@@ -100,11 +120,13 @@ void PhoneDesk::handle(const JsonV& m, Game* g) {
     if (ok) { qr = rows; url = m.str("url", 300); if (error == "no_network") error.clear(); }
   } else if (k == "phone") {
     connected = m.boolean("connected");
-    if (!connected) { ready = false; if (phase == PhonePhase::Ringing) finish(g, -1, true); }
+    playSent.clear(); if (!connected) { ready = false; if (phase == PhonePhase::Ringing) finish(g, -1, true); }
   } else if (k == "setup") { stage = m.str("stage", 40); fraction = sat((float)m.num("fraction")); overall = std::max(overall, sat((float)m.num("overall"))); if (error != "missing") error.clear(); }
   else if (k == "ready") { ready = true; connected = true; error.clear(); }
   else if (k == "error") error = m.str("code", 40);
   else if (k == "down") linkDown(m.str("code", 40), g);
+  else if (k == "gadget") { if (g && !hold && phase != PhonePhase::Ringing && !frozen()) { const std::string id = m.str("id", 20); for (int i = 0; i < GADGET_COUNT; i++) if (id == gadgetDef((Gadget)i).id) gadgetUse(*g, (Gadget)i); } }
+  else if (k == "pad") { if (g && g->mini.on()) { MiniPad& p = g->mini.pad; const float x = (float)m.num("x"), y = (float)m.num("y"); p.x = std::isfinite(x) ? clampf(x, -1.f, 1.f) : 0.f; p.y = std::isfinite(y) ? clampf(y, -1.f, 1.f) : 0.f; const float l = std::hypot(p.x, p.y); if (l > 1.f) { p.x /= l; p.y /= l; } p.tap |= m.boolean("a") && !p.a; p.a = m.boolean("a"); p.age = 0; } }
   else if ((int)m.num("id", -1) == callId || k == "mouth" || k == "say" || k == "ear") {
     if (k == "answered" && phase == PhonePhase::Ringing && g && g->phone.st == PhSt::Ringing) { g->phoneAnswer(); setPhase(PhonePhase::In); lookT = 0; }
     else if (k == "missed" && phase == PhonePhase::Ringing) finish(g, -1, true);
@@ -134,6 +156,7 @@ void PhoneDesk::leaveShift(Game& g) {
   if (g.phone.st != PhSt::Idle) g.phoneCancel();
   g.phone.plan.id = -1; syncPlan(nullptr); base += 1000;
   setPhase(PhonePhase::None); callId = -1; noteT = 0;
+  if (link && !playSent.empty()) { link->send("{\"t\":\"play\",\"mode\":\"off\"}"); playSent.clear(); }
 }
 
 void PhoneDesk::update(Game* g, float dt) {
@@ -146,6 +169,7 @@ void PhoneDesk::update(Game* g, float dt) {
     link->tick(dt);
     if (g && phase == PhonePhase::None && g->phone.st == PhSt::Ringing) sendRing(*g);
     syncPlan(g);
+    syncPlay(g, dt);
     JsonV m; while (link && link->poll(m)) handle(m, g);
   }
   if (!g) return;

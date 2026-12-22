@@ -47,13 +47,13 @@ std::string summaryJson(const Game& g, const char* mode, float wall) {
   j.val("max_busy_s", g.maxRageBusy);
   j.closeObj();
   {
-    static const char* ps[] = {"walk", "dive", "tumble", "stuck_bin", "slurp", "burn", "fly", "cab", "nap", "catapult", "swat", "tug"};
+    static const char* ps[] = {"walk", "dive", "tumble", "stuck_bin", "slurp", "burn", "fly", "cab", "nap", "catapult", "swat", "tug", "swim"};
     j.obj("falls");
     for (int c = 0; c < 2; c++) {
       j.obj(c == 0 ? "player" : "buddy");
       int tot = 0, blk = 0; for (const auto& kv : g.fallLog[c]) (kv.first.find("blocked") != std::string::npos || kv.first.find("landing") != std::string::npos || kv.first.find("forced") != std::string::npos ? blk : tot) += kv.second;
       j.val("events", tot); j.val("blocked", blk); j.val("dropped_items", g.dropsByFall[c]); j.val("slip_s", g.slipT[c]);
-      j.obj("lost_control_s"); for (int k = 0; k < 12; k++) if (k != 0 && k != 7 && g.lostT[c][k] > 0) j.val(ps[k], g.lostT[c][k]); j.closeObj();
+      j.obj("lost_control_s"); for (int k = 0; k < 13; k++) if (k != 0 && k != 7 && k != 12 && g.lostT[c][k] > 0) j.val(ps[k], g.lostT[c][k]); j.closeObj();
       j.obj("by_cause"); for (const auto& kv : g.fallLog[c]) j.val(kv.first.c_str(), kv.second); j.closeObj();
       j.closeObj();
     }

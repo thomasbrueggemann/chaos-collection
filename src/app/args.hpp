@@ -28,6 +28,8 @@ struct Args {
   float bench = 0;             // --bench SECONDS: measure a scene picture by picture in a hidden window
   bool benchPaced = false;     // ... at 60 pictures per second with the sound card running (silently)
   bool practice = false;       // straight into the practice yard
+  bool minis = false;          // sudden mini games in bot and headless runs as well
+  int mini = -1;               // --mini N: start with that mini game (0 race, 1 bumper, 2 rain, 3 potato, 4 sausage)
   bool help = false;
   int kid = 0;
   float skill = 0.85f;         // headless bot skill

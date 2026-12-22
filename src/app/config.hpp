@@ -28,6 +28,7 @@ struct Config {
   int renderScale = 100;              // percent of native resolution (50..200)
   std::set<std::string> practiced;    // pads (and "keyboard") that have been through the practice yard
   bool hinted = false;                // has grabbed, fed and crushed alone once: no more hints
+  bool miniOn = true;                 // sudden mini games during a shift
   bool phoneOn = true;                // characters may ring the player's phone
   std::set<int> secrets;              // ids in the secrets book (sim/secrets.hpp): found scenes and surprises
   std::map<std::string, PadProfile> pads;   // by GUID (+ suffix when two pads share one)

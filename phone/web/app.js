@@ -4,6 +4,7 @@ import { ICONS, TOYS, TRUCK, FLAG, SPLAT, ALLOW, battery } from './icons.js';
 import { WORDS } from './words.js';
 import { Line } from './line.js';
 import { Camera } from './camera.js';
+import { Play } from './play.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -26,6 +27,7 @@ function show(next) {
   if (next === 'setup') joke();
   if (next === 'idle') { paintIdle(); hint(); }
   if (next === 'test') after = setTimeout(() => settle(), 7000);
+  play.shown(next);
   if (next === 'gone' || next === 'start') dropWake(); else keepAwake();
 }
 
@@ -36,7 +38,7 @@ function settle() {
   if (trouble) { paintTrouble(); show('trouble'); return; }
   if (!ready) { show('setup'); return; }
   if (!tested) { tested = true; show('test'); return; }
-  show('idle');
+  show(play.home());
 }
 
 function writeWords() {
@@ -267,7 +269,7 @@ function ear(s, v) {
 // ---------------------------------------------------------------- messages
 const HANDLERS = {
   welcome(m) {
-    ready = m.ready; setup = m.setup; trouble = m.error;
+    ready = m.ready; setup = m.setup; trouble = m.error; play.set(m.play);
     paintSetup();
     if (call && (!m.call || m.call.id !== call.id)) { closeFinder(); closeAudio(); call = null; }
     if (m.call && !call) {
@@ -283,6 +285,7 @@ const HANDLERS = {
   ready() { ready = true; trouble = null; if (setup) setup.overall = 1; paintSetup(); if (state === 'setup' || state === 'trouble') settle(); },
   error(m) { trouble = m; if (state === 'setup') settle(); },
   ring(m) { incoming(m); },
+  play(m) { play.set(m); if (['idle', 'street', 'mini'].includes(state) || (m.mode === 'mini' && state === 'ended')) settle(); },
   ringstop(m) { if (call && call.id === m.id) ended(m.why); },
   call(m) { if (call && call.id === m.id) pickUp(); },
   say(m) { if (call) say(m.text); },
@@ -292,7 +295,7 @@ const HANDLERS = {
   ended(m) { if (call && call.id === m.id) ended(m.why); },
   result(m) { if (last && last.id === m.id && state === 'ended') $('ended-pick').textContent = m.option ? iconOf(last, m.option) : '🤷'; },
   outcome(m) {
-    if (call || !armed || !['ended', 'idle'].includes(state)) return;
+    if (call || !armed || !['ended', 'idle', 'street'].includes(state)) return;
     $('paper-text').textContent = m.text || word('noNews');
     if (photo && photo.id === m.id) $('paper-photo').replaceChildren(photo.picture);      // their own picture on the front page
     $('paper').hidden = $('ended-ok').hidden = false;
@@ -312,6 +315,7 @@ function goodbye(text, small, art) {
   show('gone');
 }
 
+const play = new Play((message) => line.json(message), { toy, word, buzz: (ms) => navigator.vibrate && navigator.vibrate(ms) });
 let seekTimer = 0;
 const line = new Line(() => ({ armed }), {
   message(m) { if (HANDLERS[m.t]) { if (state === 'gone' && m.t === 'welcome') { state = ''; settle(); } HANDLERS[m.t](m); } },

@@ -5,6 +5,7 @@
 #include "core/util.hpp"
 #include "phone/jsonv.hpp"
 #include <atomic>
+#include <cstdio>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -70,6 +71,8 @@ class FakeLink : public PhoneLink {
   // keyboard
   void pressPhone();                      // P: connect / pick up / hang up
   void pressOption(int i);                // 1..3
+  void pressGadget(const std::string& id) { if (conn && ready && st == 0) emit("{\"t\":\"gadget\",\"id\":\"" + id + "\"}"); }   // 4..7
+  void pad(float x, float y, bool a) { char b[96]; std::snprintf(b, sizeof b, "{\"t\":\"pad\",\"x\":%.3f,\"y\":%.3f,\"a\":%s}", x, y, a ? "true" : "false"); if (conn && ready) emit(b); }
   FakeCfg cfg;
   std::vector<std::string> sent;          // everything the game said, for tests
  private:

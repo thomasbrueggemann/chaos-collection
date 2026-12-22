@@ -731,6 +731,7 @@ void Game::checkInvariants(float dt) {
 
 void Game::step(float dt) {
   if (phone.st == PhSt::Call) return;   // somebody is on the phone: the world holds its breath
+  if (mini.on()) { miniStep(*this, dt); for (Player& p : pl) p.prev = p.in; return; }   // so does a mini game
   if (events.size() > 4000) events.clear();
   if (!started) { started = true; gary(Line::Greet, 0.1f); }
   t += dt;
@@ -770,6 +771,8 @@ void Game::step(float dt) {
   goalsUpdate(dt);
   updateBubbles(dt);
   if (phone.on || phone.any) phoneUpdate(dt);
+  gadgetsUpdate(*this, dt);
+  miniDirector(*this, dt);
   for (Player& p : pl) p.prev = p.in;
   stabHistT += dt;
   if (stabHistT >= 10.f) { stabHistT = 0; if (stabHistN < 64) stabHist[stabHistN++] = tr.stab; }

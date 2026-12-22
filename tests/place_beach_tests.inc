@@ -164,3 +164,38 @@ static void testBeach() {
     CHECK(beachSeaLat(g, it.pos) < g.world.seaLat - 1.f);
   }
 }
+
+// Swimming: nobody walks on the water; the current sweeps swimmers along, a swimmer beats it, and the sea always gives everybody back.
+static void swStep(Game& g, float secs, PadFrame a = {}, bool shoreward = false) {
+  for (int i = 0; i < (int)(secs / tune::SIM_DT); i++) { g.setInput(0, shoreward && g.pl[0].st == PState::Swim ? beachSwimAI(g, g.pl[0]) : a); g.setInput(1, PadFrame{}); g.step(tune::SIM_DT); g.events.clear(); }
+}
+static Game swGame(uint64_t seed, float out) {   // player 1 stands `out` metres beyond the shoreline; no waves, no surprises
+  Game g = bchGame(seed); bchStep(g, 30); g.cfg.chaos = 0.f; g.plc.beach.next = 9999.f; g.plc.beach.thiefNext = 9999.f;
+  g.tr.ap = Ap::Park; g.tr.countdown = 600.f; g.tr.speed = 0;
+  for (Resident& r : g.res) r.st = ResState::Sleep;
+  Player& p = g.pl[0]; p.pos = bchAt(g, g.tr.s + 8.f, g.world.seaLat + out); p.vel = v3(); p.st = PState::Walk; p.held = -1;
+  const V3 o = normXZ(bchAt(g, g.tr.s + 8.f, 40.f) - bchAt(g, g.tr.s + 8.f, 0.f)); p.yaw = p.visYaw = p.camYaw = yawFromDir(o.x, o.z);   // looking out to sea: stick up = outward
+  return g;
+}
+static void testSwim() {
+  { Game g = swGame(51, -4.f); Player& p = g.pl[0]; CHECK(beachSink(g, p.pos) == 0.f);            // walk in from the sand
+    int b0 = g.spawnItem(ItemId::BeachBall, p.pos); g.items[b0].st = IState::Held; g.items[b0].h1 = 0; p.held = b0;
+    PadFrame f; f.sy = 1.f; bool waded = false, swam = false;
+    for (int i = 0; i < 60 * 8 && !swam; i++) { swStep(g, tune::SIM_DT, f); if (p.st == PState::Walk && p.sink > 0.2f) waded = true; swam = p.st == PState::Swim; CHECK(p.st == PState::Swim || p.sink <= SWIM_IN + 0.05f); }
+    CHECK(waded && swam && g.plc.beach.swims == 1 && p.held == -1);
+    swStep(g, 8.f); CHECK(g.items[b0].alive && beachSeaLat(g, g.items[b0].pos) < g.world.seaLat); }   // what they carried is back on the beach
+  { float swept = 0; for (uint64_t seed : {52ull, 53ull, 54ull}) {                                  // floating: swept along, never out of reach, brought back
+      Game g = swGame(seed, 5.f); Player& p = g.pl[0]; const V3 at = p.pos; swStep(g, 5.f); CHECK(p.st == PState::Swim); swept = std::max(swept, distXZ(at, p.pos));
+      float far = 0; for (int i = 0; i < 30; i++) { swStep(g, 0.5f); far = std::max(far, beachSeaLat(g, p.pos) - g.world.seaLat); }
+      CHECK(g.plc.beach.rides >= 1 && far < SWIM_EDGE + 3.f && p.st == PState::Walk && beachSink(g, p.pos) < SWIM_IN); }
+    CHECK(swept > 2.f && swept < 14.f); }
+  for (uint64_t seed : {55ull, 56ull}) { Game g = swGame(seed, 8.f); swStep(g, 7.f, {}, true); CHECK(g.pl[0].st == PState::Walk && g.plc.beach.rides == 0); }   // and swimming beats the current
+  { Game g = swGame(57, 5.f); PadFrame f; f.sy = 1.f; f.z = true; float far = 0; for (int i = 0; i < 80; i++) { swStep(g, 0.25f, f); far = std::max(far, beachSeaLat(g, g.pl[0].pos) - g.world.seaLat); } CHECK(far < SWIM_EDGE + 8.f && g.plc.beach.rides >= 1); }   // straight out to sea: the taxi turns up
+  { Game g = swGame(58, 6.f); Player& p = g.pl[0]; p.pos.y = 6.f; p.st = PState::Fly; p.vel = v3(); swStep(g, 2.f); CHECK(p.st == PState::Swim && p.tumbles == 0);   // falling in is a splash, not a bump
+    g.tumble(p, 1.f, v3(2, 3, 0)); CHECK(p.st == PState::Swim); g.launchPlayer(p, v3(0, 9, 0)); CHECK(p.st == PState::Swim); }
+  { Game g = swGame(59, 1.f); Player& p = g.pl[0]; p.pos = bchAt(g, g.tr.s + 8.f, g.world.seaLat + 5.f); p.st = PState::Burn; p.burn = 3.f; p.stT = 3.f; swStep(g, 0.1f); CHECK(p.burn <= 0.f && p.st == PState::Swim); }
+  { Game g = swGame(60, 6.f); g.cfg.chaos = 1.f; g.plc.beach.next = 0.05f; swStep(g, 9.f); CHECK(g.pl[0].st == PState::Walk || beachSeaLat(g, g.pl[0].pos) < g.world.seaLat + 6.f); }   // the big wave carries a swimmer in
+  { Game g = bchGame(61, Ctl::Bot); g.pl[0].pos = bchAt(g, g.tr.s + 8.f, g.world.seaLat + 7.f); bchStep(g, 60 * 9); CHECK(g.pl[0].st != PState::Swim); }          // bots do not stay in the water
+  { Game g = swGame(62, 5.f); g.tr.pos = bchAt(g, g.tr.s, g.world.seaLat + 6.f); g.tr.nextStop = 99; swStep(g, 0.1f); CHECK(beachSeaLat(g, g.tr.pos) < g.world.seaLat); }
+  { Game g; GameCfg gc; gc.seed = 3; gc.shift = 1; std::array<Player, 2> ps; ps[0].joined = ps[1].joined = true; g.init(gc, ps); CHECK(beachSink(g, g.world.route.posAt(40.f, 40.f)) == 0.f); }   // no sea, no swimming
+}

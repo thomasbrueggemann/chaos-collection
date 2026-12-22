@@ -210,3 +210,15 @@ brooms sweep the street), `penguin_escape` (march, helpers, disco), `wrong_numbe
 at the middle of its view and sends the choice of that colour exactly like a tap (`choose`), so options must be in the order red, green, blue.
 The picture itself never leaves the phone: it is shown on the front page after the call and gone with the next one. Without a camera, tapping and speaking
 work as ever. Tested in Chrome with films of tilted, blurred, yellowish pictures of the game (`tests/server/film`).
+
+## Helping and playing along (v0.9)
+Between calls the page is more than a clock. Two more messages, both optional for either side (an older page or game simply ignores them):
+- Game -> server -> page `{"t":"play","mode":"off"}` | `{"mode":"street","energy":0..5,"wait":bool}` (`wait`: the game is paused) |
+  `{"mode":"mini","game":n,"name":str,"rule":str,"button":str,"phase":"intro|count|play|result","place":1..4,"score":n or -1,"item":""|"turbo"|"banana"|"horn","hot":bool,"oops":bool}`.
+  Sent when something changes, at most about 6 times a second. The server keeps the last one for a page that reconnects (`welcome.play`).
+- Page -> server -> game `{"t":"gadget","id":"honk|rain|drop|disco"}` (only in street mode, not during a call, one per 0.25 s) and
+  `{"t":"pad","x":-1..1,"y":-1..1,"a":bool}` (only in mini mode, at most 40 a second; the page sends 20 while the stick is held and 2 when it is not).
+The game decides everything: what a gadget costs, whether it works now (`src/sim/gadgets.cpp`), and it ignores both while paused or in a call.
+Runner 2 of a mini game is GARY; a `pad` message hands him to the phone, two seconds without one give him back to the robot. The page only starts sending once
+somebody has touched it, so a phone lying on the table never spoils a race. Calls always come first: they never ring during a mini game, and no mini game starts while it rings.
+Neither message carries anything personal, and neither is logged.

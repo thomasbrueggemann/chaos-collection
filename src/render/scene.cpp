@@ -264,6 +264,7 @@ static float camHidden(const Game& g, V3 eye, V3 head, float yaw) {
 
 Camera3D Scene::camera(const Game& game, int vp, float dt, float aspect) {
   ViewCam& vc = cams[vp];
+  if (vc.mini) vc.init = vc.mini = false;      // back from a mini game: cut, no flight across the whole street
   const Player& p = game.pl[vp];
   bool inTruck = p.st == PState::Cab && p.seat == Seat::Driver;
   V3 focus;
@@ -399,6 +400,7 @@ void Scene::drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx) {
   P.sy = 1.f - sqv * 0.35f; P.sx = P.sz = 1.f + sqv * 0.22f;
   P.root = Xf::T(p.pos.x, p.pos.y, p.pos.z) * Xf::RY(p.visYaw);
   float spd = clampf(p.speedVis / tune::WALK_SPEED, 0.f, 1.5f);
+  if (p.sink > 0.f && p.st != PState::Swim) P.root = Xf::T(p.pos.x, p.pos.y - p.sink, p.pos.z) * Xf::RY(p.visYaw);   // wading
   P.legAmp = spd; P.legPh = p.walkPh; P.lean = 0.34f * spd + (p.held >= 0 ? -0.12f : 0.f);
   if (p.held >= 0 && p.held < (int)game.items.size() && game.items[p.held].scale > 0.6f) { P.sy *= 1.1f; P.sx *= 0.95f; P.sz *= 0.95f; }   // heavy load: the whole body stretches
   P.arms = armsFor(p);
@@ -468,6 +470,17 @@ void Scene::drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx) {
       if (p.seat == Seat::Step) { P.arms = Arms::Up; P.legAmp = 0; P.lean = 0.1f; P.mouth = std::fabs(game.tr.speed) > 6.f ? 0.9f : 0.f; }
       else { P.sit = 1.f; P.arms = p.seat == Seat::Driver ? Arms::Carry : (p.tauntT > 0 ? Arms::Up : Arms::Hang); P.legAmp = 0; P.lookWorld = game.tr.pos + fwdFromYaw(game.tr.yaw) * 14.f + V3{0, 1, 0}; }
       break;
+    case PState::Swim: {
+      const bool ride = game.plc.beach.dolphin[idx & 1].state == 2;
+      const float go = sat(p.speedVis / 2.2f), bob = std::sin(time * 2.1f + idx * 1.7f) * 0.07f, sh = rig.headY;
+      if (ride) { P.root = Xf::T(p.pos.x, p.pos.y + 0.12f + std::fabs(std::sin(time * 3.2f)) * 0.35f, p.pos.z) * Xf::RY(p.visYaw); P.sit = 1.f; P.arms = Arms::Up; P.mouth = 0.9f; P.smile = 1.f; P.legAmp = 0; P.lean = 0.f; break; }
+      // treading water with the head out when still, stretched out in a front crawl when moving
+      const float tilt = 1.25f * go;
+      P.root = Xf::T(p.pos.x, p.pos.y + bob, p.pos.z) * Xf::RY(p.visYaw) * Xf::T(0, lerpf(-sh * 0.86f, -0.34f, go), -sh * 0.55f * go) * Xf::RX(tilt) * Xf::RZ(std::sin(p.walkPh * 1.0f) * 0.22f * go);
+      P.lean = -0.25f * go; P.legAmp = go > 0.3f ? 0.35f : 0.5f; P.legPh = time * (go > 0.3f ? 16.f : 5.f); P.knee = 0.6f;
+      P.arms = p.swing > 0 ? Arms::Slap : go > 0.25f ? Arms::Swim : Arms::Spread; P.armPh = go > 0.25f && p.swing <= 0 ? p.walkPh : time * 2.f;
+      P.mouth = p.tauntT > 0 ? 0.9f : 0.25f + 0.2f * std::sin(time * 3.f); P.roll = 0; P.shadowScale = 0.f;
+      break; }
     default: break;
   }
   if (p.st == PState::Walk && p.kid) { /* kid mode: a little halo-star pip drawn below */ }
@@ -482,12 +495,16 @@ void Scene::drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx) {
   }
   if (p.peel > 0) g_.add(P_BOX, Xf::T(p.pos.x, p.pos.y + 2.1f, p.pos.z) * Xf::RY(time * 3.f) * Xf::RZ(0.3f) * Xf::S(0.5f, 0.1f, 0.2f), C(255, 225, 60), Mode::Toon);
   if (p.sparkle > 0 && c.game) drawBillboard(c, p.pos + V3{std::sin(time * 9.f), 1.3f, std::cos(time * 9.f)}, 0.4f, C(255, 245, 140), Mode::Add, 0.9f);
+  if (p.sink > 0.06f && p.seat == Seat::None) {   // rings of foam where the body meets the water
+    for (int i = 0; i < 2; i++) { const float u = std::fmod(time * 0.8f + i * 0.5f, 1.f), r = 0.9f + 1.6f * u; g_.add(P_DISC, Xf::T(p.pos.x, 0.03f + 0.01f * i, p.pos.z) * Xf::S(r, 1, r), C(245, 252, 255), Mode::Alpha, 0.45f * (1.f - u) * sat(p.sink * 3.f)); }
+  }
   // player marker above head (colour = who you are)
   if (p.st != PState::Cab || p.seat == Seat::Step) {
     Color mc = p.ctl == Ctl::Buddy ? C(120, 235, 200) : kPaints[p.col % PAINT_COUNT].c;
     float bob = std::sin(time * 4.f + idx) * 0.08f;
     float hy = (p.st == PState::Tumble && p.stT > 0.5f) ? 1.2f : rig.headY + rig.headRy + 0.55f;
     if (p.st == PState::Slurp) hy = 0.5f;
+    if (p.st == PState::Swim) hy = game.plc.beach.dolphin[idx & 1].state == 2 ? hy : 1.25f; else hy -= p.sink;
     g_.add(P_CONE, Xf::T(p.pos.x, p.pos.y + hy + bob, p.pos.z) * Xf::RX(PI_F) * Xf::S(0.28f, 0.4f, 0.28f), mc, Mode::Toon);
   }
 }
@@ -627,6 +644,7 @@ void Scene::collectLights(const Game& game, DrawCtx& c, int viewPlayer) {
   L.lamps.clear();
   const Mood& m = mood(shift);
   V3 focus = game.pl[std::clamp(viewPlayer, 0, 1)].pos;
+  if (game.mini.on()) focus = miniWorld(game, game.mini.r[std::clamp(viewPlayer, 0, 1)], 1.f);
   struct Cand { float score; PointLight pl; };
   std::vector<Cand> cs;
   auto add = [&](V3 pos, float radius, V3 col, float prio) { float d = distXZ(pos, focus); if (d < radius + 55.f) cs.push_back({d - prio, PointLight{pos, radius, col}}); };
@@ -667,6 +685,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
     bool inCab = vp.st == PState::Cab && vp.seat != Seat::None;
     g_.fadeFocus = inCab ? game.tr.pos + V3{0, 2.2f, 0} + fwdFromYaw(game.tr.yaw) * 2.4f : vp.pos + V3{0, 1.1f, 0};
     g_.fadeRadius = inCab ? 2.2f : 1.6f;
+    if (game.mini.on()) { g_.fadeFocus = miniWorld(game, game.mini.r[std::clamp(viewPlayer, 0, 1)], game.mini.alpha) + V3{0, 1.1f, 0}; g_.fadeRadius = game.mini.race() && !game.mini.r[std::clamp(viewPlayer, 0, 1)].done ? 1.1f : 0.f; }
     if (const ViewCam& sc = cams[viewPlayer]; sc.show > 0.4f) { g_.fadeFocus = sc.showAt + V3{0, 1.8f, 0}; g_.fadeRadius = 0.f; }   // a phone decision is being shown: nothing dissolves
     // trees and bushes standing between the lens and the player fade out entirely (not just a patch around the sight line)
     g_.nFadeSpheres = 0;
@@ -702,12 +721,13 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   V3 cp = cam.position;
   static const char* hide = std::getenv("CC_HIDE");
   auto hid = [&](const char* k) { return hide && std::strstr(hide, k); };
+  const bool mini = game.mini.on();
   if (!hid("ground")) drawGround(c, geo, m);
   if (!hid("sky")) drawSky(game, cam, c);
   if (!hid("ground")) { drawLawnDetail(c, game.world, m, g_.quality.tufts); drawStreetDetail(c, game.world, m); }
   // houses and props
   if (!hid("houses")) for (size_t i = 0; i < game.world.lots.size(); i++) { const Lot& l = game.world.lots[i]; if (!l.gone && distXZ(l.center, cp) < 100.f) { wonderHouse(c, game, (int)i, true); drawHouse(c, l, (int)i, m); wonderHouse(c, game, (int)i, false); } }
-  if (!hid("props")) for (const Prop& p : game.world.props) { if (p.gone) continue; float d = distXZ(p.pos, cp); if (d < (p.kind == PropKind::DumpHill || p.kind == PropKind::Gate ? 220.f : 85.f)) { secWiggle(c, game, p, true); wonderProp(c, game, p, true); drawProp(c, p, m); secWiggle(c, game, p, false); } }
+  if (!hid("props")) for (const Prop& p : game.world.props) { if (p.gone || (mini && miniHides(game, p.pos))) continue; float d = distXZ(p.pos, cp); if (d < (p.kind == PropKind::DumpHill || p.kind == PropKind::Gate ? 220.f : 85.f)) { secWiggle(c, game, p, true); wonderProp(c, game, p, true); drawProp(c, p, m); secWiggle(c, game, p, false); } }
   // decals
   if (!hid("decals")) for (const Decal& d : decals) {
     float a = sat(d.life / 4.f);
@@ -719,18 +739,20 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   // items
   if (!hid("items")) for (size_t i = 0; i < game.items.size(); i++) {
     const Item& it = game.items[i];
-    if (!it.alive || distXZ(it.pos, cp) > 85.f) continue;
+    if (!it.alive || distXZ(it.pos, cp) > 85.f || (mini && (it.st == IState::Held || miniHides(game, it.pos)))) continue;
     drawItem(c, it, (int)i);
     // precious things (a house's pride and joy) sparkle and carry a little heart: take them and the neighbours get cross
     if (it.owned && it.lot >= 0 && !it.junk && isPrecious(it.id) && it.st != IState::Held && distXZ(it.pos, cp) < 40.f && !it.pTaken)
       drawPreciousMarker(c, it.pos, itemDef(it.id).h * it.scale, (float)i);
   }
   // truck
-  if (!hid("truck")) drawTruck(c, game, game.tr);
+  if (!hid("truck") && !game.mini.race()) drawTruck(c, game, game.tr);
   drawEffects(c, game);
   // crew, residents, actors
-  if (!hid("players")) for (int i = 0; i < 2; i++) drawPlayer(c, game, game.pl[i], i);
-  for (size_t i = 0; i < game.res.size(); i++) if (distXZ(game.res[i].pos, cp) < 75.f) drawResident(c, game, game.res[i], (int)i);
+  drawGadgets(c, game);
+  if (mini) drawMini(c, game);      // the crew is busy: nobody stands in the street
+  if (!hid("players") && !mini) for (int i = 0; i < 2; i++) drawPlayer(c, game, game.pl[i], i);
+  for (size_t i = 0; i < game.res.size(); i++) if (distXZ(game.res[i].pos, cp) < 75.f && !(mini && miniHides(game, game.res[i].pos))) drawResident(c, game, game.res[i], (int)i);
   for (const Proj& pj : game.projs) {
     if (!pj.alive || distXZ(pj.pos, cp) > 80.f) continue;
     if (pj.k == PKind::Slipper) {
@@ -768,7 +790,7 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   drawSecrets(c, game, m);
   drawWonders(c, game, m);
   drawPlaceWorld(c, game, m);
-  if (!hid("actors")) for (const Actor& a : game.actors) if (a.alive) drawActor(c, a);
+  if (!hid("actors")) for (const Actor& a : game.actors) if (a.alive && !(mini && miniHides(game, a.pos))) drawActor(c, a);
   // particles
   if (!hid("parts")) for (const Particle& p : parts) {
     float u = 1.f - p.life / p.max;

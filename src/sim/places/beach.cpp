@@ -698,6 +698,7 @@ void beachUpdate(Game& g, float dt) {
   tideUpdate(g, dt);
   whaleUpdate(g, dt);
   thiefUpdate(g, dt);
+  beachSwimUpdate(g, dt);
   // ---- grumpy crabs scuttle sideways when nobody holds them ----
   for (Item& it : g.items) {
     if (!it.alive || it.id != ItemId::Crab || it.st != IState::Rest || it.pos.y > 0.05f) continue;
@@ -751,7 +752,7 @@ float beachDrag(const Game& g, V3 p) {
   if (L > 7.25f) {
     d = 0.86f;   // soft sand
     if (b.wetT < 16.f && s > b.wetS0 && s < b.wetS1) d = 0.8f;   // wet sand
-    if (L > g.world.seaLat - 0.5f) d = 0.72f;   // paddling
+    if (L > g.world.seaLat - 0.5f) d = lerpf(0.76f, 0.5f, sat(beachSink(g, p) / SWIM_IN));   // paddling, wading
   }
   if (b.reach > 0.f) { float dep = beachDepth(g, p); if (dep > 0.f) d = std::min(d, 1.f - 0.3f * dep); }
   return d;

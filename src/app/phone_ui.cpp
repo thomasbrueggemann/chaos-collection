@@ -59,10 +59,11 @@ void App::phoneTick(float dt) {
   if (FakeLink* f = desk.fake(); f && !f->cfg.automatic && args.outDir.empty()) {
     if (IsKeyPressed(KEY_P)) f->pressPhone();
     for (int i = 0; i < 3; i++) if (IsKeyPressed(KEY_ONE + i)) f->pressOption(i);
+    for (int i = 0; i < GADGET_COUNT; i++) if (IsKeyPressed(KEY_FOUR + i)) f->pressGadget(gadgetDef((Gadget)i).id);
   }
   if (args.bots && args.phoneFake && !desk.running() && args.scene.rfind("phone", 0) != 0) phoneStart();
   bool live = screen == Screen::Play && gameLive && !practiceOn;
-  desk.update(live ? &game : nullptr, dt);
+  desk.hold = paused; desk.update(live ? &game : nullptr, dt);
   audio.setHush(live && desk.lineOpen()); audio.setDuck(live && desk.phase == PhonePhase::Ringing);
   if (!live) { phonePhaseSeen = desk.phase; return; }
   if (desk.frozen() && paused && !disconnectedPause) paused = false;   // picked up while the game was paused

@@ -51,7 +51,7 @@ enum class PhoneKind : int { Receiver, Banana, Brick, TinCan, Sausage, Shoe, Sli
 void drawPhoneProp(Gfx& g, const Xf& f, PhoneKind k, Color col, float time);   // y = along the handset (ear piece up), -x = toward the ear
 void drawHat(Gfx& g, const Xf& head, float hs, float top, Hat h, float time, Color tint);   // head frame as used by drawBean
 
-enum class Arms : int { Hang, Carry, Flail, Up, Spread, Slap, Point, Spray, Fist, Throw, Tug, Flex, Scratch, Limp };   // Fist: shaking fist overhead; Throw: wind-up; Tug: both hands pulling
+enum class Arms : int { Hang, Carry, Flail, Up, Spread, Slap, Point, Spray, Fist, Throw, Tug, Flex, Scratch, Limp, Swim };   // Fist: shaking fist overhead; Throw: wind-up; Tug: both hands pulling
 struct Pose {
   Xf root;                       // feet position + yaw
   float sx = 1, sy = 1, sz = 1;  // squash/stretch about the feet

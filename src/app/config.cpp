@@ -29,6 +29,7 @@ std::string Config::serialize() const {
   for (int v : bestMedal) o << " " << v;
   o << "\n";
   o << "shake " << screenShake << "\nmusic_on " << musicOn << "\nquality " << quality << "\nquality_auto " << qualityAuto << "\nrender_scale " << renderScale << "\n";
+  o << "minis_on " << miniOn << "\n";
   o << "phone_on " << phoneOn << "\nhinted " << hinted << "\n";
   for (const std::string& k : practiced) o << "practiced " << k << "\n";
   for (int id : secrets) o << "secret " << id << "\n";
@@ -75,6 +76,7 @@ void Config::parse(const std::string& text) {
     else if (k == "score6") { for (int& v : bestScore) { int x = 0; if (ls >> x) v = std::max(v, x); } }
     else if (k == "bmedal6") { for (int& m : bestMedal) { int x = 0; if (ls >> x) m = std::max(m, std::clamp(x, 0, 3)); } recount(); }
     else if (k == "shake") ls >> screenShake; else if (k == "music_on") ls >> musicOn;
+    else if (k == "minis_on") ls >> miniOn;
     else if (k == "phone_on") ls >> phoneOn; else if (k == "hinted") ls >> hinted;
     else if (k == "secret") { int id = -1; if (ls >> id && id >= 0 && id < 64) secrets.insert(id); }
     else if (k == "practiced") { std::string d; if (ls >> d) practiced.insert(d); }

@@ -623,6 +623,7 @@ void drawBean(Gfx& g, const Look& l, const Pose& P, CharAnim& A, float time) {
       case Arms::Hang: a1 = std::sin(ph) * (0.9f + 0.7f * P.legAmp) * P.legAmp + lag * 0.5f; a2 = -0.25f - std::max(0.f, std::sin(ph)) * 1.1f * P.legAmp; z1 = (0.16f + 0.22f * l.girth + 0.3f * P.legAmp * (0.6f + 0.4f * std::sin(ph * 0.5f + side))) * sg + std::fabs(std::sin(time * 1.3f + side)) * 0.02f; break;
       case Arms::Carry: a1 = -1.55f + lag * 0.15f; a2 = -0.35f; z1 = -0.12f * sg; break;
       case Arms::Flail: a1 = std::sin(time * 17.f + side * 2.5f) * 1.8f - 1.3f; a2 = -0.6f + std::sin(time * 23.f + side) * 0.6f; z1 = (0.6f + std::sin(time * 13.f + side) * 0.5f) * sg; break;
+      case Arms::Swim: a1 = -(P.armPh + (side ? PI_F : 0.f)); a2 = -0.15f; z1 = 0.22f * sg; break;   // front crawl: round and round
       case Arms::Up: a1 = -2.9f + std::sin(time * 9.f + side) * 0.2f; a2 = -0.2f; z1 = 0.3f * sg; break;
       case Arms::Spread: a1 = -0.4f + lag * 0.3f; a2 = -0.2f; z1 = 1.35f * sg; break;
       case Arms::Slap: a1 = side == 1 ? -1.6f + std::sin(P.armPh * 14.f) * 0.9f : 0.3f; a2 = -0.3f; z1 = 0.2f * sg; break;

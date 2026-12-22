@@ -26,7 +26,7 @@ Icon iconForLabel(const std::string& l) {
     {"QUIT", Icon::Quit}, {"GARAGE", Icon::Garage}, {"TITLE", Icon::Home}, {"BODY", Icon::Truck}, {"PAINT", Icon::Paint}, {"ACCENT", Icon::Paint}, {"STRIPES", Icon::Stripes},
     {"HORN", Icon::Horn}, {"ORNAMENT", Icon::Duck}, {"WHEELS", Icon::Wheel}, {"PERK", Icon::Perk}, {"SHIFT", Icon::Sun}, {"DIFFICULTY", Icon::Skull}, {"GO!", Icon::Flag},
     {"MASTER VOLUME", Icon::Volume}, {"MUSIC VOLUME", Icon::Music}, {"MUSIC", Icon::Music}, {"SFX VOLUME", Icon::Sound}, {"SCREEN SHAKE", Icon::Fist}, {"SPLIT SCREEN", Icon::Split},
-    {"GRAPHICS", Icon::Quality}, {"RENDER SCALE", Icon::Zoom}, {"BACK", Icon::Back}, {"RESUME", Icon::Resume}, {"ROBOT", Icon::Robot}, {"HAND P2", Icon::Robot}, {"KID MODE", Icon::Kid}, {"PHONE", Icon::Phone},
+    {"GRAPHICS", Icon::Quality}, {"RENDER SCALE", Icon::Zoom}, {"BACK", Icon::Back}, {"RESUME", Icon::Resume}, {"ROBOT", Icon::Robot}, {"HAND P2", Icon::Robot}, {"KID MODE", Icon::Kid}, {"PHONE", Icon::Phone}, {"MINI GAMES", Icon::Flag},
   };
   for (const M& e : m) if (l.rfind(e.k, 0) == 0) return e.i;
   return Icon::None;

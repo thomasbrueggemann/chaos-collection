@@ -45,6 +45,8 @@ Args parseArgs(int argc, char** argv) {
     else if (s == "--render-scale") a.renderScale = std::atoi(next("100").c_str());
     else if (s == "--skill") a.skill = (float)std::atof(next("0.85").c_str());
     else if (s == "--lift") a.lift = (float)std::atof(next("1").c_str());
+    else if (s == "--minis") a.minis = true;
+    else if (s == "--mini") { a.mini = std::atoi(next("0").c_str()); a.minis = true; }
     else if (s == "--twist") a.twist = std::atoi(next("-1").c_str());
     else if (s == "--steal") a.steal = (float)std::atof(next("0.3").c_str());
     else if (s == "--kid") a.kid = std::atoi(next("1").c_str());
@@ -79,7 +81,7 @@ int runHeadless(const Args& a) {
   cfg.seed = a.seed; cfg.shift = a.shift; cfg.difficulty = a.difficulty; cfg.chaos = a.chaos; cfg.solo = a.solo;
   cfg.style = TruckStyle{};
   if (a.steal >= 0) cfg.steal = a.steal;
-  cfg.lift = a.lift; cfg.twist = a.twist;
+  cfg.lift = a.lift; cfg.twist = a.twist; cfg.minis = a.minis;
   std::array<Player, 2> ps;
   setupPlayers(ps, a, a.shift);
   Game g;
