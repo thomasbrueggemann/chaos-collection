@@ -283,3 +283,7 @@ src/app     app loop, menus, config, headless runner, tools
 tests       unit tests and soak scripts
 docs        DESIGN.md, PHONE.md
 ```
+
+## License
+
+[MIT](LICENSE). The libraries and voice models that are downloaded when you build or play keep their own licenses.
