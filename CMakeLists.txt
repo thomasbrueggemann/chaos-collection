@@ -13,15 +13,14 @@ set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(raylib
   GIT_REPOSITORY https://github.com/raysan5/raylib.git
-  GIT_TAG 6.0
-  GIT_SHALLOW TRUE)
+  GIT_TAG dbc56a87da87d973a9c5baa4e7438a9d20121d28)   # 6.0; a commit, because a tag can be moved
 FetchContent_MakeAvailable(raylib)
 target_compile_definitions(raylib PRIVATE AUDIO_DEVICE_PERIOD_SIZE_IN_FRAMES=2048 AUDIO_DEVICE_SAMPLE_RATE=48000)   # 43 ms blocks at the rate of TVs and projectors: they stutter with less
 
 find_package(SDL2 QUIET)
 if(NOT SDL2_FOUND)
   message(STATUS "SDL2 not found, fetching")
-  FetchContent_Declare(SDL2 GIT_REPOSITORY https://github.com/libsdl-org/SDL.git GIT_TAG release-2.30.9 GIT_SHALLOW TRUE)
+  FetchContent_Declare(SDL2 GIT_REPOSITORY https://github.com/libsdl-org/SDL.git GIT_TAG c98c4fbff6d8f3016a3ce6685bf8f43433c3efcc)   # release-2.30.9
   set(SDL_SHARED ON CACHE BOOL "" FORCE)
   FetchContent_MakeAvailable(SDL2)
   set(CC_SDL2_TARGET SDL2::SDL2)

@@ -8,3 +8,11 @@ __pycache__/
 /solo/
 /stage*/
 /.frozen.sha
+
+# never commit secrets
+.env
+.env.*
+*.pem
+*.key
+venv/
+.venv/

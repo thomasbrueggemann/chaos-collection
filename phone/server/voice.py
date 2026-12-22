@@ -71,9 +71,9 @@ class Voice:
             raise SetupError("disk_full", "Not enough free disk space (6 GB needed for this step)")
         uv = os.environ.get("CHAOS_PHONE_UV") or shutil.which("uv")
         if uv:
-            command = [uv, "pip", "install", "--python", sys.executable, "-r", str(REQUIREMENTS)]
+            command = [uv, "pip", "install", "--python", sys.executable, "--require-hashes", "-r", str(REQUIREMENTS)]
         else:
-            command = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-r", str(REQUIREMENTS)]
+            command = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--require-hashes", "-r", str(REQUIREMENTS)]
         self._report("install", 0.02, "")
         self._process = process = await asyncio.create_subprocess_exec(
             *command, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,

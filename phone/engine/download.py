@@ -38,16 +38,16 @@ class ModelSpec:
 
 
 HARU = ModelSpec("haru-4b-8bit", "nano16/Haru-4B-mlx-8bit", "6a51b3878088c3bd2371c5035d42011bf7bd6a2c", (
-    RemoteFile("config.json", 2735, ""),
-    RemoteFile("quant.json", 61, ""),
+    RemoteFile("config.json", 2735, "ff29b2dab25780d33fe1ea8efc3d1364d31e7bef95b0b08514b935305ba2f427"),
+    RemoteFile("quant.json", 61, "3b9d948de8f2d3365354d4a36cfb5e9ac2f336c41991861891830dba8b2acf42"),
     RemoteFile("tokenizer.json", 19989325, "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523"),
     RemoteFile("model.safetensors", 6598478024, "5c3da2f1ea5790b0970482f8b2874d707506362b9d3a040c7312630d7f3ff064"),
 ))
 
 WHISPER = ModelSpec("whisper-turbo-4bit", "mlx-community/whisper-large-v3-turbo-4bit",
                     "0f058d38170d183f9fdee07908f5b515d91793a8", (
-    RemoteFile("config.json", 341, ""),
-    RemoteFile("multilingual.tiktoken", 816730, ""),
+    RemoteFile("config.json", 341, "538e24557b8f9bc504700add5e7bbe32087c2353001ff563e64772ad4398671a"),
+    RemoteFile("multilingual.tiktoken", 816730, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
     RemoteFile("model.safetensors", 463462982, "e2d6146b49644c13ed7467060d3c43c402bbdfca1f01f1c21f6fbeda23b6567e"),
 ))
 # Writes new lines. Optional: without it the characters say the ready-made ones.
@@ -130,7 +130,7 @@ def _fetch_file(spec, item, target, report):
             if failures > RETRIES:
                 raise EngineError("download", f"The download stopped: {error}") from error
             time.sleep(min(20, 2 ** failures))
-    if have != item.size or (item.sha256 and digest.hexdigest() != item.sha256):
+    if have != item.size or digest.hexdigest() != item.sha256:
         part.unlink(missing_ok=True)
         raise EngineError("checksum", f"{item.path} arrived damaged. Please try again.")
     os.replace(part, target)
