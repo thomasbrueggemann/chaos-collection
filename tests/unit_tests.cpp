@@ -287,7 +287,7 @@ static void testRage() {
   }
   // 7. the neighbour tickles the item back out of the hopper (from the ground, never inside): points are taken away again
   { Game g = rageGame(); int li = stagedLot(g); int k = stealGnome(g, li);
-    g.res[li].kind = ResKind::Grandma;        // ticklers: Grandma, Yoga and Kite
+    g.res[li].kind = ResKind::Grandma;        // ticklers: Grandma, Gladys and Gary
     g.pl[0].held = -1; g.items[k].st = IState::Fly; g.pl[0].pos = g.hopperPos() + fwdFromYaw(g.tr.yaw) * -5.f; g.items[k].pos = g.pl[0].pos;
     g.res[li].pos = g.hopperPos() + fwdFromYaw(g.tr.yaw) * -6.f; g.res[li].chkPos = g.res[li].pos;
     g.feedItem(k, 0);
