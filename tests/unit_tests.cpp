@@ -247,7 +247,7 @@ static void testRage() {
     float busyMax = 0; int maxChasers = 0;
     for (int i = 0; i < 60 * 80; i++) {
       g.step(tune::SIM_DT); g.events.clear();
-      int n = 0; for (const Resident& r : g.res) if (r.st == ResState::Chase || r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride) n++;
+      int n = 0; for (const Resident& r : g.res) if (r.st == ResState::Chase || r.st == ResState::Tug || r.st == ResState::Tickle || r.st == ResState::Ride) n++;
       maxChasers = std::max(maxChasers, n);
     }
     busyMax = g.maxRageBusy;
@@ -285,15 +285,32 @@ static void testRage() {
     if (mash) CHECK(g.st.tugsWon >= 1 && g.items[k].alive); else CHECK(g.st.tugsWon == 0 && g.st.returns >= 1);
     CHECK(longest < 9.5f);      // a tug always ends (the neighbour may come back for another one)
   }
-  // 7. the neighbour tore the item back out of the hopper: points are taken away again
+  // 7. the neighbour tickles the item back out of the hopper (from the ground, never inside): points are taken away again
   { Game g = rageGame(); int li = stagedLot(g); int k = stealGnome(g, li);
-    g.res[li].kind = ResKind::Grandma;        // climbers: Grandma, Gladys and Gary
+    g.res[li].kind = ResKind::Grandma;        // ticklers: Grandma, Yoga and Kite
     g.pl[0].held = -1; g.items[k].st = IState::Fly; g.pl[0].pos = g.hopperPos() + fwdFromYaw(g.tr.yaw) * -5.f; g.items[k].pos = g.pl[0].pos;
     g.res[li].pos = g.hopperPos() + fwdFromYaw(g.tr.yaw) * -6.f; g.res[li].chkPos = g.res[li].pos;
     g.feedItem(k, 0);
-    int scoreFed = g.score;
-    stepN(g, 25.f);
-    CHECK(g.st.hopperRaids >= 1 || g.score <= scoreFed);
+    { Resident& q = g.res[li]; q.rage = 3.2f; q.thief = 0; q.st = ResState::Chase; q.chaseT = 15.f; q.cd2 = 0; }   // already on the warpath
+    int tickled = 0; bool outside = true, was = false, paidBack = false;
+    for (int i = 0; i < 60 * 25; i++) {
+      const int before = g.score;
+      g.step(tune::SIM_DT); g.events.clear();
+      const Resident& r = g.res[li];
+      if (was && r.st == ResState::Hug) paidBack = g.score < before;      // the sneeze takes the points away
+      was = r.st == ResState::Tickle;
+      if (r.st != ResState::Tickle) continue;
+      tickled++;
+      if (tickled == 30) {      // the crew finish their house in the middle of it: no cheering, no starting over
+        g.world.lots[r.lot].binsLeft = 1; g.world.lots[r.lot].served = false;
+        for (int b = 0; b < (int)g.items.size(); b++) if (g.items[b].alive && g.items[b].lot == r.lot && (itemDef(g.items[b].id).flags & F_BIN)) { g.feedItem(b, 0); break; }
+        CHECK(g.world.lots[r.lot].served); CHECK(g.res[li].st == ResState::Tickle);
+      }
+      const V3 rel = r.pos - g.tr.pos, f = fwdFromYaw(g.tr.yaw);
+      if (r.pos.y > 0.05f || rel.x * f.x + rel.z * f.z > tune::HOPPER_LOCAL_Z - 0.8f) outside = false;
+    }
+    CHECK(g.st.hopperRaids == 1); CHECK(tickled > 60 && tickled < 200); CHECK(outside);
+    CHECK(g.st.returns >= 1); CHECK(paidBack);
   }
   // 8. bots that steal everything: invariants hold, chasers are always released, truck damage by neighbours is capped
   for (int seed = 21; seed < 27; seed++) for (int shift = 1; shift <= SHIFT_COUNT; shift++) {
@@ -303,7 +320,7 @@ static void testRage() {
     int maxChasers = 0;
     for (int i = 0; i < 60 * 240 && g.outcome == Outcome::Running; i++) {
       g.step(tune::SIM_DT); g.events.clear();
-      int n = 0; for (const Resident& r : g.res) if (r.st == ResState::Chase || r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride) n++;
+      int n = 0; for (const Resident& r : g.res) if (r.st == ResState::Chase || r.st == ResState::Tug || r.st == ResState::Tickle || r.st == ResState::Ride) n++;
       maxChasers = std::max(maxChasers, n);
       for (const Resident& r : g.res) if (!(std::isfinite(r.pos.x) && std::isfinite(r.pos.z) && std::isfinite(r.rage)) || r.rage > 3.25f || r.rage < 0.f) { CHECK(false); }
     }

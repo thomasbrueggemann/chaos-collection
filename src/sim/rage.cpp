@@ -1,6 +1,6 @@
 // Neighbour rage: precious things (gnomes, flamingos, BBQs...) belong to a house. Taking one makes the resident cross:
 //   0 calm -> 1 suspicious stare -> 2 red face, steam, shaking fist -> 3 rampage (chase, slippers, tug of war,
-//   hopper raid, hanging on the truck). Bins and kerbside junk never anger anyone.
+//   tickling the truck, hanging on the truck). Bins and kerbside junk never anger anyone.
 // Everything here is bounded: every state has a timer, chasers are capped, damage to the truck is capped, and rage
 // alone can never blow the truck up. Kid mode makes chasers slower and throws rarer.
 #include "sim/game.hpp"
@@ -27,7 +27,7 @@ bool preciousOwned(const Item& it) { return it.alive && it.lot >= 0 && it.owned 
 
 int activeChasers(const Game& g) {
   int n = 0;
-  for (const Resident& r : g.res) if (r.st == ResState::Chase || r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride) n++;
+  for (const Resident& r : g.res) if (r.st == ResState::Chase || r.st == ResState::Tug || r.st == ResState::Tickle || r.st == ResState::Ride) n++;
   return n;
 }
 
@@ -278,7 +278,7 @@ void Game::updateRage(float dt) {
           if (r.st != ResState::Chase) break;
         }
         bool inTruck = tp->seat != Seat::None;
-        bool fetch = S.climber && r.fedT > 0 && r.fedId >= 0;
+        bool fetch = S.tickler && r.fedT > 0 && r.fedId >= 0;
         V3 target = (inTruck || fetch) ? hopperPos() : tp->pos;
         float d = distXZ(r.pos, target);
         float dTruck = distXZ(r.pos, tr.pos);
@@ -354,9 +354,9 @@ void Game::updateRage(float dt) {
           beat(47);
           break;
         }
-        // ---- the hopper raid
+        // ---- the tickle raid: they stay on the ground, the truck has to sneeze their thing out
         if (fetch && d < 2.6f) {
-          r.st = ResState::Climb; r.rideT = 2.6f;
+          r.st = ResState::Tickle; r.rideT = 2.6f;
           sfx(Sfx::Whoosh, r.pos, 0.8f, 0.8f);
           pop("MY " + std::string(itemDef(r.fedId).name).substr(0, 14) + "!", hopperMouth() + v3(0, 2.4f, 0), Color{255, 120, 90, 255}, 1.2f);
           st.hopperRaids++;
@@ -412,14 +412,19 @@ void Game::updateRage(float dt) {
         }
         break;
       }
-      case ResState::Climb: {
+      case ResState::Tickle: {
+        const float side = ri % 2 ? 1.f : -1.f, was = r.rideT;
         r.rideT -= dt;
-        r.pos = hopperMouth() + v3(0, 0.1f, 0);
+        r.pos = toWorld(V3{side * 0.35f, 0, tune::HOPPER_LOCAL_Z - 2.0f}, tr.pos, tr.yaw); r.pos.y = 0;
         r.yaw = tr.yaw;
-        tr.rumble = std::min(1.2f, tr.rumble + 0.35f * dt); tr.tummy = 1.f; tr.chew = 0.6f;
-        if (rng.chance(dt * 3)) sfx(Sfx::Squeak, tr.pos, 1.3f + rng.f() * 0.5f, 0.45f);
+        tr.rumble = std::min(1.2f, tr.rumble + 0.35f * dt); tr.tummy = 1.f;
+        tr.squash = 0.09f * std::sin(r.rideT * 26.f);      // the truck giggles
+        if (rng.chance(dt * 4)) sfx(Sfx::Squeak, tr.pos, 1.3f + rng.f() * 0.5f, 0.45f);
+        auto passed = [&](float at) { return was > at && r.rideT <= at; };
+        if (passed(2.0f) || passed(1.3f)) { pop("TICKLE TICKLE!", r.pos + v3(0, 2.1f, 0), Color{255, 160, 220, 255}, 1.1f); fx(FxKind::Feather, hopperMouth(), 5); }
+        if (passed(0.65f)) pop("AAAH... AAAH...", hopperMouth() + v3(0, 0.2f, 0), Color{255, 230, 60, 255}, 1.3f);
         if (r.rideT <= 0) {
-          // spat out together with their thing (which flies home to the yard)
+          // the sneeze: their thing flies home to the yard and the draught sits them down
           V3 m = hopperMouth();
           int k = spawnItem((ItemId)r.fedId, m, v3(0, 0, 0), r.lot);
           Item& b = items[k];
@@ -427,12 +432,14 @@ void Game::updateRage(float dt) {
           flyHome(*this, k);
           score = std::max(0, score - r.fedPts);
           r.fedId = -1; r.fedT = 0; r.fedPts = 0;
-          r.pos = toWorld(V3{(ri % 2 ? 2.4f : -2.4f), 0, tune::HOPPER_LOCAL_Z - 1.8f}, tr.pos, tr.yaw);
-          r.fallen = 1.8f; r.st = ResState::Hug; r.stunT = 2.0f; r.t = 2.0f; r.rage = 0.6f; r.claim = -1; r.cd2 = 12.f;
+          r.pos = toWorld(V3{side * 0.9f, 0, tune::HOPPER_LOCAL_Z - 3.1f}, tr.pos, tr.yaw); r.pos.y = 0;
+          world.resolveCircle(r.pos, 0.5f);
+          r.fallen = 1.4f; r.st = ResState::Hug; r.stunT = 2.0f; r.t = 2.0f; r.rage = 0.6f; r.claim = -1; r.cd2 = 12.f;
           if (tr.stab > RAGE_TRUCK_FLOOR && dmgBy["neighbour"] < RAGE_TRUCK_CAP) hurtTruck(neighbourBite(*this, 2.2f), "neighbour", m, true);
-          sfx(Sfx::Spit, m, 1.f, 1.f); sfx(Sfx::BurpBig, tr.pos, 1.2f, 0.7f);
-          pop("PTOOEY! GIVEN BACK!", m + v3(0, 2.6f, 0), Color{255, 170, 230, 255}, 1.4f);
-          fx(FxKind::Goo, m, 10); fx(FxKind::Heart, r.pos + v3(0, 2.4f, 0), 5, v3(0, 3, 0));
+          tr.squash = -0.5f; tr.bounce = 1.f; tr.eyeSpin = 1.f; tr.mouth = 1.f; tr.chew = 1.f;
+          sfx(Sfx::Sneeze, tr.pos, 0.8f, 1.f); sfx(Sfx::Spit, m, 1.f, 1.f);
+          pop("CHOOO! GIVEN BACK!", m + v3(0, 1.6f, 0), Color{255, 170, 230, 255}, 1.4f);
+          fx(FxKind::Goo, m, 10); fx(FxKind::Feather, m, 14); fx(FxKind::Heart, r.pos + v3(0, 2.4f, 0), 5, v3(0, 3, 0));
           st.returns++;
           beat(12);
         }

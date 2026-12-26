@@ -34,7 +34,7 @@ void zgStart(Game& g, int by) {
     p.st = PState::Walk;
     p.pos.y = std::max(p.pos.y, 0.1f); p.vel.y = Z.rng.range(3.f, 4.5f);
   }
-  for (Resident& r : g.res) if (r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride || r.st == ResState::Attack) { r.st = ResState::Idle; r.cd = 5.f; }
+  for (Resident& r : g.res) if (r.st == ResState::Tug || r.st == ResState::Tickle || r.st == ResState::Ride || r.st == ResState::Attack) { r.st = ResState::Idle; r.cd = 5.f; }
   Z.home.assign(g.items.size(), V3{});
   for (size_t i = 0; i < g.items.size(); i++) {
     Item& it = g.items[i];

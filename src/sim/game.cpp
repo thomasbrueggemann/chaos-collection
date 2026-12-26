@@ -496,7 +496,7 @@ void Game::feedItem(int idx, int by) {
       L.served = true; housesServed++;
       pop("HOUSE CLEARED!", tr.pos + v3(0, 5.f, 0), Color{120, 255, 120, 255}, 1.5f);
       sfx(Sfx::Cheer, tr.pos, 1.f, 0.7f);
-      for (size_t ri = 0; ri < res.size(); ri++) if (res[ri].lot == lot) { res[ri].st = ResState::Cheer; res[ri].t = 3.f; }
+      for (size_t ri = 0; ri < res.size(); ri++) if (res[ri].lot == lot && !rageBusy(res[ri].st)) { res[ri].st = ResState::Cheer; res[ri].t = 3.f; }   // not in the middle of a rampage
     }
   } else if (it.owned && lot >= 0 && !isBin && !it.junk) {
     if (isPrecious(it.id)) {

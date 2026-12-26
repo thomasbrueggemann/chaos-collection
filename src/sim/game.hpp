@@ -220,8 +220,8 @@ struct Actor {
 };
 
 enum class ResState : int { Idle, Startled, Angry, Cheer, Flee, Dance, Sleep, Attack, Home,
-  Chase, Tug, Climb, Ride, Hug, Grumble };
-inline bool rageBusy(ResState s) { return s == ResState::Chase || s == ResState::Tug || s == ResState::Climb || s == ResState::Ride || s == ResState::Hug || s == ResState::Grumble; }
+  Chase, Tug, Tickle, Ride, Hug, Grumble };
+inline bool rageBusy(ResState s) { return s == ResState::Chase || s == ResState::Tug || s == ResState::Tickle || s == ResState::Ride || s == ResState::Hug || s == ResState::Grumble; }
 struct Resident {
   ResKind kind = ResKind::Bathrobe;
   int lot = 0;

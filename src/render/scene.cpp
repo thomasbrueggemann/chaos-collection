@@ -554,7 +554,11 @@ void Scene::drawResident(DrawCtx& c, const Game& game, const Resident& r, int id
       }
       break;
     case ResState::Tug: P.arms = Arms::Tug; P.lean = -0.38f; P.legAmp = 0; P.knee = 1.4f; P.mouth = 1.f; P.roll = std::sin(time * 17.f) * 0.09f; P.armPh = time * 10.f; break;
-    case ResState::Climb: P.root = Xf::T(r.pos.x, r.pos.y + 0.1f, r.pos.z) * Xf::RY(r.yaw) * Xf::RX(PI_F); P.arms = Arms::Flail; P.legKick = 1.f; P.legAmp = 0; P.mouth = 1.f; P.hasLook = false; P.panic = 1.f; break;
+    case ResState::Tickle: {   // both feet on the ground, poking a feather duster at the truck (jogging along if it drives off)
+      const bool jog = std::fabs(game.tr.speed) > 0.5f;
+      P.arms = Arms::Point; P.lean = 0.14f; P.smile = 1.f; P.mouth = 0.6f; P.hasLook = false; P.roll = std::sin(time * 13.f) * 0.06f;
+      P.legAmp = jog ? 1.2f : 0.f; if (jog) P.legPh = time * 16.f; break;
+    }
     case ResState::Ride: P.arms = Arms::Slap; P.armPh = time * 7.f; P.mouth = 1.f; P.lean = -0.1f; P.legAmp = 0; P.knee = 1.5f; P.roll = std::sin(time * 7.f) * 0.1f; break;
     case ResState::Hug: P.arms = Arms::Spread; P.smile = 1.f; P.mouth = 0.f; P.roll = std::sin(time * 6.f) * 0.06f; P.legAmp = 0.f; break;
     case ResState::Grumble: P.legAmp = 0.8f; P.legPh = time * 8.f; P.arms = Arms::Hang; P.lean = 0.1f; P.mouth = 0.f; break;
@@ -573,7 +577,7 @@ void Scene::drawResident(DrawCtx& c, const Game& game, const Resident& r, int id
   drawBean(g_, look, P, A, time);
   Xf rf = P.root;
   M m{g_, rf, 0, Mode::Soft};
-  if (r.mob && r.st != ResState::Hug && r.st != ResState::Climb && r.st != ResState::Ride && r.rage >= 1.2f) {
+  if (r.mob && r.st != ResState::Hug && r.st != ResState::Tickle && r.st != ResState::Ride && r.rage >= 1.2f) {
     // a tiny protest sign on a stick and a feather duster
     float wob = std::sin(time * 9.f + idx) * 0.12f;
     m.cyl(-0.42f, 1.5f, 0.28f, 0.035f, 0.9f, 0.035f, C(150, 110, 70), 0.f, wob);
@@ -584,6 +588,17 @@ void Scene::drawResident(DrawCtx& c, const Game& game, const Resident& r, int id
     m.cyl(0.45f, 1.0f, 0.3f, 0.03f, 0.8f, 0.03f, C(200, 150, 90), 0.2f, 0.f);
     m.sph(0.45f, 1.85f, 0.35f, 0.17f, 0.22f, 0.17f, C(255, 120, 190));
     m.sph(0.45f, 1.98f, 0.35f, 0.12f, 0.14f, 0.12f, C(255, 215, 90));
+  }
+  if (r.st == ResState::Tickle) {
+    // a long feather duster reaching up to the hopper, wiggling
+    const float tilt = 0.9f, wig = std::sin(time * 21.f + idx) * 0.3f, len = 1.2f;
+    const float cx = 0.3f, cy = 1.52f, cz = 0.7f;
+    const V3 up{-std::sin(wig), std::cos(wig) * std::cos(tilt), std::cos(wig) * std::sin(tilt)};
+    const V3 tip{cx + up.x * len * 0.5f, cy + up.y * len * 0.5f, cz + up.z * len * 0.5f};
+    m.cyl(cx, cy, cz, 0.05f, len, 0.05f, C(200, 150, 90), tilt, wig);
+    m.sph(tip.x, tip.y, tip.z, 0.3f, C(255, 120, 190));
+    m.sph(tip.x + up.x * 0.17f, tip.y + up.y * 0.17f, tip.z + up.z * 0.17f, 0.23f, C(255, 215, 90));
+    m.sph(tip.x + up.x * 0.3f, tip.y + up.y * 0.3f, tip.z + up.z * 0.3f, 0.15f, C(130, 220, 255));
   }
   if (r.st == ResState::Chase || r.st == ResState::Tug || (r.rage >= 2.f && r.st == ResState::Idle)) {
     // fluffy pink slippers (for throwing, very softly)

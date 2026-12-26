@@ -280,7 +280,7 @@ static const char* const kComplaints[] = {
 const char* complaintLine(Rng& rng) { return rng.pick(kComplaints); }
 
 // ---- Neighbour rage ---------------------------------------------------------------
-//                       speed throw proj              tug  climb rider gain cool chase  lines
+//                       speed throw proj              tug  tickle rider gain cool chase  lines
 static const RageStyle kRage[(int)ResKind::COUNT] = {
   /* Bathrobe    */ {3.7f, 2.3f, ProjKind::Slipper, 0.20f, false, false, 1.00f, 0.15f, 15.f, "COME BACK HERE, YOU BIN BANDIT!", "Hey! That's MINE!"},
   /* GnomeFan    */ {3.5f, 3.4f, ProjKind::Slipper, 0.30f, true,  false, 1.35f, 0.12f, 15.f, "GERALD! I'M COMING FOR YOU!", "Not GERALD!"},

@@ -607,7 +607,7 @@ void Game::updateResidents(float dt) {
         if (r.t <= 0) r.st = ResState::Idle;
         break;
       case ResState::Sleep: break;
-      case ResState::Chase: case ResState::Tug: case ResState::Climb: case ResState::Ride: case ResState::Hug: case ResState::Grumble: break;   // rage.cpp
+      case ResState::Chase: case ResState::Tug: case ResState::Tickle: case ResState::Ride: case ResState::Hug: case ResState::Grumble: break;   // rage.cpp
       case ResState::Idle: {
         // wander lightly around home
         r.look -= dt;

@@ -134,7 +134,7 @@ struct RageStyle {
   float throwCd;      // seconds between throws
   ProjKind proj;
   float tugPull;      // tug-of-war strength (meter units per second)
-  bool climber;       // dives into the hopper to fetch their thing back
+  bool tickler;       // tickles the truck until it sneezes their thing back out (nobody climbs in)
   bool rider;         // hops on the truck and bangs on it
   float gain;         // how quickly they get cross
   float cool;         // how quickly they calm down (per second)

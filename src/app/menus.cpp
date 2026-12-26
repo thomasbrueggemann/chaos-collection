@@ -1377,6 +1377,10 @@ void App::sceneSetup() {
       if (sc == "ride") { r.pos = game.hopperPos() + fwdFromYaw(game.tr.yaw) * -3.f; th.pos = game.hopperPos() + fwdFromYaw(game.tr.yaw) * -9.f; g.pos = th.pos; }
     }
     (void)side;
+    if (sc == "raid" && std::getenv("CC_CAM")) {   // one view of the back of the truck from the side
+      const V3 at = game.tr.pos; const float yw = game.tr.yaw;
+      camOverride = [at, yw]() { Camera3D c{}; c.position = toWorld(v3(6.5f, 3.6f, tune::HOPPER_LOCAL_Z - 3.f), at, yw); c.target = toWorld(v3(0, 1.6f, tune::HOPPER_LOCAL_Z - 0.6f), at, yw); c.up = {0, 1, 0}; c.fovy = 46.f; c.projection = CAMERA_PERSPECTIVE; return c; };
+    }
     if (sc == "mob") {
       int k = 0;
       for (int i = 0; i < (int)game.res.size() && k < 2; i++) if (i != li) { Resident& q = game.res[i]; q.rage = 3.2f; q.thief = 0; q.st = ResState::Chase; q.chaseT = 15.f; q.pos = th.pos + rightOf(game.tr.yaw) * (k ? 11.f : -11.f) + fwdFromYaw(game.tr.yaw) * -6.f; q.chkPos = q.pos; q.mob = true; k++; }

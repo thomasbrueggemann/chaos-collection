@@ -194,7 +194,8 @@ Taking trash is the job. Taking a neighbour's precious things is funny, profitab
 - **Rage per house**, shown on the resident: 1 suspicious stare, pupils follow you -> 2 red face, steam from the ears, fist shaking
   -> 3 full rampage. Grabbing raises it a little; leaving the yard, breaking or feeding the item to the truck raises it a lot.
 - **Rampage**: the resident chases the thief in bathrobe and slippers, throws slippers, sponges, pancakes, wet laundry, water balloons and hose water (all soft), tugs at the
-  carried item (tug of war, mash A), climbs into the hopper to pull their thing back out, or rides on the truck and bangs on
+  carried item (tug of war, mash A), tickles the truck with a feather duster until it sneezes their thing back out (nobody goes
+  into the truck), or rides on the outside of the truck and bangs on
   it (small stability loss). Each resident type has their own silly style; Grandma is the boss.
 - **Ways out**: give the item back (heart, hug, bonus), outrun them, Dave's taunt, Nana's charm, distract with another gnome, or let
   the truck drive away. Rage cools with time and distance, and they walk home grumbling.

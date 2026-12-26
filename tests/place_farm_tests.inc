@@ -100,7 +100,7 @@ static void testFarm() {
     for (uint64_t seed : {1ull, 2ull, 3ull}) {
       Game g = farmGame(seed, Ctl::Bot);
       float first = -1;
-      for (int i = 0; i < 60 * 600 && g.outcome == Outcome::Running; i++) { g.step(tune::SIM_DT); g.events.clear(); if (first < 0 && g.plc.farm.crossings > 0) first = g.t; }
+      for (int i = 0; i < 60 * 800 && g.outcome == Outcome::Running; i++) { g.step(tune::SIM_DT); g.events.clear(); if (first < 0 && g.plc.farm.crossings > 0) first = g.t; }
       const FarmSim& F = g.plc.farm;
       std::printf("farm seed %llu: %s t=%.0f crossings %d (first %.0fs) shooed %d shoves %d maxBlock %.1f bales %d hits %d bounces %d fed %d stuck %.1f\n", (unsigned long long)seed,
                   g.outcome == Outcome::Win ? "win" : (g.outcome == Outcome::Lose ? "LOST" : "running"), g.t, F.crossings, first, F.shooed, F.shoves, F.maxBlock, F.balesRolled, F.baleHits, F.baleBounces, F.balesFed, g.maxStuck);

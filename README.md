@@ -148,8 +148,8 @@ device; the view then splits. If a player leaves or a pad disconnects, the buddy
 
 Residents love their trash cans. They do not love their precious things (marked with a sparkle and a heart): feed
 one of those to the truck and the owner goes from a long stare, to a red-faced steaming fist-shake, to a full
-rampage after you. A rampager can grab what you carry for a tug of war, climb into the hopper to get their stuff
-back, or ride the back of the truck. Ways out: give the thing back (best), outrun them, taunt with Dave, charm with
+rampage after you. A rampager can grab what you carry for a tug of war, tickle the truck with a feather duster
+until it sneezes their stuff back out, or ride the back of the truck. Ways out: give the thing back (best), outrun them, taunt with Dave, charm with
 Nana, drop a decoy gnome, or just let the truck drive off. They cool down with time and distance. At most three
 neighbours chase at once; a second angry house starts a small mob.
 

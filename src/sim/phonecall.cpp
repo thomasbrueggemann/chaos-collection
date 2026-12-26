@@ -13,7 +13,7 @@ bool crossRes(const Resident& r) { return (r.st == ResState::Idle || r.st == Res
 // nobody stays cross: every neighbour who is merely angry or chasing walks home with a smile
 void calmEverybody(Game& g) {
   for (Resident& r : g.res) {
-    if (r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride) continue;   // in the middle of something physical
+    if (r.st == ResState::Tug || r.st == ResState::Tickle || r.st == ResState::Ride) continue;   // in the middle of something physical
     if (r.st == ResState::Chase || r.st == ResState::Grumble || r.st == ResState::Angry) { r.st = ResState::Home; r.t = 8.f; }
     r.rage = 0; r.lastLvl = 0; r.chaseT = 0; r.claim = -1; r.thief = -1; r.grudgeT = 0; r.waitT = 0;
   }
@@ -58,7 +58,7 @@ bool Game::phoneDramatic() const {
   if (zg.on || zg.shown) return true;      // the button gets the stage to itself
   if (tr.fx[(int)TFx::Brakes] > 0 || tr.fire > 0.75f || tr.stab < 14.f || windT > 0) return true;
   for (const Player& p : pl) if (p.joined && p.st != PState::Walk && p.st != PState::Cab && p.st != PState::Dive && p.st != PState::Swim) return true;
-  for (const Resident& r : res) if (r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride || r.st == ResState::Attack) return true;
+  for (const Resident& r : res) if (r.st == ResState::Tug || r.st == ResState::Tickle || r.st == ResState::Ride || r.st == ResState::Attack) return true;
   for (const Actor& a : actors) if (a.alive && (a.k == ActorKind::Rocket || a.k == ActorKind::Bees || a.k == ActorKind::Sinkhole)) return true;
   // somebody carrying a tree can still take a call; the heave that pulls it out and the gulp that eats it are left alone
   if (phone.mashT > 0 || pullingBig(pl[0]) || pullingBig(pl[1]) || up.gape > 0.05f) return true;
@@ -171,7 +171,7 @@ bool Game::phoneRing(int sit, const CallPlan* plan) {
       who = def[std::clamp(sit, 0, SIT_COUNT - 1)]; ak = AnchorK::Extra; an = -1;
       if (sit == SIT_BIN || sit == SIT_GNOME) {
         int b = -1; float bd = 1e9f;
-        for (int i = 0; i < (int)res.size(); i++) if (res[i].kind != ResKind::PoolSleeper && res[i].st != ResState::Tug && res[i].st != ResState::Climb && res[i].st != ResState::Ride && i != P.stuckRes) { float d = distXZ(res[i].pos, tr.pos); if (d < bd) { bd = d; b = i; } }
+        for (int i = 0; i < (int)res.size(); i++) if (res[i].kind != ResKind::PoolSleeper && res[i].st != ResState::Tug && res[i].st != ResState::Tickle && res[i].st != ResState::Ride && i != P.stuckRes) { float d = distXZ(res[i].pos, tr.pos); if (d < bd) { bd = d; b = i; } }
         if (b < 0) return false;
         who = (Caller)(int)res[b].kind; ak = AnchorK::Resident; an = b;
       }
