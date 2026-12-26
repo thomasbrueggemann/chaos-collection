@@ -28,6 +28,7 @@ struct MiniRunner {
   V3 p{}, v{}, pp{};                         // arena: metres from its middle; race: x = lateral, y = height, z = metres since the start; pp: last step
   float yaw = 0, pyaw = 0, walk = 0, squash = 0;
   float stun = 0, spin = 0, dashT = 0, dashCd = 0, fall = 0, inv = 0, honk = 0;
+  bool back = false;                          // arena: fell off and is now floating down onto it again
   float score = 0; int place = 0; bool out = false, done = false, ready = false; float doneT = 0;
   // race
   float boost = 0, steer = 0; MiniItem item = MiniItem::None; float itemT = 0;

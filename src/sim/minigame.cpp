@@ -281,9 +281,10 @@ static void arenaMove(Game& g, int i, MiniIn in, float dt) {
     r.fall += dt; r.v.y -= 14.f * dt; r.p = r.p + r.v * dt;
     if (m.k == MiniKind::Sausage) { r.out = true; if (r.fall > 3.f) r.p.y = -60.f; return; }
     if (r.fall > 1.3f) {
-      if (r.p.y < 0) { const float a = m.rng.f() * TAU_F; r.p = v3(std::sin(a) * 3.f, 9.f, std::cos(a) * 3.f); r.pp = r.p; r.v = v3(); }
+      if (!r.back) { r.back = true; const float a = m.rng.f() * TAU_F; r.p = v3(std::sin(a) * 3.f, 9.f, std::cos(a) * 3.f); r.pp = r.p; }   // up there once, not again on touching down
       r.v = v3(in.x * 3.f, -5.f, in.y * 3.f);
-      if (r.p.y <= 0.f) { r.p.y = 0; r.v = v3(); r.fall = 0; r.inv = 1.2f; r.hitBy = -1; r.squash = 0.5f; g.sfx(Sfx::Boing, at, 1.2f, 0.6f); }
+      if (const float l = lenXZ(r.p), mx = m.R - 1.f; l > mx) { r.p.x *= mx / l; r.p.z *= mx / l; }     // however they steer, they come down on the castle
+      if (r.p.y <= 0.f) { r.p.y = 0; r.v = v3(); r.fall = 0; r.back = false; r.inv = 1.2f; r.hitBy = -1; r.squash = 0.5f; g.sfx(Sfx::Boing, at, 1.2f, 0.6f); }
     }
     return;
   }

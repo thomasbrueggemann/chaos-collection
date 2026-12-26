@@ -27,6 +27,9 @@ const UpDef& upDef(UpKind k) {
   return d[std::clamp((int)k, 0, (int)UpKind::COUNT - 1)];
 }
 
+// people do not go into the truck: beach scenery with somebody on it stays put (render/places/beach.cpp draws them)
+static bool peopled(const Prop& p) { return p.kind == PropKind::Lifeguard || p.kind == PropKind::Kiosk || (p.kind == PropKind::Parasol && p.variant == 1); }
+
 bool upSpot(const World& w, int idx, UpSpot& o) {
   if (idx >= UP_LOT) {
     o.mul = 1; o.carry = 0; o.rooted = true;
@@ -38,6 +41,7 @@ bool upSpot(const World& w, int idx, UpSpot& o) {
   o.mul = 1; o.carry = 0; o.rooted = true;
   if (idx < 0 || idx >= (int)w.props.size()) return false;
   const Prop& p = w.props[idx];
+  if (peopled(p)) return false;
   switch (p.kind) {
     case PropKind::Tree: o.k = UpKind::Tree; break; case PropKind::Pine: o.k = UpKind::Pine; break; case PropKind::Lamp: o.k = UpKind::Lamp; break;
     case PropKind::Sign: o.k = UpKind::Sign; break; case PropKind::Bush: o.k = UpKind::Bush; break; case PropKind::Car: o.k = UpKind::Car; break; case PropKind::Shed: o.k = UpKind::Shed; break;
@@ -64,7 +68,6 @@ bool upSpot(const World& w, int idx, UpSpot& o) {
         case PropKind::Boat: as(UpKind::Big, 0.9f, 0.75f, false); break;
         case PropKind::Tractor: as(UpKind::Big, 1.2f, 0.7f, false); break;
         case PropKind::Stall: case PropKind::FarmStand: case PropKind::Awning: as(UpKind::Big, 1.f, 0.7f, false); break;
-        case PropKind::Kiosk: case PropKind::Lifeguard: as(UpKind::Big, 1.2f, 0.62f, false); break;
         case PropKind::Silo: as(UpKind::Tower, 1.f, 0.42f, true); break;
         case PropKind::Windmill: as(UpKind::Tower, 1.2f, 0.34f, true); break;
         default: return false;      // flat things (puddles, leaves), the dump and its gate, the pier (people are on it), flags high over the road
@@ -371,8 +374,6 @@ static void sceneryOut(Game& g, UpThing& u) {
     case PropKind::Snowman: { static const char* l[] = {"He had a NAME!", "Bring him back before spring!", "That was my best carrot!"}; neighbour(g, u.root, l, 3); break; }
     case PropKind::Rock: { static const char* l[] = {"My pet rock! He was asleep!", "Careful, he bites!"}; neighbour(g, u.root, l, 2); break; }
     case PropKind::Boat: { static const char* l[] = {"The sea is the OTHER way!", "Ahoy! That is not how you sail!"}; neighbour(g, u.root, l, 2); break; }
-    case PropKind::Lifeguard: { static const char* l[] = {"Who guards the lifeguard?", "No running with the tower!"}; neighbour(g, u.root, l, 2); break; }
-    case PropKind::Kiosk: { static const char* l[] = {"The ice cream is leaving!", "I still had a scoop in there!"}; neighbour(g, u.root, l, 2); break; }
     case PropKind::Stall: case PropKind::FarmStand: case PropKind::Awning: { static const char* l[] = {"Take-away, I see!", "I was still choosing!", "Is that the delivery service?"}; neighbour(g, u.root, l, 3); break; }
     case PropKind::Tractor: { g.sfx(Sfx::HornClassic, u.root, 0.7f, 0.9f); static const char* l[] = {"I was just about to plough!", "Mind the clutch!"}; neighbour(g, u.root, l, 2); break; }
     case PropKind::Windmill: case PropKind::Silo: { g.say(100, "THAT IS NOT A SNACK. THAT IS A LANDMARK.", 3.6f, true); g.garyCd = 5.f; g.doShake(0.7f); static const char* l[] = {"You need a permit for that!", "Well, that improves the view!"}; neighbour(g, u.root, l, 2, true); break; }

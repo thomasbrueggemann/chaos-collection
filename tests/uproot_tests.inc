@@ -106,6 +106,19 @@ static void testLiftScenery() {
     for (int right = 0; right < 2; right++) { Game g = upGame(); const float y0 = g.pl[0].camYaw; PadFrame f; f.cr = right; f.cl = !right;
       for (int i = 0; i < 30; i++) { g.setInput(0, f); g.step(tune::SIM_DT); }
       const float d = angDiff(y0, g.pl[0].camYaw); const V3 v = fwdFromYaw(g.pl[0].camYaw), r = rightOf(y0); CHECK(std::fabs(d) > 0.5f); CHECK((v.x * r.x + v.z * r.z < 0) == (right == 1)); } }
+  { // nobody goes into the truck: the sunbather's parasol, the lifeguard and the ice-cream seller stay, empty parasols still come out
+    int people = 0, empty = 0;
+    for (int shift = 1; shift <= SHIFT_COUNT; shift++) {
+      const Game base = upGame(21, shift);
+      for (int i = 0; i < (int)base.world.props.size(); i++) {
+        const Prop& p = base.world.props[i]; UpSpot q;
+        if (p.kind == PropKind::Lifeguard || p.kind == PropKind::Kiosk || (p.kind == PropKind::Parasol && p.variant == 1)) {
+          people++; CHECK(!upSpot(base.world, i, q));
+          Game g = base; upTruckTo(g, i); upPut(g, 0, i, std::max(p.r, std::max(p.hx, p.hz)) + 0.8f, 0.f); upStep(g, 6.f, true); CHECK(g.world.props[i].gone == 0);
+        } else if (p.kind == PropKind::Parasol) { empty++; CHECK(upSpot(base.world, i, q)); }
+      }
+    }
+    CHECK(people > 0 && empty > 0); }
   int kinds = 0;
   for (int shift = 1; shift <= SHIFT_COUNT; shift++) {
     std::vector<int> seen; int can = 0, all = 0;      // seen: kind * 32 + variant

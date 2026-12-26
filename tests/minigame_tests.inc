@@ -45,6 +45,16 @@ static void testMinis() {
     const float x = g.mini.r[0].p.x; run(0.8f, right); CHECK(g.mini.r[0].p.x > x + 0.5f || g.mini.r[0].p.x > MINI_LANE - 0.1f); CHECK(g.mini.r[0].p.z > 2.f);
     V3 w0 = miniWorld(g, g.mini.r[0], 1.f); const Route& R = g.world.route; CHECK(R.latOf(w0, R.project(w0)) > -MINI_LANE);
     miniStart(g, MiniKind::Rain); while (g.mini.ph != MiniPh::Play) run(0.05f, none); const float x2 = g.mini.r[0].p.x; run(0.4f, right); CHECK(g.mini.r[0].p.x < x2 - 0.5f); }
+  // bumper: whoever goes over the edge floats back and stands on the castle again, however they steer and however small it has become
+  { Game g = miniGame(5, 1, Ctl::Human); PadFrame none, out; out.sx = -1.f; miniStart(g, MiniKind::Bumper);      // the arena is seen along +z: stick left is +x
+    auto step = [&](const PadFrame& f) { g.setInput(0, f); g.setInput(1, none); g.step(tune::SIM_DT); g.events.clear(); };
+    while (g.mini.ph != MiniPh::Play) step(none);
+    for (int j = 1; j < MINI_RUNNERS; j++) g.mini.r[j].on = false;       // nobody else to bump into
+    for (float late : {0.f, 28.f}) {
+      MiniRunner& r = g.mini.r[0]; g.mini.T = late; r.p = r.pp = v3(MINI_R + 1.f, 0, 0); step(none); CHECK(r.fall > 0);
+      int n = 0; while (r.fall > 0 && n < 60 * 5) { step(out); n++; }
+      CHECK(r.fall == 0); CHECK(r.p.y == 0.f); CHECK(lenXZ(r.p) <= g.mini.R);
+      for (int i = 0; i < 30; i++) step(none); CHECK(r.fall == 0 && r.p.y == 0.f); } }
   // sausage: whoever just stands there is hit
   { Game g = miniGame(6, 2, Ctl::Human); PadFrame none; miniStart(g, MiniKind::Sausage); for (int i = 0; i < 60 * 40 && g.mini.ph != MiniPh::Result; i++) { g.setInput(0, none); g.setInput(1, none); g.step(tune::SIM_DT); g.events.clear(); } CHECK(g.mini.r[0].out && g.mini.r[1].out); }
 }

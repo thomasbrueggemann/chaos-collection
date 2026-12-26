@@ -263,7 +263,7 @@ them in the garbage truck too, for extra sillyness"
 - **The goose is a funny guest, not a pest**: at most one visit per shift outside set pieces, short, announced by a honk; it does something silly
   (steals a hat, marches along, sits on the truck) and never knocks a player down, blocks or makes them drop things. One honk, boop or any food sends
   it off happily, or makes it a friend that helps. The same test for every other pest: annoying twice is too much.
-- **Lift anything**: trees, light posts, street signs, hedges, parked cars, sheds and whole houses can be pulled out and fed to the truck.
+- **Lift anything**: trees, light posts, street signs, hedges, parked cars, sheds and whole houses can be pulled out and fed to the truck. People never go in: the sunbather's parasol, the lifeguard tower and the ice-cream kiosk stay where they are.
   So can nearly all other scenery of the six places (cones, benches, snowmen, boats, market stalls, tractors, even the windmill): `upSpot()` says how heavy each
   piece is and how large it looks on the shoulders. Fixed: puddles, the dump and its gate, the pier, flags over the road. Cows and hens can be carried and
   tossed too, but the truck never eats an animal. Preview: `--scene liftshow --shift N`, `--scene cowlift`; quick test: `chaos_tests --lift`.
