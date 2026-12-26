@@ -346,7 +346,7 @@ void Game::updateItems(float dt) {
     if (it.thrownT > 0) it.thrownT -= dt * 0.5f;
     if (it.st == IState::Fly && lenXZ(it.vel) > 4.f && it.pos.y < 2.4f) {
       for (Player& q : pl) {
-        if (!q.joined || q.seat != Seat::None || q.st == PState::Tumble || q.st == PState::Fly || q.st == PState::Slurp) continue;
+        if (!q.joined || q.seat != Seat::None || q.st == PState::Tumble || q.st == PState::Fly) continue;
         if (q.idx == it.thrownBy && it.airT < 0.35f) continue;
         if (distXZ(q.pos, it.pos) < 0.75f + d.r * 0.5f && it.pos.y < 2.0f) {
           if (steadyFeet(q)) wobble(q, normXZ(it.vel) * 5.f); else tumble(q, tune::TUMBLE_TIME * 0.8f, normXZ(it.vel) * 5.f + v3(0, 3, 0));

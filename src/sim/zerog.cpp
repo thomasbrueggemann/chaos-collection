@@ -31,7 +31,7 @@ void zgStart(Game& g, int by) {
     if (p.seat != Seat::None) g.exitTruck(p, false);
     g.uprootDrop(p);
     p.burn = 0; p.charging = false;
-    if (p.st != PState::Slurp) p.st = PState::Walk;
+    p.st = PState::Walk;
     p.pos.y = std::max(p.pos.y, 0.1f); p.vel.y = Z.rng.range(3.f, 4.5f);
   }
   for (Resident& r : g.res) if (r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride || r.st == ResState::Attack) { r.st = ResState::Idle; r.cd = 5.f; }

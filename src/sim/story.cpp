@@ -67,7 +67,6 @@ void Game::storyWatch() {
       const std::string N = crewName(p); const int k = 1000 + p.idx * 20;
       switch (p.st) {
         case PState::StuckBin: storyNote(k, 10, N + " fell head first into a bin."); break;
-        case PState::Slurp: storyNote(k + 1, 10, N + " got slurped up by the truck."); break;
         case PState::Catapult: storyNote(k + 2, 9, N + " flew high up into the air."); break;
         case PState::Nap: storyNote(k + 3, 9, N + " fell asleep at work."); break;
         case PState::Tumble: storyNote(k + 4, 5, N + " fell over."); break;

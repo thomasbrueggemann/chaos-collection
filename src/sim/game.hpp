@@ -54,7 +54,7 @@ struct Event {
   std::string text;
 };
 
-enum class PState : int { Walk, Dive, Tumble, StuckBin, Slurp, Burn, Fly, Cab, Nap, Catapult, Swatting, Tug, Swim };
+enum class PState : int { Walk, Dive, Tumble, StuckBin, Burn, Fly, Cab, Nap, Catapult, Swatting, Tug, Swim };
 enum class Seat : int { None, Driver, Shotgun, Step };
 enum class Ctl : int { Human, Bot, Buddy, Idle, Away };
 enum class Order : int { Follow, Collect, Drive };
@@ -88,8 +88,6 @@ struct Player {
   float swing = 0;           // bonk swing anim
   float bubbleT = 0;
   int lastTauntKind = 0;
-  int slurpRide = 0;
-  V3 slurpOut{};
   float eyeX = 0, eyeY = 0, dizzy = 0;
   float flinch = 0;
   float stuckFree = 0;       // mash timer helper
@@ -101,7 +99,7 @@ struct Player {
   int dir = 0;               // facing sign for anims
   // stats
   int stolenN = 0, givenBack = 0;     // neighbour rage: things taken / handed back by this player
-  int fed = 0, throwsN = 0, tumbles = 0, bonks = 0, honks = 0, burns = 0, slurps = 0, stuckBins = 0, kicks = 0;
+  int fed = 0, throwsN = 0, tumbles = 0, bonks = 0, honks = 0, burns = 0, stuckBins = 0, kicks = 0;
   // context prompts for the HUD
   std::array<PromptSlot, 4> prompts{};
   int nPrompts = 0;
@@ -302,7 +300,7 @@ struct GameCfg {
 
 struct Stats {
   int binsFed = 0, itemsFed = 0, gnomes = 0, flamingos = 0, farts = 0, burps = 0, honks = 0, fires = 0, eventsFired = 0,
-      complaints = 0, tumbles = 0, binHeads = 0, slurps = 0, crushes = 0, perfectCrushes = 0, explosionsAverted = 0,
+      complaints = 0, tumbles = 0, binHeads = 0, crushes = 0, perfectCrushes = 0, explosionsAverted = 0,
       catapults = 0, heavyTeam = 0, kicks = 0, tubaToots = 0, extinguished = 0, bonks = 0, truckBumps = 0;
   // neighbour rage
   int thefts = 0, rageStare = 0, rageSteam = 0, rampages = 0, tugs = 0, tugsWon = 0, returns = 0, mobs = 0, hopperRaids = 0, rides = 0,

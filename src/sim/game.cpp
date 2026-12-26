@@ -238,7 +238,7 @@ void Game::ignite(int idx) {
   beat(5);
 }
 void Game::ignitePlayer(Player& p) {
-  if (p.burn > 0 || p.st == PState::Cab || p.st == PState::Slurp || cfg.practice) return;
+  if (p.burn > 0 || p.st == PState::Cab || cfg.practice) return;
   p.burn = 1.f; p.stT = 0;
   float resist = charDef(p.ch).fireResist;
   float dur = (p.kid ? tune::BURN_TIME_KID : tune::BURN_TIME) * (0.4f + 0.6f * resist);
@@ -591,17 +591,6 @@ void Game::liftArm(int by) {
     it.vel = V3{dl.x / Tt, (dl.y + 0.5f * gravity() * Tt * Tt) / Tt, dl.z / Tt};
     it.st = IState::Fly; it.forceFeed = true; it.feedTarget = target; it.thrownBy = by; it.thrownT = 0.2f; it.airT = 0;
     taken++;
-  }
-  // careless players loitering at the lift arm get slurped (comedy)
-  for (Player& p : pl) {
-    if (!p.joined || p.seat != Seat::None || p.st != PState::Walk) continue;
-    if (distXZ(p.pos, hp) < 1.8f && p.held < 0 && p.idx != by && rng.chance(0.45f)) {
-      p.st = PState::Slurp; p.stT = 1.8f; p.slurpRide = 0;
-      p.slurps++; st.slurps++;
-      sfx(Sfx::Slurp, p.pos, 1.f, 1.f);
-      pop("SLUUURP!", p.pos + v3(0, 2.5f, 0), Color{255, 150, 220, 255}, 1.3f);
-      beat(12);
-    }
   }
   if (taken > 0) { T.mouth = 1; }
   else pop("clunk", hp + v3(0, 2, 0), Color{200, 200, 200, 255}, 0.7f);

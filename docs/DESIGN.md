@@ -69,8 +69,8 @@ never stacking unfairly. For example: raccoon ambush from a bin; bin on wheels r
 handbag; dog stealing a bag; goose attack; hydrant geyser launching players; runaway lawnmower; brakes fail; crusher
 jams and spits garbage back; escaped inflatable dinosaur; bee swarm; gas BBQ rocket; sinkhole; seagull cloud;
 the truck's radio stuck on polka; garbage juice slick; wind gust; lightning.
-Player failure is funny, not punishing: ragdoll tumble, get stuck head-first in a bin, get slurped into the hopper and
-spat out. No permanent death. Co-op friendly fire is slapstick (bonking knocks the other over).
+Player failure is funny, not punishing: ragdoll tumble, get stuck head-first in a bin.
+The crew never go into the truck. No permanent death. Co-op friendly fire is slapstick (bonking knocks the other over).
 
 ## Characters (at least 6, each with a distinct silhouette, stat quirk, idle animation, voice pitch/gibberish)
 e.g. Big Barb (strong, slow), Skinny Pete Moss (fast, flings far, weak), Nana Compost (wrench expert, residents like them),
@@ -117,7 +117,7 @@ The player is a parent playing with their son. The game must have hilarious deta
 funny gameplay. When choosing between realism/depth and a laugh, choose the laugh.
 - **Something funny every 10-15 seconds**, even in quiet stretches, and something silly to find in every yard.
 - **Messing up is the funniest part**: big tumbles, trousers on fire running in circles, head stuck in a bin with legs
-  kicking, slurped by the hopper and burped out wearing a banana peel. Back in control within ~2-3 s, never scolded.
+  kicking. Back in control within ~2-3 s, never scolded.
 - **The truck is a character**: googly eyes on the cab, chews, burps, farts, hiccups, sneezes, turns green when it eats
   something awful. Distinct reactions per item (tuba: honks for a while; beans: rocket fart boost; soap: bubbles;
   trampoline: spits things up high; disco ball: party lights).

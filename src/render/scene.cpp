@@ -281,7 +281,7 @@ Camera3D Scene::camera(const Game& game, int vp, float dt, float aspect) {
     if (game.carryingBig(p) || game.pullingBig(p)) { const UpKind uk = game.up.things[game.up.thing[vp]].k; dist += uk == UpKind::House ? 6.5f : 2.4f; height += uk == UpKind::House ? 5.5f : (upBig(uk) ? 3.f : 1.5f); }   // room for a whole tree
   }
   if (p.st == PState::Fly || p.st == PState::Catapult) { dist += 3.f; height += 2.5f; }
-  if (p.st == PState::Tumble || p.st == PState::Nap || p.st == PState::StuckBin || p.st == PState::Slurp) { dist += 1.6f; height += 1.4f; focus = p.pos + V3{0, 0.9f, 0} + fwdFromYaw(p.camYaw) * 0.8f; }   // a knocked-down player gets a wider, higher view
+  if (p.st == PState::Tumble || p.st == PState::Nap || p.st == PState::StuckBin) { dist += 1.6f; height += 1.4f; focus = p.pos + V3{0, 0.9f, 0} + fwdFromYaw(p.camYaw) * 0.8f; }   // a knocked-down player gets a wider, higher view
   if (game.tr.exploded) {   // the blast: both cameras swing round and pull far back so the fireball fills the picture
     float u = clampf(game.tr.explodeT / 2.2f, 0.f, 1.f), e = u * u * (3.f - 2.f * u);
     focus = game.tr.pos + V3{0, 2.2f + e * 1.5f, 0};
@@ -463,7 +463,6 @@ void Scene::drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx) {
       break; }
     case PState::StuckBin: P.headCovered = true; P.arms = Arms::Flail; P.legKick = 1.f; P.legAmp = 0; P.lean = std::sin(time * 14.f) * 0.15f; P.roll = std::sin(time * 9.f) * 0.2f; break;
     case PState::Tug: P.arms = Arms::Tug; P.lean = -0.3f; P.legAmp = 0; P.knee = 1.4f; P.mouth = 1.f; P.roll = std::sin(time * 17.f) * 0.08f; P.armPh = time * 10.f; break;
-    case PState::Slurp: { float s = sat(p.stT / 1.2f); P.sx = P.sy = P.sz = 0.25f + 0.75f * s; P.arms = Arms::Flail; P.legKick = 1.f; P.mouth = 1.f; break; }
     case PState::Burn: P.arms = Arms::Flail; P.legAmp = 1.4f; P.legPh = p.walkPh; P.mouth = 1.f; P.panic = 1.f; P.lean = 0.3f; P.soot = std::max(P.soot, 0.4f); break;
     case PState::Fly: case PState::Catapult: P.arms = Arms::Flail; P.legKick = 0.5f; P.legAmp = 0; P.lean = time * 11.f; P.mouth = 0.9f; P.root = Xf::T(p.pos.x, p.pos.y + 0.6f, p.pos.z) * Xf::RY(p.visYaw); break;
     case PState::Nap: P.root = Xf::T(p.pos.x, p.pos.y + 0.3f, p.pos.z) * Xf::RY(p.visYaw) * Xf::RX(-PI_F * 0.5f); P.blink = 1.f; P.arms = Arms::Hang; P.legAmp = 0.f; P.lean = 0; P.hasLook = false; break;
@@ -510,7 +509,6 @@ void Scene::drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx) {
     Color mc = p.ctl == Ctl::Buddy ? C(120, 235, 200) : kPaints[p.col % PAINT_COUNT].c;
     float bob = std::sin(time * 4.f + idx) * 0.08f;
     float hy = (p.st == PState::Tumble && p.stT > 0.5f) ? 1.2f : rig.headY + rig.headRy + 0.55f;
-    if (p.st == PState::Slurp) hy = 0.5f;
     if (p.st == PState::Swim) hy = game.plc.beach.dolphin[idx & 1].state == 2 ? hy : 1.25f; else hy -= p.sink;
     g_.add(P_CONE, Xf::T(p.pos.x, p.pos.y + hy + bob, p.pos.z) * Xf::RX(PI_F) * Xf::S(0.28f, 0.4f, 0.28f), mc, Mode::Toon);
   }

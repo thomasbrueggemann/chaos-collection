@@ -41,12 +41,11 @@ void Game::launchPlayer(Player& p, V3 vel, float stun, bool slapstick, Src w) {
   if (p.held >= 0 && !steadyFeet(p)) { dropsByFall[p.ctl == Ctl::Buddy ? 1 : 0]++; dropHeld(p, true); }
   p.st = PState::Fly; p.stT = 0; p.vel = vel; p.pos.y = std::max(p.pos.y, 0.15f);
   p.squash = -0.5f; p.charging = false;
-  if (p.st == PState::Slurp) return;
   sfx(Sfx::SlideUp, p.pos, 0.8f + p.idx * 0.3f, 0.7f);
 }
 
 void Game::tumble(Player& p, float time, V3 impulse, const char* sound, Src w) {
-  if (p.seat != Seat::None || p.st == PState::Slurp) return;
+  if (p.seat != Seat::None) return;
   if (p.st == PState::Swim) { wobble(p, impulse); return; }   // nobody falls over in the water
   if (zg.on) { p.vel = p.vel + impulse * 0.5f; return; }
   if (!canFall(p)) { noteFall(p, "tumble-blocked", w); wobble(p, impulse); return; }
@@ -603,24 +602,6 @@ void Game::updatePlayer(Player& p, float dt) {
       }
       break;
     }
-    case PState::Slurp: {
-      p.stT -= dt;
-      V3 m = hopperMouth();
-      if (p.stT > 1.1f) { p.pos = Vector3Lerp(p.pos, m, dampT(6.f, dt)); }
-      else p.pos = m;
-      if (p.stT < 1.1f && p.slurpRide == 0) { p.slurpRide = 1; tr.tummy = 1.f; tr.bulge = 1.f; sfx(Sfx::Rumble, tr.pos, 1.2f, 0.9f); }
-      if (p.slurpRide == 1 && rng.chance(dt * 6)) { tr.tummy = 1.f; if (rng.chance(0.3f)) sfx(Sfx::Squeak, tr.pos, 1.5f + rng.f(), 0.5f); }
-      if (p.stT <= 0) {
-        p.slurpRide = 0;
-        p.st = PState::Fly; p.vel = rotY(v3(rng.range(-3.f, 3.f), 9.f, -6.f), tr.yaw); p.peel = 4.f; p.pos = m;
-        sfx(Sfx::Spit, tr.pos, 1.f, 1.f); sfx(Sfx::BurpBig, tr.pos, 1.3f, 0.8f);
-        pop("PTOOOEY!", m + v3(0, 2.2f, 0), Color{255, 170, 230, 255}, 1.4f);
-        fx(FxKind::Goo, m, 14);
-        p.squash = -0.5f;
-        beat(12);
-      }
-      break;
-    }
     case PState::Burn: {
       p.stT -= dt;
       if (steadyFeet(p)) {
@@ -694,7 +675,7 @@ void Game::updatePlayer(Player& p, float dt) {
     if (p.sink > SWIM_IN && !zg.on && p.pos.y <= 0.01f && (p.st == PState::Walk || p.st == PState::Dive || p.st == PState::Tumble || p.st == PState::Burn)) beachEnterSea(*this, p, p.st == PState::Walk ? 0.35f : 0.8f);
   }
 
-  if (p.st != PState::Cab && p.st != PState::Slurp && p.st != PState::Catapult) {
+  if (p.st != PState::Cab && p.st != PState::Catapult) {
     // collisions with the world
     V3 n;
     if (!(p.st == PState::Fly && p.pos.y > 4.f) && !(zg.on && p.pos.y > 4.5f) && !uprootCollide(p, dt) && world.resolveCircle(p.pos, tune::PLAYER_RADIUS, &n)) {   // (a high arc, e.g. the Flush-O-Pult, flies over the houses)

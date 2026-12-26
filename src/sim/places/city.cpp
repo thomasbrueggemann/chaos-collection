@@ -326,7 +326,7 @@ static void tramStep(Game& g, float dt) {
       p.vel = c.r * (C.dir * C.speed); p.yaw = yawFromDir(c.r.x * C.dir, c.r.z * C.dir);
       continue;
     }
-    if (!p.joined || p.seat != Seat::None || p.st == PState::Cab || p.st == PState::Fly || p.st == PState::Slurp || p.st == PState::Catapult || p.pos.y > 1.3f || !low) continue;
+    if (!p.joined || p.seat != Seat::None || p.st == PState::Cab || p.st == PState::Fly || p.st == PState::Catapult || p.pos.y > 1.3f || !low) continue;
     if (g.carryingBig(p) || g.pullingBig(p)) continue;
     float a, u; cityLocal(c, p.pos, a, u);
     const float ahead = C.dir * u - nf;   // + in front of the nose

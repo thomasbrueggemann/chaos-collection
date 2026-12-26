@@ -561,7 +561,7 @@ static void tideUpdate(Game& g, float dt) {
   // ---- walkers: one shove per wave, a gentle drift, and out goes any fire ----
   for (Player& p : g.pl) {
     if (!p.joined || p.seat != Seat::None || p.pos.y > 0.5f) continue;
-    if (p.st == PState::Cab || p.st == PState::Slurp || p.st == PState::Catapult || p.st == PState::Fly) continue;
+    if (p.st == PState::Cab || p.st == PState::Catapult || p.st == PState::Fly) continue;
     float s; float L = beachSeaLat(g, p.pos, &s);
     if (s < b.s0 - 1.f || s > b.s1 + 1.f) continue;
     float f = beachFront(g, s);

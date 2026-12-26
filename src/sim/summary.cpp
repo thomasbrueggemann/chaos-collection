@@ -34,7 +34,7 @@ std::string summaryJson(const Game& g, const char* mode, float wall) {
   for (int i = 0; i < EVENT_TYPES; i++) if (g.eventCount[i]) j.val(eventName(i), g.eventCount[i]);
   j.closeObj();
   j.obj("stats");
-  j.val("fires", g.st.fires); j.val("tumbles", g.st.tumbles); j.val("bin_heads", g.st.binHeads); j.val("slurps", g.st.slurps);
+  j.val("fires", g.st.fires); j.val("tumbles", g.st.tumbles); j.val("bin_heads", g.st.binHeads);
   j.val("complaints", g.st.complaints); j.val("explosions_averted", g.st.explosionsAverted); j.val("perfect_crushes", g.st.perfectCrushes);
   j.val("catapults", g.st.catapults); j.val("extinguished", g.st.extinguished); j.val("honks", g.st.honks); j.val("farts", g.st.farts);
   j.val("truck_bumps", g.st.truckBumps); j.val("bonks", g.st.bonks);
@@ -47,7 +47,7 @@ std::string summaryJson(const Game& g, const char* mode, float wall) {
   j.val("max_busy_s", g.maxRageBusy);
   j.closeObj();
   {
-    static const char* ps[] = {"walk", "dive", "tumble", "stuck_bin", "slurp", "burn", "fly", "cab", "nap", "catapult", "swat", "tug", "swim"};
+    static const char* ps[] = {"walk", "dive", "tumble", "stuck_bin", "burn", "fly", "cab", "nap", "catapult", "swat", "tug", "swim"};
     j.obj("falls");
     for (int c = 0; c < 2; c++) {
       j.obj(c == 0 ? "player" : "buddy");

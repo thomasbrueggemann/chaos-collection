@@ -145,7 +145,7 @@ void Game::goalsKickLand() {
   say(100, "I SAW MY WHOLE LIFE. IT WAS MOSTLY BINS.", 3.4f, true);
   // the crew on foot far down the street drops back in from above, behind the truck (a flush-o-pult from inside a yard can get stuck behind a house)
   for (Player& p : pl) {
-    if (!p.joined || p.seat != Seat::None || p.st == PState::Cab || p.st == PState::Slurp || p.st == PState::Catapult || distXZ(p.pos, T.pos) < 30.f) continue;
+    if (!p.joined || p.seat != Seat::None || p.st == PState::Cab || p.st == PState::Catapult || distXZ(p.pos, T.pos) < 30.f) continue;
     if (p.held >= 0) dropHeld(p, true);
     if (up.thing[p.idx] >= 0) uprootDrop(p);
     p.pos = toWorld(v3(p.idx == 0 ? -1.6f : 1.6f, 14.f, -7.5f), T.pos, T.yaw); p.vel = v3(0, -3.f, 0); p.st = PState::Fly; p.stT = 0; p.catchupT = 0;

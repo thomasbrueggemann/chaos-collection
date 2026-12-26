@@ -186,7 +186,7 @@ void Game::updateZones(float dt) {
 static void bumpThings(Game& g, Big& b, float power, bool soft) {
   Player* hurt = nullptr; (void)hurt;
   for (Player& p : g.pl) {
-    if (!p.joined || p.seat != Seat::None || p.st == PState::Slurp || p.st == PState::Cab) continue;
+    if (!p.joined || p.seat != Seat::None || p.st == PState::Cab) continue;
     float d = distXZ(p.pos, b.pos);
     if (d < b.r + 0.6f && p.pos.y < b.h && b.hitCd[p.idx] <= 0 && p.st != PState::Fly) {
       V3 n = d > 0.01f ? normXZ(p.pos - b.pos) : v3(1, 0, 0);
@@ -389,7 +389,7 @@ void Game::updateBigs(float dt) {
       case BigKind::Scoop: {
         b.vel.y -= gravity() * dt; b.pos = b.pos + b.vel * dt; b.yaw += dt * 6.f; b.t += 0;
         bool hit = false; V3 at = b.pos;
-        for (Player& p : pl) if (p.joined && p.seat == Seat::None && p.st != PState::Slurp && distXZ(p.pos, b.pos) < 1.0f && b.pos.y < 2.6f) {
+        for (Player& p : pl) if (p.joined && p.seat == Seat::None && distXZ(p.pos, b.pos) < 1.0f && b.pos.y < 2.6f) {
           hit = true; Event e; e.k = EvKind::Splat; e.a = p.idx; e.f = 1.3f; events.push_back(e);
           pop("SPLAT! (ice cream)", p.pos + v3(0, 2.8f, 0), Color{255, 180, 220, 255}, 1.2f); sfx(Sfx::Splat, p.pos, 1.f, 1.f); fx(FxKind::Goo, p.pos + v3(0, 1.3f, 0), 40, v3(0, 4, 0), Color{255, 170, 215, 255}, 1.5f); p.squash = 0.5f; p.flinch = 0.6f;
           if (p.st == PState::Walk) { p.vel = p.vel * 0.3f; tumble(p, 0.55f, normXZ(p.pos - b.pos) * 2.f); }

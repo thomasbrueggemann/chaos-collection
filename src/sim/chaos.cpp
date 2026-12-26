@@ -10,7 +10,7 @@ const char* eventName(int t) { return (t >= 0 && t < EVENT_TYPES) ? kEventNames[
 static Player* nearestWalker(Game& g, V3 p, bool skipGus) {
   Player* best = nullptr; float bd = 1e9f;
   for (Player& q : g.pl) {
-    if (!q.joined || q.seat != Seat::None || q.st == PState::Slurp || q.st == PState::Catapult) continue;
+    if (!q.joined || q.seat != Seat::None || q.st == PState::Catapult) continue;
     if (skipGus && q.ch == 4) continue;
     float d = distXZ(q.pos, p);
     if (d < bd) { bd = d; best = &q; }
