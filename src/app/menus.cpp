@@ -1290,6 +1290,24 @@ void App::sceneSetup() {
     sceneT0 = game.t;
     return;
   }
+  // ---- zero gravity (--shift N): CC_ZG=button shows the DO NOT PRESS button with player 1 beside it, else gravity is already off ----
+  if (sc == "zerog") {
+    args.zerog = true; startShift(args.shift); game.cfg.chaos = 0.f; game.cfg.steal = 0.f;
+    for (float t = 0; t < 400.f && !game.zg.shown; t += tune::SIM_DT) { game.step(tune::SIM_DT); game.events.clear(); }
+    Player& p = game.pl[0]; game.dropHeld(p, true); game.pl[1].ctl = Ctl::Idle; game.dropHeld(game.pl[1], true);
+    p.st = PState::Walk; p.ctl = Ctl::Human; p.seat = Seat::None;
+    p.pos = game.zg.button + normXZ(game.tr.pos - game.zg.button) * 3.f; p.pos.y = 0; p.vel = v3();
+    p.yaw = p.visYaw = p.camYaw = yawFromDir(game.zg.button.x - p.pos.x, game.zg.button.z - p.pos.z);
+    if (!(std::getenv("CC_ZG") && std::string(std::getenv("CC_ZG")) == "button")) {
+      zgStart(game, 0);
+      p.camYaw = yawFromDir(game.zg.back.x - p.pos.x, game.zg.back.z - p.pos.z);
+      if (std::getenv("CC_ZG") && std::string(std::getenv("CC_ZG")) == "away") p.camYaw += PI_F;      // the arrow to the green button
+      if (std::getenv("CC_ZG") && std::string(std::getenv("CC_ZG")) == "split") { Player& q = game.pl[1]; q.ctl = Ctl::Human; q.seat = Seat::None; q.st = PState::Walk; q.pos = game.zg.back + v3(9.f, -3.f, 4.f); q.camYaw = q.yaw = p.camYaw; }
+      scriptIn = [this](int i) { PadFrame f; const float t = game.t - sceneT0; if (i == 0 && t > 0.6f && t < 2.4f) { f.z = true; f.sy = 0.5f; } return f; };
+    }
+    sceneT0 = game.t;
+    return;
+  }
   // ---- the family under a lifted house: CC_FAMILY = first scene (0..6), CC_RAIN=1 for umbrellas; houses next to each other show the next scenes ----
   if (sc == "family") {
     startShift(args.shift); game.cfg.chaos = 0.f; game.cfg.steal = 0.f;

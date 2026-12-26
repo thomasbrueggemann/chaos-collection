@@ -2,6 +2,7 @@
 // Buildings and fixed scenery: farm_art.cpp.
 #include "render/place_props.hpp"
 #include "render/places/farm_art.hpp"
+#include "render/zerog_props.hpp"
 
 namespace cc {
 
@@ -213,8 +214,8 @@ void drawFarmWorld(DrawCtx& c, const Game& g, const Mood& md) {
     c.g.add(P_DISC, f * Xf::T(0, 0, 0.07f) * Xf::S(0.2f, 1, 0.3f), C(60, 40, 25), Mode::Shadow, 0.75f * a);
     c.g.add(P_DISC, f * Xf::T(0, 0, -0.16f) * Xf::S(0.16f, 1, 0.16f), C(60, 40, 25), Mode::Shadow, 0.75f * a);
   }
-  for (const Cow& w : F.cows) if (distXZ(w.pos, c.cam) < 85.f) drawCow(c, w);
-  for (const Chicken& h : F.hens) if (distXZ(h.pos, c.cam) < 55.f) drawHen(c, h);
+  for (size_t i = 0; i < F.cows.size(); i++) if (distXZ(F.cows[i].pos, c.cam) < 85.f) { Floating up(c, g, 11000u + (uint32_t)i, F.cows[i].pos + V3{0, 1.f, 0}, 1.f, 3.5f, 0.6f, 2.f); drawCow(c, F.cows[i]); }
+  for (size_t i = 0; i < F.hens.size(); i++) if (distXZ(F.hens[i].pos, c.cam) < 55.f) { Floating up(c, g, 12000u + (uint32_t)i, F.hens[i].pos + V3{0, 0.3f, 0}, 0.8f, 3.f, 0.9f, 0.7f); drawHen(c, F.hens[i]); }
 }
 
 void FarmLights(const Game& g, V3 focus, float time, const LightAdd& add) {

@@ -104,6 +104,10 @@ the pause menu).
 - **Secrets.** Lift sheds, cars, trees, bushes, lamps and signs: 27 small scenes hide there, 10 more surprises live in the street, different every time.
   SECRETS in the title menu is the book of what you have found.
 
+## A secret
+
+Now and then a purple button turns up beside a stop. It says DO NOT PRESS. `--zerog` makes sure it is there.
+
 ## Sudden mini games
 
 Up to three times in a shift the street holds its breath and everybody competes for half a minute: the crew against each other, against GARY and
@@ -234,6 +238,7 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --hidpi / --no-hidpi             native Retina rendering (default on for the live window)
   --bots [--bot-seconds N]         windowed: let scripted bots play (and exit after N seconds)
   --mini 0..4                      a shift that soon turns into this mini game; --minis: mini games in --bots and --headless runs as well
+  --zerog                          this shift surely hides the secret button (see A secret)
   --phone-fake                     a pretend phone: P connects, picks up and hangs up, 1 2 3 decide, 4 5 6 7 are the gadgets. With --bots or --headless the
                                    answers come by themselves (seeded); without it headless runs have no calls
   --bench SECONDS                  plays --scene from a fixed seed in a hidden window and prints the time per picture and the longest ones;

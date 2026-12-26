@@ -34,6 +34,7 @@ void Game::wobble(Player& p, V3 impulse) {
 void Game::launchPlayer(Player& p, V3 vel, float stun, bool slapstick, Src w) {
   if (p.seat != Seat::None) return;
   if (p.st == PState::Swim) { wobble(p, vel); return; }
+  if (zg.on) { p.vel = p.vel + vel * 0.4f; return; }      // nobody falls over with no down to fall to
   if (!canFall(p)) { noteFall(p, "launch-blocked", w); wobble(p, vel); return; }
   noteFall(p, "launch", w);
   if (steadyFeet(p) && !tr.exploded) { p.fallTok = 0.f; p.fallGap = 12.f; }
@@ -47,6 +48,7 @@ void Game::launchPlayer(Player& p, V3 vel, float stun, bool slapstick, Src w) {
 void Game::tumble(Player& p, float time, V3 impulse, const char* sound, Src w) {
   if (p.seat != Seat::None || p.st == PState::Slurp) return;
   if (p.st == PState::Swim) { wobble(p, impulse); return; }   // nobody falls over in the water
+  if (zg.on) { p.vel = p.vel + impulse * 0.5f; return; }
   if (!canFall(p)) { noteFall(p, "tumble-blocked", w); wobble(p, impulse); return; }
   noteFall(p, "tumble", w);
   if (steadyFeet(p) && !tr.exploded && !fallForce && p.st != PState::Fly) { p.fallTok = 0.f; p.fallGap = 12.f; }
@@ -71,6 +73,7 @@ void Game::tumble(Player& p, float time, V3 impulse, const char* sound, Src w) {
 }
 
 void Game::enterTruck(Player& p, Seat s) {
+  if (zg.on) return;
   if (s == Seat::Driver) {
     if (tr.driver >= 0 && tr.driver != p.idx) {
       Player& old = pl[tr.driver];
@@ -171,7 +174,7 @@ int Game::resolveGrabTarget(Player& p, float reach) {
       // heavy and held by someone else alone -> join
       if (!goalsHeavy(it) || it.h2 >= 0 || it.h1 == p.idx) continue;
     }
-    if (it.pos.y > 2.8f) continue;
+    if (std::fabs(it.pos.y - p.pos.y) > 2.8f) continue;
     V3 dl = it.pos - p.pos; dl.y = 0;
     float dist = lenXZ(dl) - d.r * 0.7f;
     if (dist > reach) continue;
@@ -294,6 +297,8 @@ void Game::updatePlayer(Player& p, float dt) {
       float mag = std::min(1.f, std::sqrt(in.sx * in.sx + in.sy * in.sy));
       V3 dir = (cf * in.sy + cr * in.sx);
       if (lenXZ(dir) > 0.01f) dir = normXZ(dir);
+      if (zg.on) zgSwim(*this, p, in.sx, in.sy, in.z, pressed(p, Btn::Z), dt);      // swimming through the air
+      else {
       float spd = tune::WALK_SPEED * cd.speed;
       bool sprint = in.z && mag > 0.4f;
       if (sprint) spd *= tune::SPRINT_MULT;
@@ -344,13 +349,14 @@ void Game::updatePlayer(Player& p, float dt) {
         if (std::fabs(lateral) > 0.55f && in.sy > -0.3f) p.camYaw -= lateral * 0.7f * dt;
         if (p.held < 0 && mag < 0.1f) p.camYaw = lerpAngle(p.camYaw, p.camYaw, 0.f);
       }
+      }
       // footsteps
       // ---- actions ----
       float reach = (p.kid ? tune::GRAB_REACH_KID : tune::GRAB_REACH) * cd.grabMul;
       bool nearHopper = distXZ(p.pos, hopperPos()) < 3.5f;
-      if (farmHands(*this, p)) break;
-      if (uprootInput(p, in, dt)) break;
-      if (pressed(p, Btn::Z) && mag > 0.3f && p.diveCd <= 0) {
+      if (!zg.on && farmHands(*this, p)) break;
+      if (!zg.on && uprootInput(p, in, dt)) break;
+      if (!zg.on && pressed(p, Btn::Z) && mag > 0.3f && p.diveCd <= 0) {
         p.st = PState::Dive; p.stT = tune::DIVE_TIME; p.diveCd = tune::DIVE_COOLDOWN;
         V3 d2 = lenXZ(dir) > 0.01f ? dir : f;
         p.vel = d2 * tune::DIVE_SPEED * cd.speed; p.yaw = yawFromDir(d2.x, d2.z);
@@ -360,7 +366,7 @@ void Game::updatePlayer(Player& p, float dt) {
         if (p.held >= 0) { dropHeld(p, false); }
         break;
       }
-      secretsUse(*this, p);
+      if (!zg.on) secretsUse(*this, p);
       if (pressed(p, Btn::A)) {
         if (p.held >= 0) {
           Item& it = items[p.held];
@@ -685,13 +691,13 @@ void Game::updatePlayer(Player& p, float dt) {
   p.splashCd = std::max(0.f, p.splashCd - dt);
   if (world.seaSide) {
     p.sink = p.seat == Seat::None && p.pos.y < 0.3f ? beachSink(*this, p.pos) : 0.f;
-    if (p.sink > SWIM_IN && p.pos.y <= 0.01f && (p.st == PState::Walk || p.st == PState::Dive || p.st == PState::Tumble || p.st == PState::Burn)) beachEnterSea(*this, p, p.st == PState::Walk ? 0.35f : 0.8f);
+    if (p.sink > SWIM_IN && !zg.on && p.pos.y <= 0.01f && (p.st == PState::Walk || p.st == PState::Dive || p.st == PState::Tumble || p.st == PState::Burn)) beachEnterSea(*this, p, p.st == PState::Walk ? 0.35f : 0.8f);
   }
 
   if (p.st != PState::Cab && p.st != PState::Slurp && p.st != PState::Catapult) {
     // collisions with the world
     V3 n;
-    if (!(p.st == PState::Fly && p.pos.y > 4.f) && !uprootCollide(p, dt) && world.resolveCircle(p.pos, tune::PLAYER_RADIUS, &n)) {   // (a high arc, e.g. the Flush-O-Pult, flies over the houses)
+    if (!(p.st == PState::Fly && p.pos.y > 4.f) && !(zg.on && p.pos.y > 4.5f) && !uprootCollide(p, dt) && world.resolveCircle(p.pos, tune::PLAYER_RADIUS, &n)) {   // (a high arc, e.g. the Flush-O-Pult, flies over the houses)
       float vn = p.vel.x * n.x + p.vel.z * n.z;
       if (vn < 0) { p.vel.x -= vn * n.x; p.vel.z -= vn * n.z; }
     }
@@ -763,6 +769,13 @@ void Game::computePrompts(Player& p) {
   p.nPrompts = 0;
   p.hintItem = -1;
   auto add = [&](Btn b, Ico i) { if (p.nPrompts < 4) p.prompts[p.nPrompts++] = PromptSlot{b, i}; };
+  if (zg.on) {
+    add(Btn::Z, Ico::Stroke);
+    if (p.held >= 0) { add(Btn::A, distXZ(p.pos, hopperPos()) < 3.5f ? Ico::Feed : Ico::Drop); add(Btn::B, Ico::Throw); }
+    else add(Btn::A, Ico::Hand);
+    return;
+  }
+  if (zg.shown && p.st == PState::Walk && distXZ(p.pos, zg.button) < 1.9f) { add(Btn::A, Ico::Hand); return; }
   if (p.ctl == Ctl::Buddy || p.ctl == Ctl::Away) return;
   if (p.st == PState::StuckBin || p.st == PState::Tug) { add(Btn::A, Ico::Pull); return; }
   if (p.st == PState::Cab) {

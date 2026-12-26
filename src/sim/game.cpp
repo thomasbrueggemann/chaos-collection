@@ -114,7 +114,7 @@ int Game::nearestItem(V3 p, float reach, int self, bool grabbable) const {
     if (grabbable && (it.st == IState::Held || it.st == IState::Stolen)) continue;
     if (grabbable && (itemDef(it.id).flags & F_SOLID) && false) continue;
     float d = dist2XZ(it.pos, p) - sqr(itemDef(it.id).r * 0.6f);
-    if (it.pos.y > 3.5f) continue;
+    if (std::fabs(it.pos.y - (zg.on ? p.y : 0.f)) > 3.5f) continue;
     if (d < bd) { bd = d; best = i; }
   }
   return best;
@@ -145,7 +145,7 @@ void Game::complain(int lot, const char* at, V3 where, const Item* item) {
 
 // ---------------------------------------------------------------- stability
 void Game::hurtTruck(float amt, const char* why, V3 at, bool silent) {
-  if (tr.exploded || cfg.practice) return;
+  if (tr.exploded || cfg.practice || zg.on) return;
   float perk = 1.f;
   if (tr.perk == (int)Perk::PaddedBumper && why && std::string(why) == "bump") perk = 0.55f;
   float a = amt * damageMul() * perk;
@@ -473,6 +473,7 @@ void Game::feedItem(int idx, int by) {
     pop(n > 1 ? "TRICK SHOT! BOING x" + std::to_string(n) : "TRICK SHOT!", mouth + v3(0, 3.8f, 0), Color{255, 160, 255, 255}, 1.4f);
     sfx(Sfx::Cheer, mouth, 1.2f, 0.7f); fx(FxKind::Star, mouth + v3(0, 1.5f, 0), 14, v3(0, 3, 0));
   }
+  if (zg.on) { bonus += 10; pop("SPACE SNACK!", mouth + v3(0, 3.6f, 0), Color{205, 130, 255, 255}, 1.2f); }
   if (it.h2 >= 0 || (d.flags & F_HEAVY)) { st.heavyTeam++; bonus += (it.h2 >= 0 ? 12 : 4); }
   comboT = 5.f; combo++;
   if (combo >= 3) { bonus += combo; pop("COMBO x" + std::to_string(combo), mouth + v3(0, 3.f, 0), Color{255, 140, 255, 255}, 1.1f); }
@@ -754,26 +755,22 @@ void Game::step(float dt) {
     return;
   }
   runAI(dt);
+  zgUpdate(*this, dt);
   updatePlayers(dt);
   updateTruck(dt);
   updateItems(dt);
   updateUproot(dt);
-  secretsUpdate(*this, dt);
-  wondersUpdate(*this, dt);
+  const bool floating = zg.on;      // zero gravity: the street holds still and watches, only the floating goes on
+  if (!floating) { secretsUpdate(*this, dt); wondersUpdate(*this, dt); }
   updateHopper(dt);
   updateFire(dt);
-  updateChaos(dt);
-  updateSetPieces(dt);
-  updateActors(dt);
+  if (!floating) { updateChaos(dt); updateSetPieces(dt); updateActors(dt); }
   placeUpdate(dt);
-  updateResidents(dt);
-  updateRage(dt);
-  updateCatchup(dt);
-  updateStability(dt);
+  if (!floating) { updateResidents(dt); updateRage(dt); updateCatchup(dt); updateStability(dt); }
   stabMin = std::min(stabMin, tr.stab);
   updateClear(dt);
   updateComedy(dt);
-  goalsUpdate(dt);
+  if (!floating) goalsUpdate(dt);
   updateBubbles(dt);
   if (phone.on || phone.any) phoneUpdate(dt);
   gadgetsUpdate(*this, dt);

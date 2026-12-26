@@ -117,7 +117,7 @@ void drawShared(const Game& g, Rectangle full, const HudLayout& L, float time) {
   if (L.gary.width > 0) {
     Rectangle gr = L.gary;
     float cx = gr.x + gr.width / 2;
-    if (g.tr.ap == Ap::Park && g.tr.countdown > 0) {
+    if (g.tr.ap == Ap::Park && g.tr.countdown > 0 && !g.zg.on) {
       float f = g.tr.waitTotal > 0 ? clampf(g.tr.countdown / g.tr.waitTotal, 0.f, 1.f) : 0.f;
       float r = 30 * S, x = gr.x + r + 8 * S, y = gr.y + gr.height / 2;
       panel(gr, C(40, 55, 85, 235), 0.5f, C(20, 15, 40), 3.f);

@@ -14,6 +14,7 @@
 #include "sim/tips.hpp"
 #include "sim/uproot.hpp"
 #include "sim/world.hpp"
+#include "sim/zerog.hpp"
 #include <array>
 #include <deque>
 #include <map>
@@ -296,6 +297,7 @@ struct GameCfg {
   int night = 0;          // 0 a normal shift, n = the n-th night shift (endless extra shifts after the third)
   int startLevel = 1;     // chaos level the shift starts at
   bool minis = false;     // sudden mini games: only the app turns them on, tests and headless runs do without unless asked
+  bool zeroG = false;     // this shift hides the DO NOT PRESS button (zerog.hpp): the app decides, rarely
 };
 
 struct Stats {
@@ -424,7 +426,7 @@ struct Game {
   int spStats[8]{}; std::vector<std::pair<float, int>> spLog;   // (time, SpKind) of every set piece that started
   float burpWarn = 0;
   bool setPieceActive() const { return sp.k != SpKind::None; }
-  float gravity() const { return 22.f * gravScale; }
+  float gravity() const { return zg.on ? 0.f : 22.f * gravScale; }
   float slipAt(V3 p) const;            // 0 normal grip .. 1 ice
   void updateSetPieces(float dt);
   void startSetPiece(SpKind k);
@@ -459,6 +461,7 @@ struct Game {
   bool placeYard(int lot); void placeEventWeights(float* w) const; bool placeYardItem(Rng& r, ItemId& out) const; float placeSetPieceMul(int kind) const;
 
   // ---- goals (goals.cpp): hungry dump gate, chaos levels, crew jobs, shift twists ----
+  ZeroG zg;                                            // the secret zero gravity mode (zerog.cpp)
   Goals goals;
   GadgetSim gadgets;        // gadgets.cpp: what the connected phone does in the street
   MiniGame mini;            // minigame.cpp: the street stands still while one is on

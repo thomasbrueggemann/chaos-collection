@@ -272,3 +272,14 @@ them in the garbage truck too, for extra sillyness"
   house keeps its lights on, curtains twitch, someone waves from the window. The truck opens its mouth absurdly wide, gulps, bulges in the shape of
   the thing, burps out a door, a roof tile or a bird's nest. The place stays empty; residents react funny, nobody is hurt, they settle in a tent.
   Big things are worth a lot but fill the truck fast; a house is the highlight of a shift, not routine.
+
+## Zero gravity (added by the user: "a secret zero gravity mode where everything is flying around and it gets super chaotic")
+- **Secret and rare**: one shift in four or so (never two running) a purple button, DO NOT PRESS, turns up on the pavement by a stop. Nobody has to press
+  it. It comes to at most three stops and works once a shift. The robot buddy never presses it.
+- **Everything floats**: houses, trees, scenery, the truck, neighbours, animals and all loose things. GARY does not drive, nothing hurts the truck, no
+  hunger, no phone calls, set pieces or mini games. Nobody can fall over.
+- **Swimming**: stick to paddle, hold the sprint button to go up, tap it for a stroke, let go to drift down. Grab and throw work as always; a thrown thing
+  sails straight, and in the hopper it is a SPACE SNACK. About every ten seconds a great WHOOSH shuffles everything.
+- **The way back**: a green button hangs over the street, with a beam and an arrow to it. It does nothing for the first 8 s; after 75 s GARY does it himself.
+- Preview: `--scene zerog` (`CC_ZG=button|away`), quick test: `chaos_tests --zerog`.
+

@@ -1,6 +1,7 @@
 #include <thread>
 #include "ui/tips_hud.hpp"
 #include "ui/mini_hud.hpp"
+#include "ui/zerog_hud.hpp"
 #include "app/app.hpp"
 #include "app/guide.hpp"
 #include "app/window.hpp"
@@ -301,6 +302,9 @@ void App::startShift(int shift) {
   else if (!staged && sessShifts == 0 && gc.night == 0) gc.twist = (int)Twist::Boing;
   else if (sessShifts >= 1 || gc.night > 0) { do gc.twist = (int)(GetRandomValue(0, TWIST_COUNT - 1)); while (gc.twist == lastTwist); }
   lastTwist = gc.twist; sessShifts++;
+  // the secret: one shift in four or so hides the DO NOT PRESS button, never two shifts running; --zerog makes sure of it
+  gc.zeroG = args.zerog || (!staged && !lastZeroG && GetRandomValue(0, 3) == 0);
+  lastZeroG = gc.zeroG;
   std::array<Player, 2> ps = crewFromSlots();
   game = Game{};
   game.init(gc, ps);
@@ -581,6 +585,7 @@ void App::drawPlayInner(float dt) {
     if (hudOff) continue;
     ui::drawView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     ui::drawClearView(*scene, game, r, viewPl[v], cam, timeS, hudL);
+    ui::drawZeroGView(*scene, game, r, viewPl[v], cam, timeS, hudL);
     rlDrawRenderBatchActive(); gpuMark("hud");
     g_prof.v[4] += nowMs() - q1;
   }
@@ -593,6 +598,7 @@ void App::drawPlayInner(float dt) {
   ui::drawBanner(game, Rectangle{0, 0, (float)W, (float)H}, timeS, n == 1 && buddyMode);
   ui::drawSecretCard(game, Rectangle{0, 0, (float)W, (float)H}, timeS);
   ui::drawGoalsHud(game, Rectangle{0, 0, (float)W, (float)H}, hudL, timeS);
+  ui::drawZeroGShared(game, Rectangle{0, 0, (float)W, (float)H}, timeS, hudL);
   ui::drawClearShared(game, Rectangle{0, 0, (float)W, (float)H}, hudL, timeS);
   if (!paused) drawFirstHints();
   if (toastT > 0) ui::text(toast, W / 2.f, H - 90.f, 30.f, WHITE, ui::Center);

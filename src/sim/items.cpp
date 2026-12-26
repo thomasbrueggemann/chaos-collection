@@ -259,7 +259,7 @@ void Game::updateItems(float dt) {
       continue;
     }
     // ---- free body ----
-    bool asleep = it.st == IState::Rest && lenXZ(it.vel) < 0.05f && it.pos.y <= 0.001f && std::fabs(it.vel.y) < 0.05f && it.spinP == 0 && it.spinR == 0;
+    bool asleep = it.st == IState::Rest && lenXZ(it.vel) < 0.05f && it.pos.y <= 0.001f && std::fabs(it.vel.y) < 0.05f && it.spinP == 0 && it.spinR == 0 && !zg.on;
     bool lightWind = (d.flags & F_LIGHT) && wmag > 3.f;
     if (asleep && !lightWind) {
       // still check the truck rolling over it
@@ -269,6 +269,7 @@ void Game::updateItems(float dt) {
     if (lightWind) { it.vel.x += windX * 0.5f * dt; it.vel.z += windZ * 0.5f * dt; if (wmag > 8.f && it.id == ItemId::Umbrella) it.vel.y += 14.f * dt; it.st = IState::Fly; }
     if ((d.flags & F_BIN) && wmag > 9.f && rng.chance(dt * 0.4f)) { it.vel.x += windX * 0.4f; it.vel.z += windZ * 0.4f; it.st = IState::Fly; }
     const bool boing = goals.twist == (int)Twist::Boing;      // BOING DAY: rubber everything
+    if (zg.on) zgItem(*this, it, i, dt);
     it.vel.y -= G * dt;
     it.pos = it.pos + it.vel * dt;
     if (it.vel.y != 0 || it.pos.y > 0) it.airT += dt;
@@ -371,7 +372,7 @@ void Game::updateItems(float dt) {
         else if (it.airT > 2.5f && onGround) { it.forceFeed = false; }
         // Fly past: feeding window by horizontal proximity to the hopper itself
         if (!eat && distXZ(it.pos, hopperPos()) < 1.9f && it.pos.y < 3.6f && it.vel.y < 1.f) eat = true;
-      } else if (!(d.flags & F_TOOL) && it.life > 0.8f && lenXZ(it.vel) > 1.2f && distXZ(it.pos, hopperPos()) < (goals.twist == (int)Twist::Boing && it.thrownBy >= 0 && it.bounces > 0 ? 2.7f : 1.7f) && it.pos.y < 3.4f && !it.junk) {
+      } else if (!(d.flags & F_TOOL) && (!zg.on || it.thrownBy >= 0) && it.life > 0.8f && lenXZ(it.vel) > 1.2f && distXZ(it.pos, hopperPos()) < (zg.on || (goals.twist == (int)Twist::Boing && it.thrownBy >= 0 && it.bounces > 0) ? 2.7f : 1.7f) && it.pos.y < 3.4f && !it.junk) {
         eat = true;
       }
       if (eat && it.id != ItemId::BinEmpty) { feedItem(i, it.thrownBy); continue; }

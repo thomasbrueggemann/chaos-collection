@@ -5,6 +5,7 @@
 #include "render/uproot_props.hpp"
 #include "render/secrets_props.hpp"
 #include "render/wonders_props.hpp"
+#include "render/zerog_props.hpp"
 #include "render/phone_fx.hpp"
 #include "core/prof.hpp"
 #include <chrono>
@@ -483,6 +484,12 @@ void Scene::drawPlayer(DrawCtx& c, const Game& game, const Player& p, int idx) {
       break; }
     default: break;
   }
+  if (game.zg.on && p.st == PState::Walk) {      // swimming through the air: tipped forward, kicking, arms going round
+    const float go = sat(p.speedVis / 3.f);
+    P.root = Xf::T(p.pos.x, p.pos.y + std::sin(time * 2.1f + idx) * 0.08f, p.pos.z) * Xf::RY(p.visYaw) * Xf::T(0, 0.9f, 0) * Xf::RX(0.25f + 0.85f * go) * Xf::RZ(std::sin(p.walkPh) * 0.18f) * Xf::T(0, -0.9f, 0);
+    P.lean = -0.2f * go; P.legAmp = 0.7f; P.legPh = p.walkPh * 3.f; P.knee = 0.5f; P.arms = p.swing > 0 ? Arms::Slap : (p.held >= 0 ? Arms::Carry : (go > 0.25f ? Arms::Swim : Arms::Spread)); P.armPh = p.walkPh;
+    P.mouth = 0.6f; P.smile = 1.f; P.shadowScale = 0.5f;
+  }
   if (p.st == PState::Walk && p.kid) { /* kid mode: a little halo-star pip drawn below */ }
   const PhoneSim& ps = game.phone;
   if (ps.hat != Hat::None) { P.hat = ps.hat; P.hatPop = sat((game.t - ps.hatT - 0.1f * idx) * 2.5f); P.hatCol = ps.hat == Hat::Moustache ? C(74, 44, 30) : kPaints[p.col % PAINT_COUNT].c; }
@@ -726,8 +733,10 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   if (!hid("sky")) drawSky(game, cam, c);
   if (!hid("ground")) { drawLawnDetail(c, game.world, m, g_.quality.tufts); drawStreetDetail(c, game.world, m); }
   // houses and props
-  if (!hid("houses")) for (size_t i = 0; i < game.world.lots.size(); i++) { const Lot& l = game.world.lots[i]; if (!l.gone && distXZ(l.center, cp) < 100.f) { wonderHouse(c, game, (int)i, true); drawHouse(c, l, (int)i, m); wonderHouse(c, game, (int)i, false); } }
-  if (!hid("props")) for (const Prop& p : game.world.props) { if (p.gone || (mini && miniHides(game, p.pos))) continue; float d = distXZ(p.pos, cp); if (d < (p.kind == PropKind::DumpHill || p.kind == PropKind::Gate ? 220.f : 85.f)) { secWiggle(c, game, p, true); wonderProp(c, game, p, true); drawProp(c, p, m); secWiggle(c, game, p, false); } }
+  if (!hid("houses")) for (size_t i = 0; i < game.world.lots.size(); i++) { const Lot& l = game.world.lots[i]; if (!l.gone && distXZ(l.center, cp) < 100.f) { wonderHouse(c, game, (int)i, true); { Floating up(c, game, 1000u + (uint32_t)i, l.center, 0.5f, 1.6f, 0.035f, std::max(l.hw, l.hd) * 2.f); drawHouse(c, l, (int)i, m); } wonderHouse(c, game, (int)i, false); } }
+  if (!hid("props")) for (const Prop& p : game.world.props) { if (p.gone || (mini && miniHides(game, p.pos))) continue; float d = distXZ(p.pos, cp); if (d < (p.kind == PropKind::DumpHill || p.kind == PropKind::Gate ? 220.f : 85.f)) { secWiggle(c, game, p, true); wonderProp(c, game, p, true); { const bool fixed = p.kind == PropKind::DumpHill || p.kind == PropKind::Gate || p.kind == PropKind::Puddle || p.kind == PropKind::Pier;
+          const bool tall = p.kind == PropKind::Tree || p.kind == PropKind::Pine || p.kind == PropKind::SnowPine || p.kind == PropKind::Palm || p.kind == PropKind::Windmill || p.kind == PropKind::Silo;      // the big ones only hop: higher and they fill the picture
+          Floating up(c, game, fixed ? 0u : (uint32_t)(&p - game.world.props.data()), p.pos, fixed ? 0.f : (tall ? 0.4f : 0.7f), fixed ? 0.f : (tall ? 1.4f : 4.f), fixed ? 0.f : (tall ? 0.12f : 0.4f), fixed ? 0.f : 1.4f); drawProp(c, p, m); } secWiggle(c, game, p, false); } }
   // decals
   if (!hid("decals")) for (const Decal& d : decals) {
     float a = sat(d.life / 4.f);
@@ -746,13 +755,13 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
       drawPreciousMarker(c, it.pos, itemDef(it.id).h * it.scale, (float)i);
   }
   // truck
-  if (!hid("truck") && !game.mini.race()) drawTruck(c, game, game.tr);
+  if (!hid("truck") && !game.mini.race()) { Floating up(c, game, 5000u, game.tr.pos, 0.9f, 1.5f, 0.06f, 7.f); drawTruck(c, game, game.tr); }
   drawEffects(c, game);
   // crew, residents, actors
   drawGadgets(c, game);
   if (mini) drawMini(c, game);      // the crew is busy: nobody stands in the street
   if (!hid("players") && !mini) for (int i = 0; i < 2; i++) drawPlayer(c, game, game.pl[i], i);
-  for (size_t i = 0; i < game.res.size(); i++) if (distXZ(game.res[i].pos, cp) < 75.f && !(mini && miniHides(game, game.res[i].pos))) drawResident(c, game, game.res[i], (int)i);
+  for (size_t i = 0; i < game.res.size(); i++) if (distXZ(game.res[i].pos, cp) < 75.f && !(mini && miniHides(game, game.res[i].pos))) { Floating up(c, game, 7000u + (uint32_t)i, game.res[i].pos + V3{0, 1.f, 0}, 0.8f, 3.5f, 0.55f, 1.2f); drawResident(c, game, game.res[i], (int)i); }
   for (const Proj& pj : game.projs) {
     if (!pj.alive || distXZ(pj.pos, cp) > 80.f) continue;
     if (pj.k == PKind::Slipper) {
@@ -790,7 +799,8 @@ void Scene::render(const Game& game, const Target& t, const Camera3D& cam, int v
   drawSecrets(c, game, m);
   drawWonders(c, game, m);
   drawPlaceWorld(c, game, m);
-  if (!hid("actors")) for (const Actor& a : game.actors) if (a.alive && !(mini && miniHides(game, a.pos))) drawActor(c, a);
+  drawZeroG(c, game);
+  if (!hid("actors")) for (size_t i = 0; i < game.actors.size(); i++) { const Actor& a = game.actors[i]; if (!a.alive || (mini && miniHides(game, a.pos))) continue; Floating up(c, game, 9000u + (uint32_t)i, a.pos + V3{0, 0.6f, 0}, 0.8f, 3.f, 0.55f, 1.f); drawActor(c, a); }
   // particles
   if (!hid("parts")) for (const Particle& p : parts) {
     float u = 1.f - p.life / p.max;

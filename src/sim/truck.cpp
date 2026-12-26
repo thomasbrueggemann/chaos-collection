@@ -181,6 +181,7 @@ void Game::updateAutopilot(float dt) {
 void Game::updateTruck(float dt) {
   Truck& T = tr;
   if (T.exploded) return;
+  if (zg.on) { T.speed = 0; T.vel = v3(); return; }      // GARY does not drive upside down
   if (goalsTruck(dt)) return;      // the dump gate's boot has the truck
   T.hornCd = std::max(0.f, T.hornCd - dt);
   T.squash *= std::exp(-6.f * dt);

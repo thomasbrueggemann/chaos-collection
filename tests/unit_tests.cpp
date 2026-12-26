@@ -339,6 +339,7 @@ static void testRage() {
 #include "wonders_tests.inc"
 #include "feet_tests.inc"
 #include "goals_tests.inc"
+#include "zerog_tests.inc"
 #include "clear_tests.inc"
 #include "place_beach_tests.inc"
 #include "place_snow_tests.inc"
@@ -356,11 +357,12 @@ int main(int argc, char** argv) {
   if (argc > 1 && std::string(argv[1]) == "--snow") { testPlaceSnow(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the Frostbite Village tests only
   if (argc > 1 && std::string(argv[1]) == "--city") { testCity(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the city tests only
   if (argc > 1 && std::string(argv[1]) == "--farm") { testFarm(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the farm tests only
+  if (argc > 1 && std::string(argv[1]) == "--zerog") { testZeroG(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the zero gravity tests only
   if (argc > 1 && std::string(argv[1]) == "--lift") { testLiftScenery(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the scenery lifting tests only
   if (argc > 1 && std::string(argv[1]) == "--houses") { testHouses(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the house tests only
   // "--part K N": only every N-th test starting at the K-th (0..N-1), so that ctest can run the parts side by side; no arguments: all of them
   using Fn = void (*)();
-  static const Fn all[] = {testConfigRoundTrip, testSound, testCapture, testVirtualPads, testUnknownPadStaysUnknown, testIdenticalPadsShareSetup, testSim, testRage, testPhone, testPractice, testKeys, testSetPieces, testUproot, testLiftScenery, testSecrets, testHouses, testWonders, testSteadyFeet, testGoals, testClear, testBeach, testSwim, testPlaceSnow, testCity, testFarm, testMinis, testGadgets};
+  static const Fn all[] = {testConfigRoundTrip, testSound, testCapture, testVirtualPads, testUnknownPadStaysUnknown, testIdenticalPadsShareSetup, testSim, testRage, testPhone, testPractice, testKeys, testSetPieces, testUproot, testLiftScenery, testSecrets, testHouses, testWonders, testSteadyFeet, testGoals, testZeroG, testClear, testBeach, testSwim, testPlaceSnow, testCity, testFarm, testMinis, testGadgets};
   int part = 0, parts = 1; if (argc > 3 && std::string(argv[1]) == "--part") { part = std::atoi(argv[2]); parts = std::max(1, std::atoi(argv[3])); }
   int n = 0; for (Fn f : all) if (n++ % parts == part) f();
   std::printf("%d checks, %d failed\n", g_checks, g_fail);

@@ -74,6 +74,7 @@ class App {
   int buddyOrderPick = 0;
   int shiftPick = 1;
   int sessShifts = 0, lastTwist = -1, nextNight = 0;   // goals: shifts played this session, the last twist, and the night shift to start next (0: a normal one)
+  bool lastZeroG = false;                              // the last shift hid the zero gravity button: not twice running
   Game game;                   // the shift in progress
   Game stage;                  // scratch game used only to draw the garage/title truck
   bool gameLive = false;

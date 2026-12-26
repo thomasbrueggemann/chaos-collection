@@ -55,6 +55,7 @@ float Game::phoneTimeLeft() const {
 
 bool Game::phoneDramatic() const {
   if (outcome != Outcome::Running || tr.panic || tr.exploded || mobActive || !tr.hv.empty() || tr.jamT > 0 || lightning > 0.1f) return true;
+  if (zg.on || zg.shown) return true;      // the button gets the stage to itself
   if (tr.fx[(int)TFx::Brakes] > 0 || tr.fire > 0.75f || tr.stab < 14.f || windT > 0) return true;
   for (const Player& p : pl) if (p.joined && p.st != PState::Walk && p.st != PState::Cab && p.st != PState::Dive && p.st != PState::Swim) return true;
   for (const Resident& r : res) if (r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride || r.st == ResState::Attack) return true;
