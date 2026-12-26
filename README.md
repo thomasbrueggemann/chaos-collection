@@ -96,8 +96,9 @@ the pause menu).
   bottles on both sides of the truck glow.
 - **Everything can be beaten.** Dino: three boops, kicks or throws. Bees: three honks or a spray. Thieves: tickle. Mower: boop. Gulls: honk. Hose: two boops.
   Sinkhole: throw something in. Angry hug: wave. Jammed crusher: three whacks at the hopper.
-- **Crew jobs, chaos levels, twists.** Small jobs with a timer (three in a row turn the truck golden), chaos that rises from level 1 to 5, and from the
-  second shift on a surprise rule such as MOON DAY or SHY BINS. After shift 3 the NIGHT SHIFTS go on for ever.
+- **Crew jobs, chaos levels, twists.** Small jobs with a timer (three in a row turn the truck golden), chaos that rises from level 1 to 5, and every shift
+  has a surprise rule: BOING DAY opens the session (everything bounces, and a bounced shot into the truck is a TRICK SHOT), then others such as
+  MOON DAY or SHY BINS. After shift 3 the NIGHT SHIFTS go on for ever.
 - **Whole houses.** Hold the lift button at a house until it pops out, carry it through everything and feed it to the truck. The family underneath simply goes on living there (seven different families, ring their doorbell). The truck needs 45 seconds to digest a house.
 - **Wonders.** Ten little happenings react to what you do, 5 to 7 of them per shift: houses with eyes, a sneezing tree, a whale in the lawn, a zebra that was a zebra crossing, and more. Stand still sometimes.
 - **Secrets.** Lift sheds, cars, trees, bushes, lamps and signs: 27 small scenes hide there, 10 more surprises live in the street, different every time.
@@ -159,7 +160,7 @@ never harmed. Fire and the big explosion are comic puffs.
 Now and then a character takes out a telephone (or a banana) and rings **your real phone**. Pick up and talk: they ask what to do,
 you answer in your own words, and after you hang up the street looks different. While you talk the whole game stands still
 and makes no sound: the voice comes from the phone, and only from there.
-At most two calls in shift 1 and three in shifts 2 and 3, never in the middle of something exciting. Every answer is a good answer,
+Expect about three calls a shift (at most three in the first, five later), never in the middle of something exciting. Every answer is a good answer,
 and nothing bad happens if nobody picks up: the character then decides alone, in the silliest way.
 
 **Setting it up** (title screen > PHONE, and once before the first shift; PLAY WITHOUT PHONE skips it)
@@ -194,7 +195,7 @@ every start. The server starts with the PHONE screen and ends with the game.
 |---|---|
 | The page does not load | Same Wi-Fi? Guest networks often keep devices apart. If macOS asked whether Python may accept connections, the answer must be *Allow* (System Settings > Network > Firewall > Options). A VPN can block it too. |
 | Game sound stutters or hangs | The game writes `sound.log` next to its settings: which output, how many frames per block, every hiccup. If the sound card stops asking for sound it is started again after a second by itself. |
-| It does not ring | Page open, phone unlocked, volume up (use the test ring on the page). Two or three calls per shift is all there is. |
+| It does not ring | Page open, phone unlocked, volume up (use the test ring on the page). About three calls per shift, the first after a minute or so. |
 | The warning comes back | The computer got a new address in the network. Accept it again. |
 | "All telephone lines are busy" | Another copy of the game is running. |
 | "The computer is too full" | Less than 5 GB free. |

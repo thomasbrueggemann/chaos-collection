@@ -42,7 +42,7 @@ static void houseWindow(DrawCtx& c, M& m, Gfx& g, float x, float y, float z, flo
     m.rbox(x + w * 0.5f - cw * 0.5f, y, z + 0.08f, cw, h * 0.98f, 0.06f, 0.03f, cc);
     m.rbox(x, y + h * 0.5f - 0.04f, z + 0.09f, w, 0.07f, 0.05f, 0.02f, mulc(cc, 0.8f));
   }
-  if (peek) {   // somebody is definitely watching
+  if (peek && !c.nobody) {   // somebody is definitely watching
     float t = c.time + seed;
     float lx = std::sin(t * 0.8f) * 0.8f;
     drawEyes(g, m.base * Xf::T(x, y - h * 0.08f, z + 0.1f), 0.2f, 0.22f, V2{lx, std::sin(t * 1.1f) * 0.2f}, V2{lx, std::sin(t * 1.1f) * 0.2f}, std::fmod(t, 4.f) > 3.85f ? 1.f : 0.f);

@@ -211,6 +211,17 @@ static void testGoalsTwists() {
   // BUTTER STREET: the road slips, the yard does not.  WINDY: gusts come.
   { Game g = glGame(56, 1, (int)Twist::Butter); CHECK(g.slipAt(g.tr.pos) > 0.3f); CHECK(g.slipAt(g.tr.pos + v3(25, 0, 0)) < 0.1f); CHECK(g.goalsGrip() < 1.f); }
   { Game g = glGame(57, 1, (int)Twist::Windy); bool gust = false; for (int i = 0; i < 60 * 15; i++) { g.step(tune::SIM_DT); g.events.clear(); if (g.windT > 0) gust = true; } CHECK(gust); }
+  // BOING DAY: things bounce higher, a bounced shot into the truck scores extra, a thrown tree hops before it stays
+  { auto peak = [](int twist) { Game g = glGame(59, 1, twist); const int k = g.spawnItem(ItemId::Gnome, g.tr.pos + v3(30, 6, 0), v3(), 0); g.items[k].st = IState::Fly;
+      float top = 0; bool hit = false; for (int i = 0; i < 180; i++) { g.step(tune::SIM_DT); g.events.clear(); const float y = g.items[k].pos.y; if (y <= 0.01f) hit = true; else if (hit) top = std::max(top, y); }
+      return top; };
+    CHECK(peak((int)Twist::Boing) > peak(-1) + 1.5f); }
+  { auto shot = [](int bounces) { Game g = glGame(60, 1, (int)Twist::Boing); const int k = g.spawnItem(ItemId::Gnome, g.tr.pos + v3(30, 0, 0), v3(), 0);
+      g.items[k].thrownBy = 0; g.items[k].bounces = bounces; g.items[k].junk = false; g.items[k].owned = false; const int s0 = g.score; g.feedItem(k, 0); return g.score - s0; };
+    CHECK(shot(1) == shot(0) + 10); CHECK(shot(3) == shot(0) + 20); CHECK(shot(9) == shot(0) + 25); }
+  { Game g = glGame(61, 1, (int)Twist::Boing); g.pl[0].pos = g.tr.pos + v3(6, 0, 0); bool hopped = false;
+    for (int i = 0; i < 60 * 20 && !hopped; i++) { g.step(tune::SIM_DT); g.events.clear(); for (const Item& it : g.items) if (it.alive && it.st == IState::Fly && it.pos.y > 1.5f) hopped = true; }
+    CHECK(hopped); }
   // no twist unless asked for
   { Game g = glGame(58, 1); CHECK(g.goals.twist == -1); glStep(g, 5.f); CHECK(g.gravity() > 21.f); }
 }

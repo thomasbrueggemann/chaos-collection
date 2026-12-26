@@ -138,6 +138,7 @@ struct Item {
   float squash = 0, flash = 0, life = 0;
   int content = -1;           // bin contents index, -1 = none
   int thrownBy = -1; float thrownT = 0; float airT = 0; bool forceFeed = false; V3 feedTarget{};
+  int bounces = 0;            // times it has hit the ground or a wall since somebody had it in their hands (boing day's trick shots)
   float scale = 1;
   float grabbedCd = 0;
   bool rolling = false;

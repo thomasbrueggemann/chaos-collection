@@ -40,7 +40,7 @@ void Game::phoneEnable(uint32_t used) {
   if (phone.on) return;
   phone.on = true; phone.used = used;
   phone.rng.reseed(cfg.seed * 977u + (uint64_t)cfg.shift * 131u + 77u);
-  phone.wait = phone.rng.range(8.f, 40.f);
+  phone.wait = phone.rng.range(5.f, 20.f);
 }
 
 void Game::phoneDisable() {
@@ -59,7 +59,8 @@ bool Game::phoneDramatic() const {
   for (const Player& p : pl) if (p.joined && p.st != PState::Walk && p.st != PState::Cab && p.st != PState::Dive && p.st != PState::Swim) return true;
   for (const Resident& r : res) if (r.st == ResState::Tug || r.st == ResState::Climb || r.st == ResState::Ride || r.st == ResState::Attack) return true;
   for (const Actor& a : actors) if (a.alive && (a.k == ActorKind::Rocket || a.k == ActorKind::Bees || a.k == ActorKind::Sinkhole)) return true;
-  if (phone.mashT > 0 || upBusy()) return true;
+  // somebody carrying a tree can still take a call; the heave that pulls it out and the gulp that eats it are left alone
+  if (phone.mashT > 0 || pullingBig(pl[0]) || pullingBig(pl[1]) || up.gape > 0.05f) return true;
   return false;
 }
 
@@ -205,7 +206,7 @@ void Game::phoneAnswer() {
 void Game::phoneCancel() {
   PhoneSim& P = phone;
   if (P.st == PhSt::Idle) return;
-  P.st = PhSt::Idle; P.lastRingEnd = t; P.wait = P.rng.range(4.f, 30.f);
+  P.st = PhSt::Idle; P.lastRingEnd = t; P.wait = P.rng.range(4.f, 18.f);
   if (!P.log.empty()) P.log.back().end = t;
   if (P.sit == SIT_BIN && P.stuckRes >= 0) { res[P.stuckRes].st = ResState::Idle; P.stuckRes = -1; }
   if (P.ak == AnchorK::Extra && P.anchor >= 0 && P.anchor < (int)P.ex.size()) { P.ex[P.anchor].phone = false; P.ex[P.anchor].life = 1.f; }
@@ -217,7 +218,7 @@ void Game::phoneResolve(int option, bool missed) {
   const Situation& S = situation(P.sit);
   bool alone = option < 0 || option >= (int)S.options.size();
   if (alone) option = S.silly;
-  P.st = PhSt::Idle; P.lastRingEnd = t; P.wait = P.rng.range(4.f, 30.f);
+  P.st = PhSt::Idle; P.lastRingEnd = t; P.wait = P.rng.range(4.f, 18.f);
   if (!P.log.empty()) { CallLog& l = P.log.back(); l.end = t; l.opt = option; l.missed = missed; l.alone = alone; }
   if (P.ak == AnchorK::Extra && P.anchor >= 0 && P.anchor < (int)P.ex.size()) { Extra& e = P.ex[P.anchor]; e.phone = false; e.job = ExJob::Dance; e.life = 14.f; e.next = ExJob::Leave; }
   if (P.ak == AnchorK::Resident && P.stuckRes != P.anchor && P.anchor >= 0) { Resident& r = res[P.anchor]; if (r.st == ResState::Idle || r.st == ResState::Angry) { r.st = ResState::Cheer; r.t = 3.f; } }

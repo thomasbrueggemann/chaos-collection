@@ -86,7 +86,7 @@ Binary WSS frames are raw PCM, text frames are JSON. Round-trip added by web and
 ## Game
 - Title menu entry "PHONE" (icon) and a step before the first shift: QR full screen, picture steps (scan, accept warning, tap), live setup progress, skip
   any time. The shift can start while setup is running; calls start only once ready. Saved setting: off, on; language.
-- **Call director**: not too often. At most 2 calls in shift 1 and 3 in shifts 2 and 3, at least 120 s apart, none in the first 60 s, the last 45 s,
+- **Call director**: often enough to be looked forward to. At most 3 calls in shift 1 and 5 from shift 2 on, at least 70 s apart, none in the first 45 s, the last 45 s,
   panic, explosion, or while something else dramatic runs. Only when the situation really fits what is happening. No repeats within a session
   until all fitting ones have been used.
 - Ringing: the character takes out a phone in the world, the game keeps running, small "YOUR PHONE IS RINGING" bubble with icon. Answered -> simulation

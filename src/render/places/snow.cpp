@@ -94,7 +94,7 @@ void chaletWindow(DrawCtx& c, M& m, float x, float y, float z, float w, float h,
   Color cc = seed % 3 == 0 ? C(236, 70, 76) : (seed % 3 == 1 ? C(250, 246, 236) : C(90, 150, 110));
   if (g_near) m.rbox(x - w * 0.36f, y + 0.02f, z + 0.08f, w * 0.26f, h * 0.95f, 0.05f, 0.03f, cc);
   if (g_near) m.rbox(x + w * 0.36f, y + 0.02f, z + 0.08f, w * 0.26f, h * 0.95f, 0.05f, 0.03f, cc);
-  if (peek) {
+  if (peek && !c.nobody) {
     float t = c.time + seed;
     float lx = std::sin(t * 0.8f) * 0.8f;
     drawEyes(m.g, m.base * Xf::T(x, y - h * 0.06f, z + 0.1f), 0.19f, 0.21f, V2{lx, std::sin(t * 1.1f) * 0.2f}, V2{lx, std::sin(t * 1.1f) * 0.2f}, std::fmod(t, 4.f) > 3.85f ? 1.f : 0.f);
@@ -486,7 +486,7 @@ bool drawSnowBuilding(DrawCtx& c, const Lot& l, int idx, const Mood& md) {
     m.rbox(0, wT + gh * 0.33f, hd + 0.1f, gw * 0.66f, 0.07f, 0.06f, 0.02f, trim);
     if (litA) drawBillboard(c, base.apply(V3{0, wT + gh * 0.35f, hd + 0.6f}), 5.f, C(255, 190, 110), Mode::Add, 0.25f);
     // someone is having cocoa in there
-    if (idx % 2 == 0) drawEyes(g, base * Xf::T(-gw * 0.15f, wT + 0.8f, hd + 0.12f), 0.22f, 0.24f, V2{std::sin(c.time * 0.7f) * 0.7f, 0}, V2{std::sin(c.time * 0.7f) * 0.7f, 0}, std::fmod(c.time + idx, 5.f) > 4.85f ? 1.f : 0.f);
+    if (idx % 2 == 0 && !c.nobody) drawEyes(g, base * Xf::T(-gw * 0.15f, wT + 0.8f, hd + 0.12f), 0.22f, 0.24f, V2{std::sin(c.time * 0.7f) * 0.7f, 0}, V2{std::sin(c.time * 0.7f) * 0.7f, 0}, std::fmod(c.time + idx, 5.f) > 4.85f ? 1.f : 0.f);
     balcony(c, m, wT + gh * 0.33f + 0.1f - 1.f, hd + 0.1f, gw * 0.45f, 0.9f, l, idx);
     // porch
     m.rboxm(wallMat, 0, 1.3f, hd + 0.75f, 2.4f, 2.6f, 1.5f, 0.06f, mulc(wall, 0.95f));

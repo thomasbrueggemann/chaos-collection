@@ -2,6 +2,7 @@
 // called unchanged and Gfx::pre moves everything it submits.
 #include "render/uproot_props.hpp"
 #include "render/family_props.hpp"
+#include "render/place_props.hpp"
 
 namespace cc {
 
@@ -68,7 +69,7 @@ static Xf thingXf(const Game& g, const UpThing& u, float time) {
         if (flatEater(u.k)) return Xf::T(u.pos) * Xf::RY(lerpAngle(u.yaw + h.turn, g.tr.yaw + h.turn, k)) * Xf::RX(-TAU_F * smooth(k)) * Xf::S(h.s);
         return Xf::T(u.pos) * Xf::RY(lerpAngle(u.yaw, g.tr.yaw, k)) * Xf::RX(kSwallow * smooth(k * 1.6f - 0.6f)) * Xf::RZ(h.side * (1.f - k) - TAU_F * smooth(k)) * Xf::S(h.s);
       }
-      return Xf::T(u.pos) * Xf::RY(u.lie) * Xf::RX(lerpf(0.2f, restTilt(u.k), k * k)) * Xf::RY(u.yaw0 + (big ? h.turn : 0.f)) * Xf::S(h.s);
+      return Xf::T(u.pos) * Xf::RY(u.lie) * Xf::RX(u.hops ? restTilt(u.k) + 0.25f * std::sin(k * PI_F) : lerpf(0.2f, restTilt(u.k), k * k)) * Xf::RY(u.yaw0 + (big ? h.turn : 0.f)) * Xf::S(h.s);
     }
     case UpSt::Rest: return Xf::T(u.pos + V3{0, leafy(u.k) ? 0.1f : (big || u.k == UpKind::Stuff ? 0.f : 0.2f), 0}) * Xf::RY(u.lie) * Xf::RX(restTilt(u.k) + u.wob * 0.1f) * Xf::RY(u.yaw0 + (big ? h.turn : 0.f)) * Xf::S(h.s);
     default: {   // in the mouth: three bites make it shorter and thinner
@@ -172,6 +173,7 @@ static void drawLiftedHouse(DrawCtx& c, const Lot& l, int li, const Mood& m, con
 }
 
 static void drawThing(DrawCtx& c, const Game& g, const UpThing& u, const Mood& m) {
+  const bool was = c.nobody; c.nobody = u.st != UpSt::Strain;      // once it is off the ground nobody rides along: they stay behind
   const PropKind p0 = u.idx < UP_LOT ? g.world.props[u.idx].kind : PropKind::COUNT;
   const Xf f = thingXf(g, u, c.time); UpSpot q; if (!upSpot(g.world, u.idx, q)) return; const float sc = q.scale;
   if (u.k == UpKind::House) drawLiftedHouse(c, g.world.lots[u.idx - UP_LOT], u.idx - UP_LOT, m, f);
@@ -182,6 +184,7 @@ static void drawThing(DrawCtx& c, const Game& g, const UpThing& u, const Mood& m
     drawProp(c, p, m);
     c.cam = cam; c.g.pre.on = false;
   }
+  c.nobody = was;
   const int seed = u.idx % 1000;
   if (u.st == UpSt::Strain && !q.rooted) {}      // it only stood there: nothing to crack
   else if (u.st == UpSt::Strain) {      // the ground bulges and cracks around it
@@ -397,6 +400,7 @@ void drawUprooted(DrawCtx& c, const Game& g, const Mood& m) {
   if (!g.up.used()) return;
   for (const UpThing& u : g.up.things) if (u.st != UpSt::Done && distXZ(u.pos, c.cam) < 85.f) drawThing(c, g, u, m);
   for (int i = 0; i < (int)g.world.props.size(); i++) if (g.world.props[i].gone == 2 && distXZ(g.world.props[i].pos, c.cam) < 70.f) drawHole(c, g.world, g.world.props[i], i, g.sec.sceneOf(i) >= 0);
+  for (const Prop& p : g.world.props) if (p.gone == 2 && distXZ(p.pos, c.cam) < 70.f) cityStaysBehind(c, p);
   for (int i = 0; i < (int)g.world.lots.size(); i++) if (g.world.lots[i].gone == 2 && distXZ(g.world.lots[i].center, c.cam) < 100.f) drawFoundations(c, g, g.world.lots[i], i, m);
   for (const UpThing& u : g.up.things) if (u.st == UpSt::Strain && u.k == UpKind::House) {       // the garden while the house is being pulled
     const Lot& l = g.world.lots[u.idx - UP_LOT]; c.g.pre = Gfx::Pre{}; c.g.pre.on = true; c.g.pre.keep = [&l](V3 p) { return !ofHouse(l, p); }; drawHouse(c, l, u.idx - UP_LOT, m); c.g.pre.on = false; c.g.pre.keep = nullptr;

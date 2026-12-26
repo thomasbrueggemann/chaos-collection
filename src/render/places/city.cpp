@@ -206,7 +206,7 @@ static void flatWindow(DrawCtx& c, M& m, float x, float y, float z, float w, flo
     m.sph(x + b * 1.4f, y + 0.32f, z + 0.07f, 0.28f, 0.3f, 0.04f, C(40, 26, 50));
     m.box(x + b + 0.26f, y + 0.12f, z + 0.07f, 0.08f, 0.42f, 0.03f, C(40, 26, 50), 0, 0, -0.6f + std::sin(c.time * 5.f + seed) * 0.5f);
   }
-  if (lit && kind == 2) {   // somebody peeking at the truck
+  if (lit && kind == 2 && !c.nobody) {   // somebody peeking at the truck
     drawEyes(c.g, m.base * Xf::T(x, y - 0.05f, z + 0.1f), 0.17f, 0.2f, V2{std::sin(c.time * 0.8f + seed) * 0.8f, 0}, V2{std::sin(c.time * 0.8f + seed) * 0.8f, 0}, std::fmod(c.time + seed, 4.f) > 3.85f ? 1.f : 0.f);
   }
   if (kind == 4) {          // a cat on the sill
@@ -280,12 +280,14 @@ bool drawCityBuilding(DrawCtx& c, const Lot& l, int idx, const Mood& md) {
     windowGoods(c, m, kind, wx0 + 0.15f, wx1 - 0.15f, 0.72f, hd - 0.35f, idx * 11);
     windowGoods(c, m, kind, wx0 + 0.35f, wx1 - 0.35f, 1.62f, hd - 0.6f, idx * 11 + 5);
     // the shopkeeper, waving now and then
-    const float kx = wcx + (r01(idx, 2) - 0.5f) * ww * 0.5f, wave = std::max(0.f, std::sin(t * 0.7f + idx)) ;
-    m.sph(kx, 1.75f, backZ + 0.25f, 0.6f, 0.75f, 0.36f, mixcol(accent, C(255, 255, 255), 0.5f));
-    m.sph(kx, 2.3f, backZ + 0.28f, 0.42f, C(240, 196, 160));
-    m.eyes(kx, 2.33f, backZ + 0.45f, 0.05f, 0.07f, 0, -0.2f);
-    if (kind == Bakery || kind == Noodles) m.cyl(kx, 2.62f, backZ + 0.28f, 0.36f, 0.3f, 0.36f, C(250, 250, 250));
-    m.box(kx + 0.32f, 2.05f, backZ + 0.3f, 0.12f, 0.5f, 0.1f, C(240, 196, 160), 0, 0, -0.3f - wave * 1.6f * std::fabs(std::sin(t * 7.f)));
+    if (!c.nobody) {
+      const float kx = wcx + (r01(idx, 2) - 0.5f) * ww * 0.5f, wave = std::max(0.f, std::sin(t * 0.7f + idx)) ;
+      m.sph(kx, 1.75f, backZ + 0.25f, 0.6f, 0.75f, 0.36f, mixcol(accent, C(255, 255, 255), 0.5f));
+      m.sph(kx, 2.3f, backZ + 0.28f, 0.42f, C(240, 196, 160));
+      m.eyes(kx, 2.33f, backZ + 0.45f, 0.05f, 0.07f, 0, -0.2f);
+      if (kind == Bakery || kind == Noodles) m.cyl(kx, 2.62f, backZ + 0.28f, 0.36f, 0.3f, 0.36f, C(250, 250, 250));
+      m.box(kx + 0.32f, 2.05f, backZ + 0.3f, 0.12f, 0.5f, 0.1f, C(240, 196, 160), 0, 0, -0.3f - wave * 1.6f * std::fabs(std::sin(t * 7.f)));
+    }
   }
   g.add(g.rbox(0.05f, 0.05f, 0.5f), base * Xf::T(wcx, 0.66f + (GF - 1.5f) * 0.5f, glassZ) * Xf::S(ww, GF - 1.5f, 0.04f), C(170, 210, 240), Mode::Glass, 0.22f);
   m.rbox(wcx, 0.68f, glassZ + 0.02f, ww, 0.06f, 0.08f, 0.02f, frame);
@@ -471,6 +473,23 @@ static void lanternAt(M& m, float x, float y, float z, Color col, bool lit, floa
 }
 
 // a market stall: counter with a skirt, striped canopy with a scalloped edge, lanterns, goods, a smiling keeper; food stalls steam
+// who is at a stall, a café or a tram stop: where (in the prop's own frame) and which little person
+struct Keeper { V3 at; int seed; float scale; };
+static bool keeperOf(const Prop& p, Keeper& k) {
+  const int seed = (int)(p.sway * 1000.f);
+  if (p.kind == PropKind::Stall) { k = {V3{0.4f * (p.variant % 2 ? 1.f : -1.f), 0.95f, -0.25f}, seed, 1.f}; return true; }   // the keeper behind the counter
+  if (p.kind == PropKind::Awning && seed % 3 == 0) { k = {V3{-0.85f, 0.45f, -0.75f}, seed, 0.9f}; return true; }             // somebody having a late noodle
+  if (p.kind == PropKind::TramPole && p.variant == 1 && (int)(p.sway * 10.f) % 2 == 0) { k = {V3{0.2f, 0.5f, -0.35f}, (int)(p.sway * 100.f), 0.95f}; return true; }   // waiting for the tram
+  return false;
+}
+
+// the stall, table or shelter has been carried off: whoever was there stays behind on the spot and waves after it
+void cityStaysBehind(DrawCtx& c, const Prop& p) {
+  Keeper k; if (!keeperOf(p, k)) return;
+  M m{c.g, Xf::T(p.pos) * Xf::RY(p.yaw), 0, Mode::Toon};
+  littlePerson(m, k.at.x, 0.f, k.at.z, k.seed, c.time, true, k.scale);
+}
+
 static void drawStall(DrawCtx& c, const Prop& p, int v) {
   Gfx& g = c.g;
   const Xf base = Xf::T(p.pos) * Xf::RY(p.yaw);
@@ -498,7 +517,7 @@ static void drawStall(DrawCtx& c, const Prop& p, int v) {
   // lanterns along the front edge
   for (int i = 0; i < 4; i++) lanternAt(m, -1.2f + i * 0.8f, 2.35f, 1.2f, i % 2 ? C(255, 80, 60) : C(255, 170, 50), c.night, std::sin(t * 1.6f + i + seed) * 0.08f, 0.7f);
   // the keeper behind the counter
-  littlePerson(m, 0.4f * (v % 2 ? 1.f : -1.f), 0.95f, -0.25f, seed, t, std::fmod(t * 0.4f + seed * 0.1f, 3.f) < 0.8f);
+  if (Keeper k; !c.nobody && keeperOf(p, k)) littlePerson(m, k.at.x, k.at.y, k.at.z, k.seed, t, std::fmod(t * 0.4f + seed * 0.1f, 3.f) < 0.8f, k.scale);
   // goods
   switch (v % 6) {
     case 0:   // fruit and veg in slanted crates
@@ -558,7 +577,7 @@ static void drawCafe(DrawCtx& c, const Prop& p) {
       for (int q = -1; q <= 1; q += 2) for (int r = -1; r <= 1; r += 2) m.box(tx + q * 0.2f, 0.24f, s * 0.75f + r * 0.2f, 0.04f, 0.48f, 0.04f, C(60, 64, 72));
     }
   }
-  if ((seed % 3) == 0) littlePerson(m, -0.85f, 0.45f, -0.75f, seed, t, false, 0.9f);   // somebody having a late noodle
+  if (Keeper k; !c.nobody && keeperOf(p, k)) littlePerson(m, k.at.x, k.at.y, k.at.z, k.seed, t, false, k.scale);   // somebody having a late noodle
   for (int i = 0; i < 6; i++) { const bool tw = r01(seed, i, (uint32_t)(t * 2.f)) > 0.1f; m.rboxm(MAT_EMIT, -1.5f + i * 0.6f, 2.18f - 0.08f * std::sin(i * 1.7f), 1.32f, 0.09f, 0.11f, 0.09f, 0.04f, tw ? kNeon[(i + seed) % NEONS] : C(60, 50, 40)); }
 }
 
@@ -596,7 +615,7 @@ static void drawTramPole(DrawCtx& c, const Prop& p) {
     m.cyl(-2.2f, 2.9f, 0.4f, 0.8f, 0.06f, 0.8f, C(250, 200, 40), PI_F * 0.5f);
     m.cyl(-2.2f, 2.9f, 0.44f, 0.62f, 0.02f, 0.62f, C(40, 110, 90), PI_F * 0.5f);
     m.rbox(-2.2f, 2.9f, 0.47f, 0.4f, 0.22f, 0.03f, 0.08f, C(250, 246, 236));
-    if ((int)(p.sway * 10.f) % 2 == 0) littlePerson(m, 0.2f, 0.5f, -0.35f, (int)(p.sway * 100.f), c.time, false, 0.95f);   // waiting for the tram
+    if (Keeper k; !c.nobody && keeperOf(p, k)) littlePerson(m, k.at.x, k.at.y, k.at.z, k.seed, c.time, false, k.scale);   // waiting for the tram
   }
 }
 

@@ -8,7 +8,7 @@
 namespace cc {
 
 // ---- shift twists ---------------------------------------------------------------------------------------------------------
-enum class Twist : int { None = -1, ShyBins, Moon, Sneaky, Butter, Hungry, Giant, Windy, COUNT };
+enum class Twist : int { None = -1, ShyBins, Moon, Sneaky, Butter, Hungry, Giant, Windy, Boing, COUNT };
 constexpr int TWIST_COUNT = (int)Twist::COUNT;
 const char* twistName(int t);       // three to five words for the banner
 const char* twistHint(int t);       // one short line: what changes

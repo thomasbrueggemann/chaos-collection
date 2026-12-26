@@ -468,6 +468,11 @@ void Game::feedItem(int idx, int by) {
   // style bonuses
   int bonus = 0;
   if (it.thrownT > 0 && it.airT > 0.9f) { bonus += 5; pop("SWISH!", mouth + v3(0, 2.2f, 0), Color{120, 255, 255, 255}, 1.2f); sfx(Sfx::Ding, mouth, 1.2f); }
+  if (goals.twist == (int)Twist::Boing && it.bounces > 0 && it.thrownBy >= 0) {      // boing day: off the ground and into the truck
+    const int n = std::min(it.bounces, 4); bonus += 5 + 5 * n;
+    pop(n > 1 ? "TRICK SHOT! BOING x" + std::to_string(n) : "TRICK SHOT!", mouth + v3(0, 3.8f, 0), Color{255, 160, 255, 255}, 1.4f);
+    sfx(Sfx::Cheer, mouth, 1.2f, 0.7f); fx(FxKind::Star, mouth + v3(0, 1.5f, 0), 14, v3(0, 3, 0));
+  }
   if (it.h2 >= 0 || (d.flags & F_HEAVY)) { st.heavyTeam++; bonus += (it.h2 >= 0 ? 12 : 4); }
   comboT = 5.f; combo++;
   if (combo >= 3) { bonus += combo; pop("COMBO x" + std::to_string(combo), mouth + v3(0, 3.f, 0), Color{255, 140, 255, 255}, 1.1f); }

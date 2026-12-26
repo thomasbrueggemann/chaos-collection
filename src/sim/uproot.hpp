@@ -49,6 +49,7 @@ struct UpThing {
   float wob = 0, wobV = 0;                       // sideways wobble (a spring)
   float lie = 0;                                 // direction in which it lies on the ground
   int step = 0;                                  // beats already played in this state
+  int hops = 0;                                  // boing day: hops made since it was thrown
   float mul = 1, carry = 0;                      // see UpSpot
 };
 enum class UpBitKind : int { Nest, Bulb, Cone, Wheel, Tyre, Rake, Door, Tile };

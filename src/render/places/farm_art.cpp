@@ -74,7 +74,7 @@ void farmWindow(DrawCtx& c, M& m, float x, float y, float z, float w, float h, C
     m.rbox(x + w * 0.5f - cw * 0.5f, y, z + 0.08f, cw, h * 0.98f, 0.06f, 0.03f, cu);
     m.rbox(x, y + h * 0.5f - 0.05f, z + 0.09f, w, 0.09f, 0.05f, 0.02f, mulc(cu, 0.8f));
   }
-  if (peek && lvl < 2) {
+  if (peek && lvl < 2 && !c.nobody) {
     float t = c.time * 0.7f + seed * 1.7f;
     float on = std::fmod(t, 9.f);
     if (on < 5.f) {   // pops up for a few seconds, looks about, ducks away
@@ -464,7 +464,7 @@ void barn(DrawCtx& c, const Lot& l, int idx) {
     barnLeaf(lf, dw * 0.5f, dh - 0.5f + 0.25f, mulc(wall, 0.92f), trim, near);
     for (int r = -1; r <= 1; r += 2) lf.sph(r * dw * 0.18f, dh - 0.07f, -0.02f, 0.14f, kIron);
   }
-  if (open > 0.f && det) {   // somebody in there is watching you
+  if (open > 0.f && det && !c.nobody) {   // somebody in there is watching you
     const float t = c.time * 0.8f + idx;
     drawEyes(g, base * Xf::T(dw * 0.25f - 0.2f + open * 0.5f, 1.9f, hd + 0.08f), 0.17f, 0.22f, V2{std::sin(t) * 0.7f, 0}, V2{std::sin(t) * 0.7f, 0}, std::fmod(t, 4.1f) > 3.95f ? 1.f : 0.f);
   }

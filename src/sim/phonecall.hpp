@@ -113,9 +113,9 @@ struct PhoneSim {
 
 // limits (docs/PHONE.md)
 namespace phone_rules {
-constexpr float FIRST = 60.f, GAP = 120.f, LAST = 45.f, RING_SECONDS = 20.f;
+constexpr float FIRST = 45.f, GAP = 70.f, LAST = 45.f, RING_SECONDS = 20.f;
 constexpr float LEAD = 75.f, REPLAN = 30.f, PATIENCE = 20.f;   // plan this early; a new plan after one fell through; wait this long for a situation to come true
-inline int maxCalls(int shift) { return shift <= 1 ? 2 : 3; }
+inline int maxCalls(int shift) { return shift <= 1 ? 3 : 5; }
 }
 
 std::string callOpening(int sit, Caller who);                            // ready-made opening line with names filled in

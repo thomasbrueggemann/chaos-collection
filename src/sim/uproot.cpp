@@ -221,7 +221,7 @@ static V3 houseSpot(const Game& g, V3 at) {
 
 static void launch(Game& g, int ti, V3 to, bool feed, int by) {
   UpThing& u = g.up.things[ti]; letGo(g, ti);
-  u.st = UpSt::Fly; u.t = 0; u.feed = feed; u.from = u.pos + v3(0, 1.9f, 0); u.pos = u.from; u.to = to; u.by = by; u.step = 0;
+  u.st = UpSt::Fly; u.t = 0; u.feed = feed; u.from = u.pos + v3(0, 1.9f, 0); u.pos = u.from; u.to = to; u.by = by; u.step = 0; u.hops = 0;
   u.T = feed ? std::max(kFlyTime, distXZ(u.from, to) / 13.f) : 0.8f;
 }
 
@@ -497,10 +497,13 @@ void Game::updateUproot(float dt) {
       }
       case UpSt::Fly: {
         if (u.feed) { u.to = hopperMouth(); up.gape = std::min(1.f, up.gape + dt * 3.f); eating = true; }
-        const float k = sat(u.t / u.T); u.pos = Vector3Lerp(u.from, u.to, k); u.pos.y += 4.f * (u.feed ? 2.2f : 0.5f) * k * (1.f - k);
+        const float k = sat(u.t / u.T); u.pos = Vector3Lerp(u.from, u.to, k); u.pos.y += 4.f * (u.feed ? 2.2f : (u.hops == 0 ? 0.5f : (u.hops == 1 ? 1.6f : 0.7f))) * k * (1.f - k);
         if (k < 1.f) break;
         u.t = 0; u.step = 0;
         if (u.feed) { u.st = UpSt::Gulp; u.yaw = tr.yaw; sfx(Sfx::Chomp, tr.pos, 0.7f, 1.f); tr.squash = 0.35f; }
+        else if (goals.twist == (int)Twist::Boing && u.hops < 2) {      // boing day: two hops where it lands, then it stays
+          u.hops++; u.pos.y = 0; u.from = u.to = u.pos; u.T = u.hops == 1 ? 0.7f : 0.45f; sfx(Sfx::Boing, u.pos, u.hops == 1 ? 0.5f : 0.7f, 0.9f); doShake(0.2f);
+        }
         else {
           u.st = UpSt::Rest; u.pos.y = 0; u.wobV = 4.f; sfx(u.k == UpKind::Lamp || u.k == UpKind::Sign ? Sfx::Clang : Sfx::Crash, u.pos, 0.6f, 0.9f); doShake(0.25f);
           fx(FxKind::Dust, u.pos + fwdFromYaw(u.lie) * 2.f, 12); if (upLeafy(u.k)) fx(FxKind::Leaf, u.pos + fwdFromYaw(u.lie) * 3.5f + v3(0, 1, 0), 12, v3(0, 3, 0), colOf(*this, u));

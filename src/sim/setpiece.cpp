@@ -572,7 +572,7 @@ void Game::updateSetPieces(float dt) {
   }
   spQuiet += dt; spNext -= dt;
   // the truck overate (player-made): it warns, then gives everything back. At most twice a shift.
-  if (sp.k != SpKind::Burp && spStats[(int)SpKind::Burp] < 2 && tr.rumble > 0.85f && t > 55.f && outcome == Outcome::Running && !tr.panic && tr.hv.empty() && tr.jamT <= 0 && tr.ap != Ap::Dump && !phoneDramatic() && phone.st == PhSt::Idle && t - phone.lastRingEnd > 12.f && !setPieceActive()) { startSetPiece(SpKind::Burp); return; }
+  if (sp.k != SpKind::Burp && spStats[(int)SpKind::Burp] < 2 && tr.rumble > 0.85f && t > 55.f && outcome == Outcome::Running && !tr.panic && tr.hv.empty() && tr.jamT <= 0 && tr.ap != Ap::Dump && !phoneDramatic() && !upBusy() && phone.st == PhSt::Idle && t - phone.lastRingEnd > 12.f && !setPieceActive()) { startSetPiece(SpKind::Burp); return; }
   // the finale: the dump lets go as the truck rolls up to it (once per shift, whatever else is going on)
   if (!(spDone >> (int)SpKind::Avalanche & 1) && tr.nextStop >= (int)world.stops.size() && tr.s > world.dumpS - 46.f && tr.ap == Ap::Drive && outcome == Outcome::Running) { startSetPiece(SpKind::Avalanche); return; }
   spHold = spNext <= 6.f && t >= 44.f && spHoldT < 26.f;       // keep the stage clear for a few seconds before a set piece (never for long)
@@ -580,7 +580,7 @@ void Game::updateSetPieces(float dt) {
   if (spNext > 0 || t < 50.f) return;
   if (outcome != Outcome::Running || tr.panic || tr.exploded || tr.stab < 22.f || mobActive || tr.ap == Ap::Dump || tr.ap == Ap::Done) return;
   if (phone.st != PhSt::Idle || (phone.plan.id >= 0 && phone.plan.due - t < 50.f) || t - phone.lastRingEnd < 12.f) return;
-  if (phoneDramatic() || activeEvents > 1) { spNext = 1.0f; return; }
+  if (phoneDramatic() || upBusy() || activeEvents > 1) { spNext = 1.0f; return; }
   if (t - lastEventT < 4.f) return;
   // pick one that has not been seen yet
   static const SpKind order[] = {SpKind::Duck, SpKind::Trampoline, SpKind::Washer, SpKind::Magnet, SpKind::IceVan};

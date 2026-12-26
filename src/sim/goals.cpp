@@ -14,12 +14,12 @@ const Color kGold{255, 215, 70, 255};
 
 // ---------------------------------------------------------------- names
 const char* twistName(int t) {
-  static const char* n[TWIST_COUNT] = {"SHY BINS", "MOON DAY", "SNEAKY GNOMES", "BUTTER STREET", "HUNGRY HOUR", "GIANT TRASH", "WINDY DAY"};
+  static const char* n[TWIST_COUNT] = {"SHY BINS", "MOON DAY", "SNEAKY GNOMES", "BUTTER STREET", "HUNGRY HOUR", "GIANT TRASH", "WINDY DAY", "BOING DAY"};
   return t >= 0 && t < TWIST_COUNT ? n[t] : "";
 }
 const char* twistHint(int t) {
   static const char* n[TWIST_COUNT] = {"FULL BINS HOP AWAY. DIVE, OR CORNER THEM!", "LOW GRAVITY. THROW FAR!", "WATCH THE GNOMES. THEY CREEP!", "THE ROAD IS SLIPPERY!",
-    "DOUBLE POINTS. DOUBLE HUNGER!", "BIG TRASH IS WORTH TRIPLE. TWO HANDS!", "THE WIND TOSSES THINGS ABOUT!"};
+    "DOUBLE POINTS. DOUBLE HUNGER!", "BIG TRASH IS WORTH TRIPLE. TWO HANDS!", "THE WIND TOSSES THINGS ABOUT!", "EVERYTHING BOUNCES. BOUNCE IT IN!"};
   return t >= 0 && t < TWIST_COUNT ? n[t] : "";
 }
 const char* Game::jobName(int kind) {
@@ -567,6 +567,24 @@ void Game::goalsTwistUpdate(float dt) {
         sfx(Sfx::Whoosh, tr.pos, 0.5f, 0.6f);
         fx(FxKind::Leaf, tr.pos + v3(0, 2, 0), 40, v3(windX, 2, windZ), Color{230, 170, 60, 255});
       }
+      break;
+    }
+    case Twist::Boing: {
+      // now and then something near the crew cannot sit still (straight up, so it stays where it belongs)
+      G.twistT2 -= dt;
+      if (G.twistT2 > 0) break;
+      G.twistT2 = G.rng.range(1.4f, 3.0f);
+      std::vector<int> near;
+      for (size_t i = 0; i < items.size(); i++) {
+        const Item& it = items[i];
+        if (!it.alive || it.st != IState::Rest || it.pinned >= 0 || (itemDef(it.id).flags & F_FIXED)) continue;
+        for (const Player& p : pl) { if (!p.joined) continue; const float d = distXZ(p.pos, it.pos); if (d > 2.f && d < 18.f) { near.push_back((int)i); break; } }
+      }
+      if (near.empty()) break;
+      Item& it = items[near[G.rng.i((int)near.size())]];
+      it.vel = v3(0, G.rng.range(7.f, 10.f), 0); it.st = IState::Fly; it.spinY = G.rng.range(-5.f, 5.f);
+      sfx(Sfx::Boing, it.pos, 0.8f + G.rng.f() * 0.6f, 0.6f);
+      if (G.popCd <= 0) { pop("BOING!", it.pos + v3(0, 2.2f, 0), Color{255, 160, 255, 255}, 0.9f); G.popCd = 4.f; }
       break;
     }
     default: break;

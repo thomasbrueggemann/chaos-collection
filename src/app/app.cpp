@@ -294,9 +294,11 @@ void App::startShift(int shift) {
   gc.shift = shift; gc.difficulty = cfg.difficulty; gc.chaos = args.chaos; gc.style = cfg.style;
   gc.minis = (cfg.miniOn || args.minis) && args.outDir.empty() && args.bench <= 0;   // sudden mini games: staged pictures and benchmarks go without
   gc.solo = buddyMode; gc.secretsFound = cfg.secretMask();
-  // shift twists: from the second shift of a session on (and always on a night shift), never the same as last time; --twist N forces one
+  // shift twists: every shift has one. A session opens with BOING DAY, after that a surprise, never the same as last time; --twist N forces one
   gc.startLevel = std::min(5, 1 + gc.night);
+  const bool staged = !args.outDir.empty() || args.bench > 0;      // pictures and benchmarks: no surprises on a first shift
   if (args.twist >= 0) gc.twist = args.twist % TWIST_COUNT;
+  else if (!staged && sessShifts == 0 && gc.night == 0) gc.twist = (int)Twist::Boing;
   else if (sessShifts >= 1 || gc.night > 0) { do gc.twist = (int)(GetRandomValue(0, TWIST_COUNT - 1)); while (gc.twist == lastTwist); }
   lastTwist = gc.twist; sessShifts++;
   std::array<Player, 2> ps = crewFromSlots();

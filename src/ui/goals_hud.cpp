@@ -88,6 +88,12 @@ void drawTwistIcon(int twist, float cx, float cy, float r, float time) {
     case Twist::Hungry: DrawCircle((int)cx, (int)cy, r * 0.85f, C(255, 205, 60)); DrawEllipse((int)cx, (int)(cy + r * 0.2f), r * 0.5f, r * 0.4f * (0.7f + 0.3f * std::sin(time * 8.f)), C(90, 20, 40)); text("2x", cx, cy - r * 0.85f, r * 0.8f, WHITE, Center); break;
     case Twist::Giant: DrawRectangleRounded(Rectangle{cx - r * 0.85f, cy - r * 0.7f, r * 1.7f, r * 1.5f}, 0.15f, 6, C(150, 110, 80)); DrawRectangleRounded(Rectangle{cx - r * 0.3f, cy + r * 0.1f, r * 0.6f, r * 0.55f}, 0.15f, 6, C(255, 220, 90)); text("x3", cx, cy - r * 0.6f, r * 0.7f, WHITE, Center); break;
     case Twist::Windy: for (int i = 0; i < 3; i++) { float y = cy + (i - 1) * r * 0.55f; DrawLineEx(Vector2{cx - r * 0.9f, y}, Vector2{cx + r * 0.5f - i * r * 0.1f, y}, r * 0.12f, C(200, 230, 255)); DrawRing(Vector2{cx + r * 0.5f - i * r * 0.1f, y - r * 0.2f}, r * 0.16f, r * 0.28f, -90, 180, 8, C(200, 230, 255)); } break;
+    case Twist::Boing: {
+      const float ph = std::fmod(time * 1.4f, 1.f), hop = 4.f * ph * (1.f - ph) * r * 0.75f;
+      for (int i = 0; i <= 10; i++) { const float u = i / 10.f, x = cx - r * 0.95f + u * r * 1.9f, y = cy + r * 0.7f - std::fabs(std::sin(u * PI_F * 2.f)) * r * 0.9f * (1.f - u * 0.45f); DrawCircle((int)x, (int)y, r * 0.06f, C(255, 190, 240)); }
+      DrawCircle((int)cx, (int)(cy + r * 0.4f - hop), r * 0.42f, C(255, 80, 120)); DrawCircle((int)(cx - r * 0.13f), (int)(cy + r * 0.27f - hop), r * 0.12f, WHITE);
+      DrawEllipse((int)cx, (int)(cy + r * 0.92f), r * (0.45f - 0.2f * hop / r), r * 0.09f, C(0, 0, 0, 80)); break;
+    }
     default: break;
   }
 }

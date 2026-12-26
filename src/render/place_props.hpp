@@ -15,6 +15,9 @@ void drawPlaceWorld(DrawCtx& c, const Game& g, const Mood& md);      // moving t
 using LightAdd = std::function<void(V3, float, V3, float)>;
 void placeLights(const Game& g, V3 focus, float time, const LightAdd& add);
 
+// Somebody was at a stall, café or tram stop that has been carried off: they stay behind on the spot (city.cpp).
+void cityStaysBehind(DrawCtx& c, const Prop& p);
+
 // The same four per place. A place returns false for things that are not its own.
 #define CC_PLACE_DRAW(P)                                                    \
   bool draw##P##Item(DrawCtx& c, M& m, const Item& it, int idx);           \

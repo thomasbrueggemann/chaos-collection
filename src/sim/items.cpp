@@ -207,6 +207,7 @@ void Game::updateItems(float dt) {
       continue;
     }
     if (it.st == IState::Held) {
+      it.bounces = 0;
       Player& a = pl[std::max(0, it.h1)];
       if (it.h1 < 0 || !a.joined || a.held != i) {
         // orphaned
@@ -267,6 +268,7 @@ void Game::updateItems(float dt) {
     }
     if (lightWind) { it.vel.x += windX * 0.5f * dt; it.vel.z += windZ * 0.5f * dt; if (wmag > 8.f && it.id == ItemId::Umbrella) it.vel.y += 14.f * dt; it.st = IState::Fly; }
     if ((d.flags & F_BIN) && wmag > 9.f && rng.chance(dt * 0.4f)) { it.vel.x += windX * 0.4f; it.vel.z += windZ * 0.4f; it.st = IState::Fly; }
+    const bool boing = goals.twist == (int)Twist::Boing;      // BOING DAY: rubber everything
     it.vel.y -= G * dt;
     it.pos = it.pos + it.vel * dt;
     if (it.vel.y != 0 || it.pos.y > 0) it.airT += dt;
@@ -276,10 +278,13 @@ void Game::updateItems(float dt) {
       if (it.vel.y < -2.5f) {
         float rest = (d.flags & F_BIN) ? 0.3f : ((d.flags & F_LIGHT) ? 0.5f : 0.35f);
         if (it.id == ItemId::Trampoline) rest = 0.8f;
+        if (boing) rest = 0.78f;
         it.vel.y = -it.vel.y * rest; it.squash = 0.5f;
+        if (it.airT > 0.25f) { it.bounces++; if (boing) { it.vel.x *= 0.92f; it.vel.z *= 0.92f; fx(FxKind::Star, it.pos, 2); } }
         if (-it.vel.y > 2.f || true) {
           if (it.airT > 0.25f) {
             Sfx s = (d.flags & F_BIN) ? Sfx::Clang : ((d.flags & F_LIGHT) ? Sfx::Boing : Sfx::Drop);
+            if (boing) s = Sfx::Boing;
             if (it.id == ItemId::Piano) s = Sfx::PianoGliss;
             sfx(s, it.pos, 0.8f + rng.f() * 0.5f, std::min(1.f, 0.3f + std::fabs(it.vel.y) * 0.1f));
           }
@@ -297,7 +302,7 @@ void Game::updateItems(float dt) {
       // settle spin
       it.spinP *= std::exp(-6.f * dt); it.spinR *= std::exp(-6.f * dt);
       it.pitch = lerpf(it.pitch, 0.f, dampT(10.f, dt)); it.roll = lerpf(it.roll, 0.f, dampT(10.f, dt));
-      if (lenXZ(it.vel) < 0.2f) { it.vel.x = it.vel.z = 0; if (std::fabs(it.spinP) < 0.1f) it.spinP = 0; if (std::fabs(it.spinR) < 0.1f) it.spinR = 0; if (it.st == IState::Fly) { it.st = IState::Rest; it.thrownBy = -1; it.thrownT = 0; it.airT = 0; } }
+      if (lenXZ(it.vel) < 0.2f) { it.vel.x = it.vel.z = 0; if (std::fabs(it.spinP) < 0.1f) it.spinP = 0; if (std::fabs(it.spinR) < 0.1f) it.spinR = 0; if (it.st == IState::Fly) { it.st = IState::Rest; it.thrownBy = -1; it.thrownT = 0; it.airT = 0; it.bounces = 0; } }
       if ((d.flags & F_ROLLS) && lenXZ(it.vel) > 0.5f) it.yaw = yawFromDir(it.vel.x, it.vel.z);
     } else {
       it.pitch += it.spinP * dt; it.roll += it.spinR * dt; it.yaw += it.spinY * dt;
@@ -309,7 +314,8 @@ void Game::updateItems(float dt) {
       V3 n;
       if (world.resolveCircle(it.pos, d.r * 0.8f, &n)) {
         float vn = it.vel.x * n.x + it.vel.z * n.z;
-        if (vn < 0) { it.vel.x -= 1.5f * vn * n.x; it.vel.z -= 1.5f * vn * n.z; if (vn < -3.f) { sfx(Sfx::Bonk, it.pos, 0.9f + rng.f() * 0.4f, 0.6f); it.squash = 0.4f; } }
+        const float e = boing ? 1.9f : 1.5f;
+        if (vn < 0) { it.vel.x -= e * vn * n.x; it.vel.z -= e * vn * n.z; if (vn < -3.f) { it.bounces++; sfx(boing ? Sfx::Boing : Sfx::Bonk, it.pos, 0.9f + rng.f() * 0.4f, 0.6f); it.squash = 0.4f; } }
       }
     }
     // truck
@@ -365,7 +371,7 @@ void Game::updateItems(float dt) {
         else if (it.airT > 2.5f && onGround) { it.forceFeed = false; }
         // Fly past: feeding window by horizontal proximity to the hopper itself
         if (!eat && distXZ(it.pos, hopperPos()) < 1.9f && it.pos.y < 3.6f && it.vel.y < 1.f) eat = true;
-      } else if (!(d.flags & F_TOOL) && it.life > 0.8f && lenXZ(it.vel) > 1.2f && distXZ(it.pos, hopperPos()) < 1.7f && it.pos.y < 3.4f && !it.junk) {
+      } else if (!(d.flags & F_TOOL) && it.life > 0.8f && lenXZ(it.vel) > 1.2f && distXZ(it.pos, hopperPos()) < (goals.twist == (int)Twist::Boing && it.thrownBy >= 0 && it.bounces > 0 ? 2.7f : 1.7f) && it.pos.y < 3.4f && !it.junk) {
         eat = true;
       }
       if (eat && it.id != ItemId::BinEmpty) { feedItem(i, it.thrownBy); continue; }

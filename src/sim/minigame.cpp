@@ -50,7 +50,7 @@ void miniInit(Game& g) {
 }
 
 bool miniFits(const Game& g) {
-  if (g.outcome != Outcome::Running || g.cfg.practice || g.phone.st != PhSt::Idle || g.phoneDramatic() || g.tr.fire > 0.3f) return false;
+  if (g.outcome != Outcome::Running || g.cfg.practice || g.phone.st != PhSt::Idle || g.phoneDramatic() || g.upBusy() || g.tr.fire > 0.3f) return false;
   if (g.tr.ap == Ap::Dump || g.tr.ap == Ap::Done || g.tr.s > g.world.dumpS - 45.f || g.handoverT > 0) return false;
   if (g.sp.k != SpKind::None || g.goals.kp != Kick::None) return false;
   for (const Player& p : g.pl) if (p.joined && p.ctl == Ctl::Human && p.st == PState::Swim && g.plc.beach.dolphin[p.idx & 1].state) return false;

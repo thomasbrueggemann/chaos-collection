@@ -77,6 +77,7 @@ struct DrawCtx {
   V3 cam;
   V3 camRight, camUp, camFwd;
   const Game* game = nullptr;
+  bool nobody = false;   // drawing something that is being carried off: no people on it or at its windows (nobody goes into the truck)
 };
 
 void drawItem(DrawCtx& c, const Item& it, int idx);
