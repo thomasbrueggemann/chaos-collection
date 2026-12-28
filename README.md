@@ -132,6 +132,7 @@ these sudden ones off.
 | 9 | **SPLAT THE MAT** | Paint the floor in your colour, over everybody else's. Buckets make one giant splat. |
 | 10 | **MUSICAL TOILETS** | The music stops, everybody sits. There is always one toilet too few. |
 | 11 | **GNOME ALONE** | Steal three cookies behind the giant gnome's back. When he turns round: freeze. |
+| 12 | **SPLASH DASH** | A race down a giant waterslide in the sky. You slide by yourself; steer, take the inside of the curves, overtake, torpedo the others out of the way. |
 
 `./run.sh --party` starts the mode right away (`--mini N` picks the first game); `./run.sh --mini N` is a shift that soon turns into that game.
 A new one needs two files of its own, see `src/sim/minis/mini_ext.hpp`.
@@ -241,7 +242,7 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --scene NAME                     title|join|join2|characters|select|garage|levels|thumb|settings|wizard|solo|shift|boom|results|chars|
                                    phoneqr|phonesetup|phoneready|phoneerror|phonering|phonecall|phonesplash|phonefx|
                                    swim|dolphin|gadgets|party|mini_cup|mini_<name> (race, bumper, rain, potato, sausage, pump, waffle,
-                                   colour, chicken, paint, toilet, gnome)
+                                   colour, chicken, paint, toilet, gnome, slide)
                                    (CC_SIT=0..11 picks the situation, CC_OPT=0..2 the answer, CC_SAY=text other words)|practice|practice1
   --practice                       straight into the practice yard with the connected pads (else WASD keys); --solo: one player
   --out DIR --screenshot-at T,T    save screenshots (seconds) from a scene and exit; prints frame-time JSON
@@ -251,7 +252,7 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --hidpi / --no-hidpi             native Retina rendering (default on for the live window)
   --bots [--bot-seconds N]         windowed: let scripted bots play (and exit after N seconds)
   --party                          straight into the mini games mode (--solo: with the robot; --mini N comes first)
-  --mini 0..11                     a shift that soon turns into this mini game; --minis: mini games in --bots and --headless runs as well
+  --mini 0..12                     a shift that soon turns into this mini game; --minis: mini games in --bots and --headless runs as well
   --zerog                          this shift surely hides the secret button (see A secret)
   --phone-fake                     a pretend phone: P connects, picks up and hangs up, 1 2 3 decide, 4 5 6 7 are the gadgets. With --bots or --headless the
                                    answers come by themselves (seeded); without it headless runs have no calls

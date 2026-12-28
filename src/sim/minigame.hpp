@@ -13,13 +13,14 @@
 #include "sim/minis/paint.hpp"
 #include "sim/minis/toilet.hpp"
 #include "sim/minis/gnome.hpp"
+#include "sim/minis/slide.hpp"
 
 namespace cc {
 
 struct Game;
 struct PadFrame;
 
-enum class MiniKind : int { Race, Bumper, Rain, Potato, Sausage, Pump, Waffle, Colour, Chicken, Paint, Toilet, Gnome, COUNT };   // from Pump on: src/sim/minis, see mini_ext.hpp
+enum class MiniKind : int { Race, Bumper, Rain, Potato, Sausage, Pump, Waffle, Colour, Chicken, Paint, Toilet, Gnome, Slide, COUNT };   // from Pump on: src/sim/minis, see mini_ext.hpp
 constexpr int MINI_COUNT = (int)MiniKind::COUNT;
 struct MiniDef { const char* name; const char* rule; const char* hint; const char* btn; float secs; };   // btn: what the A button does
 const MiniDef& miniDef(MiniKind k);
@@ -79,14 +80,14 @@ struct MiniGame {
   int gained = 0;                            // stars the crew took home
   float lonely = 0;                          // knockout: seconds since the last of the crew went out
   // the games in src/sim/minis: what each has to remember
-  MiniPumpState pump; MiniWaffleState waffle; MiniColourState colour; MiniChickenState chicken; MiniPaintState paint; MiniToiletState toilet; MiniGnomeState gnome;
+  MiniPumpState pump; MiniWaffleState waffle; MiniColourState colour; MiniChickenState chicken; MiniPaintState paint; MiniToiletState toilet; MiniGnomeState gnome; MiniSlideState slide;
   MiniParty party;
   // director
   float due = 80; int played = 0; uint32_t used = 0; int wins[2] = {0, 0};
 
   bool on() const { return ph != MiniPh::Off; }
   bool race() const { return on() && k == MiniKind::Race; }
-  bool arena() const { return on() && k != MiniKind::Race; }
+  bool arena() const { return on() && k != MiniKind::Race && k != MiniKind::Slide; }   // everybody in one picture
   bool playing() const { return ph == MiniPh::Play || ph == MiniPh::Finish; }
 };
 

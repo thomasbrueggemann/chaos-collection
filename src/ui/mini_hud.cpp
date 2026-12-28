@@ -34,7 +34,7 @@ static int racePos(const Game& g, int i) { const MiniGame& m = g.mini; if (m.r[i
 
 void drawMiniView(Scene& sc, const Game& g, Rectangle vp, int pl, const Camera3D& cam, float time, bool shared) {
   const MiniGame& m = g.mini; const float S = clampf(vp.height / 1080.f, 0.45f, 2.f) * (shared ? 1.f : 0.95f);
-  const bool race = m.k == MiniKind::Race;
+  const bool race = miniTrack(m.k);
   BeginScissorMode((int)vp.x, (int)vp.y, (int)vp.width, (int)vp.height);
   if (m.ph != MiniPh::Result) for (int i = 0; i < MINI_RUNNERS; i++) {   // names over the heads
     const MiniRunner& r = m.r[i]; if (!r.on || r.out || r.p.y < -3.f || (!shared && i == pl)) continue;
@@ -44,11 +44,11 @@ void drawMiniView(Scene& sc, const Game& g, Rectangle vp, int pl, const Camera3D
     text(n, vp.x + s.x, vp.y + s.y - fs * 0.5f, fs, col.r + col.g + col.b > 560 ? INK : WHITE, Center, NOCOL);
   }
   drawPops(sc, vp, cam, S);
-  if (m.k == MiniKind::Race && (m.playing() || m.ph == MiniPh::Count)) {
+  if (race && (m.playing() || m.ph == MiniPh::Count)) {
     const MiniRunner& r = m.r[pl]; const float x = vp.x + 34 * S, y = vp.y + vp.height - 150 * S; const int pos = racePos(g, pl);
     static const Color pc[5] = {WHITE, NANA, C(215, 225, 240), C(240, 170, 110), C(200, 180, 230)}; if (m.ph != MiniPh::Count) text(kOrd[pos], x, y, 120 * S, pc[pos], Left, INK, 9 * S);
-    const float bx = vp.x + vp.width - 100 * S, by = vp.y + vp.height - 100 * S, R = 66 * S; DrawCircle((int)bx, (int)by, R + 6 * S, INK); DrawCircle((int)bx, (int)by, R, r.item != MiniItem::None ? C(120, 90, 200) : C(70, 58, 110));
-    if (r.item != MiniItem::None) { if (r.itemT < 0.7f) itemPicture((MiniItem)(1 + (int)(time * 14.f) % 3), bx, by, R * 0.72f, time); else { itemPicture(r.item, bx, by, R * (0.72f + 0.05f * std::sin(time * 8.f)), time); buttonIcon(Btn::A, bx - R * 1.35f, by + R * 0.45f, 27 * S); } } else text("?", bx, by - R * 0.55f, R * 1.1f, C(120, 104, 170), Center, NOCOL);
+    if (m.k == MiniKind::Race) { const float bx = vp.x + vp.width - 100 * S, by = vp.y + vp.height - 100 * S, R = 66 * S; DrawCircle((int)bx, (int)by, R + 6 * S, INK); DrawCircle((int)bx, (int)by, R, r.item != MiniItem::None ? C(120, 90, 200) : C(70, 58, 110));
+    if (r.item != MiniItem::None) { if (r.itemT < 0.7f) itemPicture((MiniItem)(1 + (int)(time * 14.f) % 3), bx, by, R * 0.72f, time); else { itemPicture(r.item, bx, by, R * (0.72f + 0.05f * std::sin(time * 8.f)), time); buttonIcon(Btn::A, bx - R * 1.35f, by + R * 0.45f, 27 * S); } } else text("?", bx, by - R * 0.55f, R * 1.1f, C(120, 104, 170), Center, NOCOL); }
   }
   EndScissorMode();
 }
@@ -76,7 +76,7 @@ void drawMiniShared(const Game& g, Rectangle F, float time, const GlyphSet own[2
     const float by = y + 350 * u; if (const MiniExt* e = miniExt(m.k); e && !e->stick) {
       const float r = 40 * u, fs = 46 * u, a = buttonSpan(Btn::A, r), b = textWidth(D.btn, fs), q = cx - (a + b + 16 * u) / 2; buttonIcon(Btn::A, q + a / 2, by, r); text(D.btn, q + a + 16 * u, by - 23 * u, fs, INK, Left, NOCOL);
     } else {
-      const char* go = m.k == MiniKind::Race ? "STEER" : "RUN"; const float r = 34 * u, fs = 40 * u, gp = 16 * u, a = buttonSpan(Btn::COUNT, r), b = textWidth(go, fs), c = buttonSpan(Btn::A, r), d = textWidth(D.btn, fs); float q = cx - (a + b + c + d + gp * 2 + 70 * u) / 2;
+      const char* go = miniTrack(m.k) ? "STEER" : "RUN"; const float r = 34 * u, fs = 40 * u, gp = 16 * u, a = buttonSpan(Btn::COUNT, r), b = textWidth(go, fs), c = buttonSpan(Btn::A, r), d = textWidth(D.btn, fs); float q = cx - (a + b + c + d + gp * 2 + 70 * u) / 2;
       buttonIcon(Btn::COUNT, q + a / 2, by, r); q += a + gp; text(go, q, by - 20 * u, fs, INK, Left, NOCOL); q += b + 70 * u; buttonIcon(Btn::A, q + c / 2, by, r); q += c + gp; text(D.btn, q, by - 20 * u, fs, INK, Left, NOCOL);
     }
     int n = 0, k = 0; for (int i = 0; i < 2; i++) n += g.pl[i].joined && g.pl[i].ctl == Ctl::Human;
@@ -86,9 +86,9 @@ void drawMiniShared(const Game& g, Rectangle F, float time, const GlyphSet own[2
   }
   if (m.ph == MiniPh::Count) { const int n = 3 - (int)m.t; const float f = m.t - std::floor(m.t), s = (320.f - 110.f * easeOutBack(sat(f * 3.f))) * u; text(std::to_string(std::max(1, n)), cx, H * 0.42f - s / 2, s, NANA, Center, withAlpha(INK, 1.f), s * 0.06f); }
   if (m.ph == MiniPh::Play && m.t < 0.9f) { const float s = 230 * u * (1.f + 0.2f * std::sin(m.t * 20.f) * (1 - m.t)); text("GO!", cx, H * 0.4f - s / 2, s, withAlpha(C(120, 255, 140), sat((0.9f - m.t) * 4.f)), Center, withAlpha(INK, sat((0.9f - m.t) * 4.f)), s * 0.06f); }
-  if (m.ph == MiniPh::Finish) { const float s = 190 * u * easeOutBack(sat(m.t * 3.f)); text(m.k == MiniKind::Race ? "FINISH!" : "STOP!", cx, H * 0.38f - s / 2, s, WHITE, Center, INK, s * 0.06f); }
+  if (m.ph == MiniPh::Finish) { const float s = 190 * u * easeOutBack(sat(m.t * 3.f)); text(miniTrack(m.k) ? "FINISH!" : "STOP!", cx, H * 0.38f - s / 2, s, WHITE, Center, INK, s * 0.06f); }
   if (m.playing()) {
-    if (m.k == MiniKind::Race) {   // a road with four dots on it
+    if (miniTrack(m.k)) {   // a road with four dots on it
       const float w = std::min(900 * u, W * 0.7f), x = cx - w / 2, y = 34 * u; DrawRectangleRounded(Rectangle{x - 26 * u, y - 10 * u, w + 52 * u, 46 * u}, 0.5f, 10, INK); DrawRectangleRounded(Rectangle{x - 18 * u, y - 3 * u, w + 36 * u, 32 * u}, 0.5f, 10, C(92, 88, 112)); for (int i = 0; i < 18; i++) DrawRectangle((int)(x + w * (i + 0.3f) / 18.f), (int)(y + 11 * u), (int)(w / 40.f), (int)std::max(2.f, 4 * u), C(200, 200, 215)); for (int i = 0; i < 6; i++) DrawRectangle((int)(x + w + (i % 2) * 8 * u), (int)(y - 3 * u + (i / 2 * 2 + i % 2) * 5.4f * u), (int)(8 * u), (int)(5.6f * u), WHITE);
       for (int i = MINI_RUNNERS - 1; i >= 0; i--) if (m.r[i].on) { const float px = x + w * sat(m.r[i].p.z / m.len), R = (i < 2 ? 24 : 17) * u; DrawCircle((int)px, (int)(y + 13 * u), R, INK); DrawCircle((int)px, (int)(y + 13 * u), R - 4 * u, miniColor(g, i)); if (i < 2) text(std::string(1, miniName(g, i)[0]), px, y - 3 * u, 32 * u, WHITE, Center, INK, 3 * u); }
     } else {                        // names and points, and the clock in the middle
@@ -104,7 +104,7 @@ void drawMiniShared(const Game& g, Rectangle F, float time, const GlyphSet own[2
     std::string head; for (int i = 0, k = 0; i < n; i++) if (m.r[ord[i]].place == 1) { head += (k++ ? " & " : "") + std::string(miniName(g, ord[i])); } head += m.tie ? " WIN!" : " WINS!"; const float hs = 118 * u * in; const float hw = textWidth(head, hs), k = hw > W * 0.9f ? W * 0.9f / hw : 1.f; text(head, cx, 40 * u, hs * k, NANA, Center, INK, 8 * u);
     const float rw = std::min((m.party.on ? 900 : 720) * u, W - 40), rh = 76 * u, x = cx - rw / 2, y0 = H - (n * (rh + 12 * u) + 120 * u) * in;
     for (int i = 0; i < n; i++) { const MiniRunner& r = m.r[ord[i]]; const float y = y0 + i * (rh + 12 * u); DrawRectangleRounded(Rectangle{x - 5 * u, y - 5 * u, rw + 10 * u, rh + 10 * u}, 0.4f, 8, INK); DrawRectangleRounded(Rectangle{x, y, rw, rh}, 0.4f, 8, CREAM); DrawRectangleRounded(Rectangle{x, y, 120 * u, rh}, 0.4f, 8, miniColor(g, ord[i])); text(kOrd[std::clamp(r.place, 1, 4)], x + 60 * u, y + 14 * u, 46 * u, WHITE, Center, INK, 4 * u); fit(miniName(g, ord[i]), x + 145 * u, y + 14 * u, 46 * u, rw - (m.party.on ? 560 : 370) * u, C(70, 40, 100), Left, NOCOL);
-      char b[32]; if (m.k == MiniKind::Race) { if (r.doneT > 0) std::snprintf(b, sizeof b, "%.1f s", r.doneT); else std::snprintf(b, sizeof b, "NEARLY!"); } else if (miniKnockout(m.k)) std::snprintf(b, sizeof b, r.out ? "%.0f s" : "STILL UP!", r.score); else std::snprintf(b, sizeof b, "%d", (int)r.score); text(b, x + rw - (m.party.on ? 236 : 24) * u, y + 17 * u, 42 * u, C(70, 40, 100), Right, NOCOL);
+      char b[32]; if (miniTrack(m.k)) { if (r.doneT > 0) std::snprintf(b, sizeof b, "%.1f s", r.doneT); else std::snprintf(b, sizeof b, "NEARLY!"); } else if (miniKnockout(m.k)) std::snprintf(b, sizeof b, r.out ? "%.0f s" : "STILL UP!", r.score); else std::snprintf(b, sizeof b, "%d", (int)r.score); text(b, x + rw - (m.party.on ? 236 : 24) * u, y + 17 * u, 42 * u, C(70, 40, 100), Right, NOCOL);
       if (m.party.on) {      // cup points: these, and all of them so far
         const int k2 = ord[i]; const float tick = sat((m.t - 0.5f) * 1.6f); DrawRectangleRounded(Rectangle{x + rw - 206 * u, y + 8 * u, 196 * u, rh - 16 * u}, 0.4f, 8, C(70, 40, 100)); drawStar(x + rw - 176 * u, y + rh / 2, 20 * u, NANA, time);
         text("+" + std::to_string(m.party.got[k2]), x + rw - 150 * u, y + 20 * u, 36 * u, C(150, 255, 190), Left, NOCOL); text(std::to_string(m.party.total[k2] - (int)std::lround(m.party.got[k2] * (1.f - tick))), x + rw - 22 * u, y + 13 * u, 50 * u, NANA, Right, NOCOL); } }

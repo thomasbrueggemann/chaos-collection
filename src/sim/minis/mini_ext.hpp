@@ -24,12 +24,19 @@ struct MiniExt {
   void (*move)(Game& g, int i, MiniIn& in, float dt) = nullptr;   // before runner i is moved: look at or change what it wants
   void (*step)(Game& g, float dt) = nullptr;           // after everybody has moved
   MiniIn (*robot)(Game& g, int i, float dt) = nullptr; // what a robot does; r.skill 0..1, r.think / r.want / r.lane / r.jump are its memory
+  // a race down a track of its own (track = true): r.p.x across (+ is right on the screen), y above the track, z along it; everybody gets a camera
+  // of their own, r.done / r.doneT / m.len decide. run does everything in place of walking, at says where a point of the track is in the world
+  bool track = false;
+  void (*run)(Game& g, float dt) = nullptr;
+  V3 (*at)(const Game& g, V3 p, float* yaw) = nullptr;
   bool (*over)(const Game& g) = nullptr;               // finished early? (the clock and the last one standing are taken care of)
 };
 
 const MiniExt* miniExt(MiniKind k);                    // null for the first five, which live in minigame.cpp
 bool miniPoints(MiniKind k);                           // points that count while playing
 bool miniClock(MiniKind k);                            // plays against the clock
+bool miniTrack(MiniKind k);                            // first over the finish line
+MiniIn miniHands(Game& g, int i, float dt);            // for run: what runner i wants, person, phone or robot
 bool miniKnockout(MiniKind k);                         // last one standing
 
 // helpers for the games
@@ -40,6 +47,6 @@ void miniKnock(Game& g, int i, V3 v, const char* word);                        /
 bool miniKid(const Game& g, int i);                                            // that runner plays in kid mode
 inline V3 miniAt(const Game& g, int i) { return g.mini.at + g.mini.r[i].p; }    // where to put sounds, words and sparks
 
-extern const MiniExt miniPump, miniWaffle, miniColour, miniChicken, miniPaint, miniToilet, miniGnome;
+extern const MiniExt miniPump, miniWaffle, miniColour, miniChicken, miniPaint, miniToilet, miniGnome, miniSlide;
 
 }  // namespace cc

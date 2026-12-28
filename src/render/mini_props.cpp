@@ -13,7 +13,7 @@ Color miniColor(const Game& g, int i) {
 const MiniLook* miniLook(MiniKind k) {
   switch (k) {
     case MiniKind::Pump: return &lookPump; case MiniKind::Waffle: return &lookWaffle; case MiniKind::Colour: return &lookColour; case MiniKind::Chicken: return &lookChicken;
-    case MiniKind::Paint: return &lookPaint; case MiniKind::Toilet: return &lookToilet; case MiniKind::Gnome: return &lookGnome; default: return nullptr;
+    case MiniKind::Paint: return &lookPaint; case MiniKind::Toilet: return &lookToilet; case MiniKind::Gnome: return &lookGnome; case MiniKind::Slide: return &lookSlide; default: return nullptr;
   }
 }
 
@@ -132,7 +132,7 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
       for (int s = -1; s <= 1; s += 2) { m.cyl(s * 5.6f, 2.8f, 0.4f, 0.6f, 5.6f, 0.6f, C(255, 110, 140)); m.sph(s * 5.6f, 5.9f, 0.4f, 1.2f, C(255, 214, 70)); }
       m.rbox(0, 5.2f, 0.4f, 11.2f, 1.4f, 0.4f, 0.15f, C(255, 250, 235)); for (int i = 0; i < 14; i++) for (int j = 0; j < 2; j++) if ((i + j) & 1) m.box(-5.2f + i * 0.8f, 4.85f + j * 0.7f, 0.18f, 0.8f, 0.7f, 0.04f, C(30, 28, 40));
     }
-  } else arenaFloor(c, mg);
+  } else if (!miniTrack(mg.k)) arenaFloor(c, mg);
   for (size_t k = 0; k < mg.obj.size(); k++) {
     const MiniObj& o = mg.obj[k]; if (!o.alive || o.off > 0) continue; float yaw; const V3 q = miniWorldAt(game, o.p, &yaw); if (distXZ(q, c.cam) > 95.f) continue; M m{g_, Xf::T(q) * Xf::RY(yaw), 0, Mode::Toon};
     switch (o.k) {
@@ -163,7 +163,7 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
     const MiniRunner& r = mg.r[i]; if (!r.on || (r.out && r.p.y < -30.f)) continue;
     float yaw; const V3 p = miniWorld(game, r, mg.alpha, &yaw); const Color col = miniColor(game, i); const bool phone = i == 2 && mg.pad.on, gary = i == 2 && !phone;
     const float sp = race ? r.v.z : lenXZ(r.v), sq = clampf(r.squash, -0.5f, 0.5f), sy = 1.f - sq * 0.4f, sx = 1.f + sq * 0.25f, hop = sat(sp / 5.f);
-    const float ground = race ? 0.f : mg.at.y; const bool over = race || (lenXZ(r.p) < mg.R && !(mg.ph == MiniPh::Cup && r.place < 4) && !(r.fall > 0 && miniLook(mg.k) && miniLook(mg.k)->ownFloor));   // no ring over a hole
+    const float ground = race ? 0.f : mg.at.y; const bool over = race || (!miniTrack(mg.k) && lenXZ(r.p) < mg.R && !(mg.ph == MiniPh::Cup && r.place < 4) && !(r.fall > 0 && miniLook(mg.k) && miniLook(mg.k)->ownFloor));   // no ring over a hole
     if (over && p.y >= ground - 0.1f) g_.add(P_DISC, Xf::T(p.x, ground + 0.07f, p.z) * Xf::RY(yaw) * Xf::S(race ? 1.8f : 1.5f, 1, race ? 2.8f : 1.5f), C(0, 0, 0), Mode::Shadow, 0.55f);
     if (over && !race) g_.add(P_HOOP, Xf::T(p.x, ground + 0.1f, p.z) * Xf::S(2.5f, 1, 2.5f), col, Mode::Toon, exOf(0, MAT_EMIT));
     const float tip = r.fall > 0 && r.fall < 1.3f ? r.fall * 5.f : 0.f;
@@ -228,6 +228,7 @@ Camera3D Scene::miniCamera(const Game& game, int vp, float dt, float aspect) {
     tgt = R.posAt(s + 6.f, x * 0.7f) + V3{0, 1.2f + r.p.y * 0.5f, 0}; fov = 58.f + 8.f * sat(r.boost) + (aspect < 1.2f ? 6.f : 0.f);
     if (m.ph == MiniPh::Intro) { const float u = smooth(m.t / 2.5f), a = R.yawAt(s) + PI_F + (1.f - u) * 2.4f; pos = V3{p.x, 0, p.z} + fwdFromYaw(a) * lerpf(11.f, 7.6f, u) + V3{0, lerpf(2.2f, 3.7f, u), 0}; tgt = v3(lerpf(p.x, tgt.x, u), 1.2f, lerpf(p.z, tgt.z, u)); }
     if (r.done && m.ph != MiniPh::Intro) { const float a = R.yawAt(s) + 0.5f + (m.ph == MiniPh::Result ? m.t * 0.25f : 0.f); pos = p + fwdFromYaw(a) * 6.5f + V3{0, 2.6f, 0}; tgt = p + V3{0, 1.1f, 0}; }
+  } else if (const MiniLook* l = miniLook(m.k); l && l->camera && m.ph != MiniPh::Cup) { l->camera(game, std::clamp(vp, 0, 1), aspect, pos, tgt, fov);
   } else {
     const float k = std::max(1.f, 1.5f / std::max(aspect, 0.4f)); float d = 1.f; V3 f = m.at;
     if (m.ph == MiniPh::Intro) d = 1.f + 1.6f * (1.f - smooth(m.t / 1.8f));
@@ -235,7 +236,7 @@ Camera3D Scene::miniCamera(const Game& game, int vp, float dt, float aspect) {
     if (m.ph == MiniPh::Cup) { d = 0.62f; f.y += 2.1f; }
     tgt = f + V3{0, 0.4f, -0.8f * d}; pos = f + V3{0, 17.f * k * d, -15.5f * k * d}; fov = 46.f; if (m.ph == MiniPh::Cup) pos = f + V3{std::sin(m.t * 0.4f) * 2.f, 4.2f * k, -13.f * k};
   }
-  const bool cut = !vc.init || distXZ(vc.pos, pos) > 25.f || std::fabs(vc.pos.y - pos.y) > 20.f; const float k = cut ? 1.f : m.k == MiniKind::Race ? dampT(14.f, dt) : dampT(8.f, dt);
+  const bool cut = !vc.init || distXZ(vc.pos, pos) > 25.f || std::fabs(vc.pos.y - pos.y) > 20.f; const float k = cut ? 1.f : miniTrack(m.k) ? dampT(14.f, dt) : dampT(8.f, dt);
   vc.pos = Vector3Lerp(vc.pos, pos, k); vc.target = Vector3Lerp(vc.target, tgt, k); vc.fov = lerpf(vc.fov, fov, cut ? 1.f : dampT(6.f, dt)); vc.init = vc.mini = true;
   const float sh = std::max(shakeAmt, game.shake) * 0.2f; const V3 j{std::sin(time * 61.f) * sh, std::sin(time * 53.f + 1.f) * sh, 0};
   Camera3D cam{}; cam.position = vc.pos + j; cam.target = vc.target + j; cam.up = {0, 1, 0}; cam.fovy = vc.fov; cam.projection = CAMERA_PERSPECTIVE; return cam;

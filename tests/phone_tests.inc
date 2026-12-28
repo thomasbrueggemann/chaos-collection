@@ -236,23 +236,23 @@ static void testPhoneSilence() {
   Audio au; au.master = 0.f; bool dev = au.init(true); if (!dev) std::printf("no sound output here: silence test checks the gate only\n");
   Game g = phoneGame(2, 5); stepN(g, 50.f); g.events.clear();
   PhoneDesk d; FakeCfg fc; fc.connected = true; d.startFake(fc); d.update(&g, 0); d.update(&g, 0); g.phone.calls = 99; CHECK(g.phoneRing(SIT_DUCKS));
-  bool before = false, after = false; int talk = 0; float open = 0; long n0 = 0; PhonePhase was = PhonePhase::None;
+  bool before = false, after = false; int talk = 0, quiet = 0; float open = 0; long n0 = 0; using Clk = std::chrono::steady_clock; auto since = Clk::now(); PhonePhase was = PhonePhase::None;
   for (int i = 0; i < 60 * 12; i++) {
     float dt = 1.f / 60.f; g.step(tune::SIM_DT); g.events.clear(); d.update(&g, dt);
     au.setHush(d.lineOpen()); au.setDuck(d.phase == PhonePhase::Ringing);
     CHECK(au.hushed() == (d.phase == PhonePhase::In || d.phase == PhonePhase::Talk || d.phase == PhonePhase::Out));
-    if (d.phase != was) { if (d.phase == PhonePhase::In) { open = 0; n0 = au.totalPlayed; } was = d.phase; }
+    if (d.phase != was) { if (d.phase == PhonePhase::In) { open = 0; since = Clk::now(); n0 = au.totalPlayed; } was = d.phase; }
     au.setMusic((int)MusicKind::Game); au.setEngine(true, 0.5f, 0.6f);                          // everybody keeps asking for noise
     for (Sfx s : {Sfx::Pop, Sfx::Fanfare, Sfx::Cheer, Sfx::UiSelect, Sfx::HornGoose}) au.play(s, 1.f);
     au.update(dt); open += dt;
-    if (d.lineOpen()) { talk++; CHECK(au.totalPlayed == n0); if (open > 0.15f) CHECK(au.sounding() == 0); }
+    if (d.lineOpen()) { talk++; CHECK(au.totalPlayed == n0); if (open > 0.15f && std::chrono::duration<float>(Clk::now() - since).count() > 0.25f) { quiet++; CHECK(au.sounding() == 0); } }   // this loop runs faster than life, the sound card does not: give it real time to take the order
     else if (d.phase == PhonePhase::Ringing) before |= au.sounding() > 0;
     else if (d.phase == PhonePhase::Splash) after |= au.sounding() > 0;
     if (i == 60) d.fake()->pressPhone();
     if (i == 60 * 5) d.fake()->pressOption(0);
     if (dev) usleep(2000);
   }
-  CHECK(talk > 200); if (dev) { CHECK(before); CHECK(after); }                                // loud, silent, loud again
+  CHECK(talk > 200); if (dev) { CHECK(quiet > 50); CHECK(before); CHECK(after); }                                // loud, silent, loud again
   au.shutdown();
 }
 

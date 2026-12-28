@@ -13,6 +13,7 @@ static Game miniGame(uint64_t seed, int shift, Ctl who = Ctl::Bot, bool minis = 
 #include "minis/paint.inc"
 #include "minis/toilet.inc"
 #include "minis/gnome.inc"
+#include "minis/slide.inc"
 
 // By hand: chaos_tests --lab K [games]. Robots play mini game K: how long it takes, who wins, what they score.
 static int miniLab(int k, int games) {
@@ -55,7 +56,7 @@ static void testParty() {
 }
 
 static void testMinis() {
-  testParty(); testMiniPump(); testMiniWaffle(); testMiniColour(); testMiniChicken(); testMiniPaint(); testMiniToilet(); testMiniGnome();
+  testParty(); testMiniPump(); testMiniWaffle(); testMiniColour(); testMiniChicken(); testMiniPaint(); testMiniToilet(); testMiniGnome(); testMiniSlide();
   // every game on every street: it ends, somebody wins, nobody leaves the picture, and the shift goes on where it stopped
   for (int k = 0; k < MINI_COUNT; k++) {
     int won[MINI_RUNNERS] = {0}, sfx = 0;
@@ -67,16 +68,16 @@ static void testMinis() {
         g.step(tune::SIM_DT); steps++; for (const Event& e : g.events) sfx += e.k == EvKind::Sfx; g.events.clear();
         for (const MiniRunner& r : g.mini.r) if (r.on) {
           CHECK(finite3(r.p) && finite3(r.v));
-          if (g.mini.k == MiniKind::Race) { CHECK(std::fabs(r.p.x) <= MINI_LANE + 0.6f); CHECK(r.p.z < g.mini.len + 60.f); } else if (r.fall <= 0) CHECK(lenXZ(r.p) <= MINI_R + 0.6f);
+          if (g.mini.k == MiniKind::Race) { CHECK(std::fabs(r.p.x) <= MINI_LANE + 0.6f); CHECK(r.p.z < g.mini.len + 60.f); } else if (g.mini.k == MiniKind::Slide) { CHECK(std::fabs(r.p.x) <= 9.f && r.p.z < g.mini.len + 25.f); } else if (r.fall <= 0) CHECK(lenXZ(r.p) <= MINI_R + 0.6f);
         }
         if (g.mini.ph == MiniPh::Result && !result) { result = true; CHECK(g.mini.winner >= 0 && g.mini.r[g.mini.winner].place == 1); won[g.mini.winner]++; }
       }
-      CHECK(!g.mini.on()); CHECK(result); CHECK(steps > 60 * 8);
+      CHECK(!g.mini.on()); CHECK(result); if (sfx == 0) std::printf("no sound in %s\n", miniDef((MiniKind)k).name); CHECK(steps > 60 * 8);
       CHECK(g.t == t); CHECK(g.tr.s == s); CHECK(g.pl[0].pos.x == p0.x && g.pl[0].pos.z == p0.z); CHECK(g.items.size() == items);
       CHECK(g.tr.stab >= stab); CHECK(g.score >= score);                  // only something to win
       g.step(tune::SIM_DT); CHECK(g.t > t);
     }
-    CHECK(sfx > 0); int winners = 0; for (int w : won) winners += w > 0; CHECK(winners >= 3);     // no kind of runner is hopeless
+    CHECK(sfx > 0); int winners = 0; for (int w : won) winners += w > 0; if (winners < 3) std::printf("too few winners in %s\n", miniDef((MiniKind)k).name); CHECK(winners >= 3);     // no kind of runner is hopeless
   }
   // the same dice, the same game
   { Game a = miniGame(7, 1), b = miniGame(7, 1); miniStart(a, MiniKind::Potato); miniStart(b, MiniKind::Potato); for (int i = 0; i < 1800; i++) { a.step(tune::SIM_DT); b.step(tune::SIM_DT); } for (int i = 0; i < MINI_RUNNERS; i++) CHECK(a.mini.r[i].p.x == b.mini.r[i].p.x && a.mini.r[i].score == b.mini.r[i].score); }

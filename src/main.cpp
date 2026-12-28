@@ -10,7 +10,7 @@ int main(int argc, char** argv) {
                 "  --bench SECONDS [--bench-paced] --scene NAME --width W --height H [--hidpi]   measure every picture (see tests/bench.sh)\n"
                 "  --practice     straight into the practice yard (first two pads, or WASD keys; add --solo for one player)\n"
                 "  --party        only mini games, one after the other (--solo: with the robot buddy)\n"
-                "  --mini 0..11   a shift that soon turns into this mini game; with --party: this one first (the list is in the README)\n"
+                "  --mini 0..12   a shift that soon turns into this mini game; with --party: this one first (the list is in the README)\n"
                 "  --phone-fake   a pretend phone: P picks up and hangs up, 1 2 3 decide, 4 5 6 7 are the gadgets (bots and --headless answer by themselves)\n");
     return 0;
   }
