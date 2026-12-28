@@ -5,6 +5,7 @@ wait 2
 tap DOWN
 tap DOWN
 tap DOWN
+tap DOWN
 tap F
 until wizard
 wait 0.8
