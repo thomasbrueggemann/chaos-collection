@@ -126,7 +126,12 @@ these sudden ones off.
 | 3 | **STINKY POTATO** | Don't be the one holding the bag when it goes SPLOOSH. |
 | 4 | **SAUSAGE SPIN** | Jump over a giant sausage that turns faster and faster. |
 | 5 | **PUMP IT UP** | Hammer the button until your balloon goes KA-BANG. |
-@@NEW@@
+| 6 | **WOBBLY WAFFLES** | The floor is breakfast. Every waffle takes two bites, then it drops. Jump! |
+| 7 | **COLOUR PANIC** | Run to the colour on the sign before all the others fall away. Do not trust the sign completely. |
+| 8 | **CHICKEN CHASE** | Catch chickens. They live on your head now. The golden one counts triple. |
+| 9 | **SPLAT THE MAT** | Paint the floor in your colour, over everybody else's. Buckets make one giant splat. |
+| 10 | **MUSICAL TOILETS** | The music stops, everybody sits. There is always one toilet too few. |
+| 11 | **GNOME ALONE** | Steal three cookies behind the giant gnome's back. When he turns round: freeze. |
 
 `./run.sh --party` starts the mode right away (`--mini N` picks the first game); `./run.sh --mini N` is a shift that soon turns into that game.
 A new one needs two files of its own, see `src/sim/minis/mini_ext.hpp`.

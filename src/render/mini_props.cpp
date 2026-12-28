@@ -163,7 +163,7 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
     const MiniRunner& r = mg.r[i]; if (!r.on || (r.out && r.p.y < -30.f)) continue;
     float yaw; const V3 p = miniWorld(game, r, mg.alpha, &yaw); const Color col = miniColor(game, i); const bool phone = i == 2 && mg.pad.on, gary = i == 2 && !phone;
     const float sp = race ? r.v.z : lenXZ(r.v), sq = clampf(r.squash, -0.5f, 0.5f), sy = 1.f - sq * 0.4f, sx = 1.f + sq * 0.25f, hop = sat(sp / 5.f);
-    const float ground = race ? 0.f : mg.at.y; const bool over = race || (lenXZ(r.p) < mg.R && !(mg.ph == MiniPh::Cup && r.place < 4));
+    const float ground = race ? 0.f : mg.at.y; const bool over = race || (lenXZ(r.p) < mg.R && !(mg.ph == MiniPh::Cup && r.place < 4) && !(r.fall > 0 && miniLook(mg.k) && miniLook(mg.k)->ownFloor));   // no ring over a hole
     if (over && p.y >= ground - 0.1f) g_.add(P_DISC, Xf::T(p.x, ground + 0.07f, p.z) * Xf::RY(yaw) * Xf::S(race ? 1.8f : 1.5f, 1, race ? 2.8f : 1.5f), C(0, 0, 0), Mode::Shadow, 0.55f);
     if (over && !race) g_.add(P_HOOP, Xf::T(p.x, ground + 0.1f, p.z) * Xf::S(2.5f, 1, 2.5f), col, Mode::Toon, exOf(0, MAT_EMIT));
     const float tip = r.fall > 0 && r.fall < 1.3f ? r.fall * 5.f : 0.f;
