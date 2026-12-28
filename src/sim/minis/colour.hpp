@@ -5,7 +5,7 @@ namespace cc {
 constexpr int FIELDS = 19, FIELD_COLOURS = 5;      // hexagons: one in the middle, two rings around it; five colours, each with a sign of its own
 constexpr float FIELD_A = 2.15f;                   // from the middle of a field to its side, metres
 enum class ColourPh : int { Mix, Call, Drop };     // Mix: all fields there, the sign is still turning; Call: the sign shows it, the clock runs; Drop: the others are gone
-enum class ColourRule : int { Find, Not, Change, Shrink };   // Find: go there; Not: anywhere but there; Change: halfway the sign says something else; Shrink: the last field gets smaller and smaller
+enum class ColourRule : int { Find, Not, Change, Shrink, Memory };   // Find: go there; Not: anywhere but there; Change: halfway the sign says something else; Memory: the fields go grey just when the sign says where to go; Shrink: the last field gets smaller and smaller
 struct MiniColourState {
   ColourPh ph = ColourPh::Mix; ColourRule rule = ColourRule::Find; float t = 1.6f, dur = 1.6f;   // t: seconds left of this phase, dur: how long it is
   int round = 0, col[FIELDS] = {}, was[FIELDS] = {};   // was: last round's colours (render)

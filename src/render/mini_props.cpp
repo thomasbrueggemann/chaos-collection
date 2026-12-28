@@ -90,7 +90,8 @@ static void brolly(M m, Color col) {
 static void arenaFloor(DrawCtx& c, const MiniGame& mg) {
   Gfx& g = c.g; const float R = mg.R, t = c.time; const bool bump = mg.k == MiniKind::Bumper; M m{g, Xf::T(mg.at), 0, Mode::Toon};
   static const Color deck[5][2] = {{C(255, 214, 92), C(255, 196, 60)}, {C(110, 200, 250), C(86, 178, 240)}, {C(170, 224, 130), C(144, 206, 108)}, {C(190, 160, 240), C(172, 138, 230)}, {C(255, 176, 150), C(250, 152, 126)}};
-  const MiniLook* look = miniLook(mg.k); const Color* dk = look ? look->deck : deck[(int)mg.k % 5]; const bool own = look && look->ownFloor; const float low = own ? 9.f : 0.f;   // own floor: nothing but clouds far below
+  const MiniLook* look = miniLook(mg.k); const Color* dk = look ? look->deck : deck[(int)mg.k % 5];
+  static const Color ruled[4][2] = {{}, {C(214, 240, 255), C(170, 220, 250)}, {C(255, 178, 84), C(255, 142, 60)}, {C(255, 226, 96), C(250, 200, 50)}}; if (mg.k == MiniKind::Potato && mg.ph != MiniPh::Cup && mg.twist.rule != PotatoRule::Plain) dk = ruled[(int)mg.twist.rule];      /* the floor shows this round's rule */ const bool own = look && look->ownFloor; const float low = own ? 9.f : 0.f;   // own floor: nothing but clouds far below
   if (!own) {
   // the deck: a fat drum with rings and wedges, so distances are easy to read
   m.cyl(0, -0.75f, 0, R * 2.f, 1.5f, R * 2.f, dk[1]); for (int i = 0; i < 6; i++) g.add(P_BOX, Xf::T(mg.at.x, mg.at.y - 0.012f, mg.at.z) * Xf::RY(i * PI_F / 6.f) * Xf::S(R * 0.17f, 0.024f, R * 1.93f), dk[0], Mode::Toon);
@@ -142,6 +143,7 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
       case MObj::Banana: for (int i = 0; i < 4; i++) m.sphr(std::sin(i * PI_F * 0.5f + 0.4f) * 0.32f, 0.12f, std::cos(i * PI_F * 0.5f + 0.4f) * 0.32f, 0.26f, 0.12f, 0.6f, C(255, 226, 60), 0, 0); m.cone(0, 0.36f, 0, 0.22f, 0.5f, 0.22f, C(255, 226, 60)); m.sph(0, 0.62f, 0, 0.1f, C(110, 80, 40)); break;
       case MObj::Ramp: m.wedge(0, 0.45f, 0, 2.6f, 0.9f, 2.6f, C(90, 180, 250), PI_F); for (int i = 0; i < 3; i++) m.box(0, 0.42f + (i - 1) * 0.28f, (i - 1) * 0.8f, 1.2f, 0.05f, 0.25f, C(255, 255, 255), 0, -0.333f); break;
       case MObj::Puddle: g_.add(P_DISC, Xf::T(q.x, 0.05f, q.z) * Xf::RY((float)k) * Xf::S(3.2f, 1, 2.4f), C(90, 170, 235), Mode::Toon); g_.add(P_DISC, Xf::T(q.x + 0.3f, 0.06f, q.z + 0.2f) * Xf::S(1.5f, 1, 0.7f), C(190, 228, 255), Mode::Toon); break;
+      case MObj::Tyre: { const float a = o.p.z * 0.63f + mg.clock * 1.35f, roll = 3.9f * std::sin(a) / 0.62f; M w{g_, m.base * Xf::T(0, 0.72f, 0) * Xf::RZ(roll), 0, Mode::Toon}; w.tor(0, 0, 0, 1.45f, 1.9f, 1.45f, C(44, 42, 56), PI_F * 0.5f); w.cyl(0, 0, 0, 0.8f, 0.24f, 0.8f, C(255, 214, 70), PI_F * 0.5f); for (int i = 0; i < 4; i++) { const float b = i * PI_F * 0.5f; w.sph(std::sin(b) * 0.24f, std::cos(b) * 0.24f, -0.12f, 0.13f, C(120, 90, 40)); } g_.add(P_BOX, Xf::T(q.x, 0.04f, q.z) * Xf::RY(yaw) * Xf::S(1.3f, 0.01f, 0.5f), C(0, 0, 0), Mode::Shadow, 0.5f); break; }
       default: {   // falling things and where they will land
         const V3 f = mg.at + V3{o.p.x, 0.08f, o.p.z}; const float u = 1.f - sat(o.p.y / 15.f); g_.add(P_DISC, Xf::T(f) * Xf::S(0.6f + u * 0.9f, 1, 0.6f + u * 0.9f), o.k == MObj::Stink ? C(90, 150, 40) : o.k == MObj::Gold ? C(230, 160, 20) : C(40, 60, 110), Mode::Alpha, 0.25f + 0.45f * u);
         m.base = m.base * Xf::RY(t * 2.f + (float)k) * Xf::RX(0.3f * std::sin(t * 3.f + (float)k)); if (o.k == MObj::Stink) stinkBag(m, t, 1.1f, C(110, 180, 60)); else goodThing(m, o.look, t, o.k == MObj::Gold);
@@ -153,6 +155,17 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
   if (mg.ph == MiniPh::Cup) for (int i = 0; i < MINI_RUNNERS; i++) if (const MiniRunner& r = mg.r[i]; r.on && miniStepY(r.place) > 0) {      // the steps
     const float h = miniStepY(r.place); static const Color sc[3] = {C(255, 214, 70), C(205, 214, 230), C(226, 150, 96)}; const Color a = sc[std::clamp(r.place - 1, 0, 2)]; M m{g_, Xf::T(mg.at.x + r.p.x, mg.at.y, mg.at.z + r.p.z), 0, Mode::Toon};
     m.rboxm(MAT_GLOSS, 0, h * 0.5f, 0, 2.45f, h, 2.4f, 0.12f, a); m.rbox(0, h - 0.08f, 0, 2.6f, 0.18f, 2.55f, 0.07f, C(255, 250, 235)); for (int k = 0; k < 4 - r.place; k++) m.sph((k - (3 - r.place) * 0.5f) * 0.6f, h * 0.5f, -1.22f, 0.4f, 0.4f, 0.1f, C(255, 90, 120));
+  }
+  if (const MiniTwistState& w = mg.twist; mg.k == MiniKind::Bumper && w.pillOn && mg.playing()) {      // the pill: half red, half white, as in old arcade halls
+    const V3 q = mg.at + w.pill; const float pu = 0.5f + 0.5f * std::sin(t * 9.f); g_.add(P_HOOP, Xf::T(q.x, mg.at.y + 0.1f, q.z) * Xf::S(2.3f + 0.5f * pu, 2.f, 2.3f + 0.5f * pu), C(255, 236, 90), Mode::Toon, exOf(0, MAT_EMIT));
+    M p{g_, Xf::T(q.x, q.y + 1.f + 0.15f * std::sin(t * 4.f), q.z) * Xf::RY(t * 2.f) * Xf::RZ(0.6f), 0, Mode::Toon}; p.m_(MAT_GLOSS); p.cyl(0, 0.25f, 0, 0.75f, 0.5f, 0.75f, C(240, 60, 80)); p.sph(0, 0.5f, 0, 0.75f, C(240, 60, 80)); p.cyl(0, -0.25f, 0, 0.75f, 0.5f, 0.75f, C(255, 255, 255)); p.sph(0, -0.5f, 0, 0.75f, C(255, 255, 255)); p.eyes(0, 0.35f, 0.38f, 0.08f, 0.13f, 0, 0);
+  }
+  if (mg.k == MiniKind::Rain && mg.twist.wind > 0 && mg.playing()) { const V3 f = fwdFromYaw(mg.twist.windA); for (int i = 0; i < 22; i++) { const float u = std::fmod(t * 1.3f + i * 0.37f, 1.f), s = (std::fmod(i * 0.618f, 1.f) - 0.5f) * 18.f; const V3 q = mg.at + f * ((u - 0.5f) * 26.f) + V3{-f.z, 0, f.x} * s + V3{0, 1.f + std::fmod(i * 0.37f, 1.f) * 5.f, 0}; g_.add(P_BOX, Xf::T(q) * Xf::RY(mg.twist.windA) * Xf::S(0.07f, 0.07f, 2.6f), C(255, 255, 255), Mode::Alpha, 0.6f * std::sin(u * PI_F)); } }
+  if (mg.k == MiniKind::Sausage && mg.playing()) for (const auto& b : mg.twist.blob) {
+    const V3 q = mg.at + b.p; if (b.lies > 0) { const float k = std::min(1.f, b.lies * 2.f); g_.add(P_DISC, Xf::T(q.x, q.y + 0.09f, q.z) * Xf::S(2.7f * k, 1, 2.3f * k), C(255, 205, 30), Mode::Toon); for (int i = 0; i < 5; i++) { const float a = i * 1.3f + b.id; g_.add(P_DISC, Xf::T(q.x + std::sin(a) * 1.5f, q.y + 0.085f, q.z + std::cos(a) * 1.4f) * Xf::S((0.5f + 0.2f * (i % 3)) * k), C(255, 205, 30), Mode::Toon); } }
+    if (b.t <= 0) continue;
+    const float u = 1.f - b.t / 1.35f; g_.add(P_DISC, Xf::T(q.x, q.y + 0.08f, q.z) * Xf::S(2.9f, 1, 2.9f), C(255, 90, 40), Mode::Alpha, 0.35f + 0.25f * std::sin(t * 22.f)); g_.add(P_HOOP, Xf::T(q.x, q.y + 0.12f, q.z) * Xf::S(2.9f * (2.f - u), 2.f, 2.9f * (2.f - u)), C(255, 214, 40), Mode::Toon, exOf(0, MAT_EMIT));
+    for (int i = 0; i < 4; i++) { const float v = std::max(0.f, u - i * 0.05f); g_.add(P_SPHERE, Xf::T(mg.at.x + b.p.x * v, mg.at.y + 2.6f * (1.f - v) + 14.f * v * (1.f - v), mg.at.z + b.p.z * v) * Xf::S(0.85f - i * 0.17f), C(255, 205, 30), Mode::Toon); }
   }
   if (mg.k == MiniKind::Sausage) {
     M m{g_, Xf::T(mg.at), 0, Mode::Toon}; const float a = mg.ang + (mg.playing() ? mg.omega * (mg.alpha - 1.f) * tune::SIM_DT : 0.f); m.cyl(0, 0.6f, 0, 1.7f, 1.2f, 1.7f, C(255, 214, 70)); m.dome(0, 1.2f, 0, 1.7f, 1.0f, 1.7f, C(255, 240, 200)); m.sph(0, 2.0f, 0, 0.5f, C(240, 84, 100));
@@ -169,6 +182,7 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
     const float tip = r.fall > 0 && r.fall < 1.3f ? r.fall * 5.f : 0.f;
     Xf root = Xf::T(p) * Xf::RY(yaw) * Xf::RX(race ? clampf(-r.v.y * 0.04f, -0.3f, 0.3f) : tip) * Xf::RZ(race ? r.steer * 0.1f : 0.f) * Xf::S((race ? 1.f : 1.28f) * sx, (race ? 1.f : 1.28f) * sy, (race ? 1.f : 1.28f) * sx); M m{g_, root, 0, Mode::Toon};
     Pose P; P.root = root; P.legPh = r.walk * 2.2f; P.legAmp = race ? 0.f : std::min(1.f, sp / 5.f); P.lean = race ? 0.f : 0.22f * hop; P.arms = r.fall > 0 ? Arms::Flail : r.dashT > 0 ? Arms::Up : Arms::Hang; P.armPh = t * 2.f; P.mouth = r.fall > 0 || r.stun > 0 ? 0.9f : race ? 0.25f + 0.4f * sat(r.boost) : 0.15f; P.smile = 0.6f; P.dizzy = r.stun > 0 || r.spin > 0 ? 1.f : 0.f; P.shadowScale = 0.f;
+    if (const float b = mg.twist.big[i]; mg.k == MiniKind::Bumper && b > 0 && r.fall <= 0) { const float k = 1.f + 0.6f * std::min({1.f, (5.f - b) * 4.f + 0.2f, b * 2.f}); root = root * Xf::S(k); P.root = root; m.base = root; P.mouth = 0.7f; }      // the giant
     if (r.stun > 0) P.arms = Arms::Flail;
     if (mg.k == MiniKind::Potato && mg.holder == i) { P.arms = Arms::Up; P.mouth = 0.9f; P.panic = 1.f; }
     if (mg.k == MiniKind::Rain && r.stun <= 0) { P.arms = Arms::Up; }
@@ -181,6 +195,7 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
       if (gary) miniGary(m, game, t, roll);
       else { kart(m, col, r.steer, roll, i == 3); if (phone) { M q = m; q.base = q.base * Xf::T(0, 0.45f, -0.35f) * Xf::S(0.85f); phoneGuy(q, t, 0, false); } }
       if (r.boost > 0) for (int s = -1; s <= 1; s += 2) { const float f = 0.6f + 0.25f * std::sin(t * 40.f + s); M q = m; q.m_(MAT_EMIT); q.cone(s * 0.36f, 0.72f, -1.5f - f * 0.3f, 0.34f, f * 1.2f, 0.34f, C(255, 170, 50), -PI_F * 0.5f); q.cone(s * 0.36f, 0.72f, -1.45f - f * 0.15f, 0.2f, f * 0.7f, 0.2f, C(255, 240, 150), -PI_F * 0.5f); }
+      if (const float b = mg.twist.bubble[i]; b > 0 && (b > 1.5f || std::fmod(t, 0.2f) < 0.12f)) { const float k = 3.3f + 0.12f * std::sin(t * 6.f); g_.add(P_SPHERE, Xf::T(p.x, p.y + 1.15f, p.z) * Xf::S(k, k * 0.92f, k), C(150, 220, 255), Mode::Alpha, 0.3f); drawBillboard(c, p + V3{0.55f, 2.1f, 0} - c.camFwd * 1.2f, 0.7f, C(255, 255, 255), Mode::Glow, 0.8f); }
       if (r.honk > 0) g_.add(P_HOOP, Xf::T(p.x, 0.5f, p.z) * Xf::S((0.6f - r.honk) * 50.f), C(255, 220, 90), Mode::Alpha, r.honk);
       P.root = root * Xf::T(0, i == 3 ? 0.42f : 0.36f, i == 3 ? -0.42f : -0.3f); P.sit = 1.f; if (P.arms == Arms::Hang) { P.arms = Arms::Carry; } P.roll = -r.steer * 0.2f;
     } else if (mg.k == MiniKind::Bumper && !gary) {   // a round bin with a tyre round its tummy
@@ -194,7 +209,9 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
     else if (i != 2) { const Look look = i < 2 ? lookForCrew(game.pl[i].ch, game.pl[i].col) : lookForResident(ResKind::Grandma, 1); const Rig& rig = rigFor(g_, look); updateAnim(miniAnim[i], P, p, 1.f / 60.f, rig); drawBean(g_, look, P, miniAnim[i], t); }
     if (mine && mine->extra) mine->extra(c, game, i, m, t, col);
     if (r.fall > 1.3f && !r.out) brolly(m, col);
-    if (mg.k == MiniKind::Rain) { M q{g_, root, 0, Mode::Toon}; const float y = gary ? 1.95f : 2.15f; q.cyl(0, y, 0, 1.25f, 0.5f, 1.25f, col); q.cyl(0, y + 0.26f, 0, 1.1f, 0.03f, 1.1f, mulc(col, 0.45f)); q.tor(0, y + 0.25f, 0, 1.35f, 1.35f, 1.35f, C(255, 255, 255)); }   // everybody carries a basket on the head
+    if (mg.k == MiniKind::Rain) { M q{g_, root, 0, Mode::Toon}; const float y = gary ? 1.95f : 2.15f; q.cyl(0, y, 0, 1.25f, 0.5f, 1.25f, col); q.cyl(0, y + 0.26f, 0, 1.1f, 0.03f, 1.1f, mulc(col, 0.45f)); q.tor(0, y + 0.25f, 0, 1.35f, 1.35f, 1.35f, C(255, 255, 255));
+      const float hot = mg.twist.hot[i]; for (int k = 0; k < (hot > 0 ? 7 : 0); k++) { const float a = k * TAU_F / 7.f + t * 2.f, f = 0.7f + 0.3f * std::sin(t * 23.f + k * 2.f); q.m_(MAT_EMIT); q.cone(std::sin(a) * 0.55f, y + 0.5f + 0.3f * f, std::cos(a) * 0.55f, 0.42f, 0.95f * f, 0.42f, k & 1 ? C(255, 150, 40) : C(255, 225, 90)); }
+      if (hot <= 0) for (int k = 0; k < mg.twist.streak[i]; k++) { q.m_(MAT_EMIT); q.sph((k - 2.f) * 0.3f, y - 0.02f, 0.62f, 0.22f, C(255, 214, 60)); } }   // everybody carries a basket on the head
     if (mg.k == MiniKind::Potato && mg.holder == i) { const float u = 1.f - sat(mg.fuse / std::max(0.1f, mg.fuse0)); M q{g_, Xf::T(p.x, p.y + 2.6f, p.z) * Xf::RY(yaw) * Xf::RZ(std::sin(t * (8.f + u * 26.f)) * 0.12f), u > 0.6f && std::fmod(t, 0.2f) < 0.1f ? 0.5f : 0.f, Mode::Toon}; stinkBag(q, t * (1.f + u * 2.f), 1.15f + u * 0.7f, mixcol(C(120, 190, 70), C(240, 110, 60), u)); }
     if (mg.k == MiniKind::Potato && r.honk > 0) for (int k = 0; k < 3; k++) drawBillboard(c, p + V3{std::sin(t * 2.f + k * 2.1f) * 0.6f, 1.6f + 0.4f * std::sin(t * 3.f + k), std::cos(t * 2.f + k * 2.1f) * 0.6f}, 0.7f, C(150, 220, 80), Mode::Alpha, 0.35f);
   }

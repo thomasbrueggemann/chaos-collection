@@ -11,7 +11,7 @@ static void testMiniColour() {
       if (s.ph == ColourPh::Drop && was == ColourPh::Call) { int safe = 0; for (int k = 0; k < FIELDS; k++) safe += !s.gone[k]; CHECK(safe >= 1 && safe < FIELDS); twists += s.rule == ColourRule::Not || s.rule == ColourRule::Change; }
       was = s.ph; if (s.round == 0) for (const MiniRunner& q : g.mini.r) CHECK(!q.out);
     }
-    reader += g.mini.r[0].place <= 2; dozer += g.mini.r[1].place == 1; CHECK(g.mini.T < 39.f);
+    reader += g.mini.r[0].place <= 2; dozer += g.mini.r[1].place == 1; CHECK(g.mini.T < 48.f);
   }
   CHECK(reader >= 6); CHECK(dozer == 0); CHECK(twists >= 8);
 }

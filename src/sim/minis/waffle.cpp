@@ -1,5 +1,6 @@
 // WOBBLY WAFFLES: the floor is breakfast. Every tile takes two bites: the first when somebody steps on it, the second when they come back
 // or stay too long; then it wobbles and drops. Hopping costs fewer tiles than running. The toaster sends a few new ones, but from the
+// (Butter on a tile throws whoever steps on it high into the air, and a giant fork helps itself to three at a time.) From the
 // rim inwards everything crumbles in the end, so there is always a last one standing.
 #include "sim/minis/mini_ext.hpp"
 
@@ -21,6 +22,7 @@ static int under(const MiniWaffleState& s, V3 p) {
 static void start(Game& g) {
   MiniWaffleState& s = g.mini.waffle; for (int k = 0; k < WAFFLES; k++) if (waffleIn(k)) { s.tile[k].hp = g.mini.rng.chance(0.3f) ? 1 : 2; s.left++; }      // somebody has nibbled at a few already: both kinds are there to see from the start
   for (const MiniRunner& r : g.mini.r) if (const int k = waffleOf(r.p); k >= 0) s.tile[k].hp = 2;
+  for (int n = 0, tries = 0; n < 4 && tries < 99; tries++) { const int k = g.mini.rng.i(WAFFLES); bool ok = waffleIn(k) && !s.tile[k].butter; for (const MiniRunner& r : g.mini.r) ok &= distXZ(r.p, waffleAt(k)) > 2.6f; if (ok) { s.tile[k].butter = true; s.tile[k].hp = 2; n++; } }
 }
 
 static void bite(Game& g, int k, float wobble) {
@@ -43,6 +45,8 @@ static void step(Game& g, float dt) {
         s.saved[i]++; s.air[i] = 0; r.v = normXZ(r.p * -1.f) * 2.5f; r.v.y = 13.f; r.p.y = 0.05f; r.squash = -0.5f; g.sfx(Sfx::Sproing, at, 1.f, 1.f); g.pop("BOING! LUCKY!", at + v3(0, 2.4f, 0), MINT, 1.5f); g.fx(FxKind::Star, at, 12, v3(0, 4, 0)); continue; }
       static const char* w[4] = {"SYRUP DIVE!", "OH CRUMBS!", "BYE, BREAKFAST!", "WAFFLED!"}; g.pop(w[m.rng.i(4)], at + v3(0, 2.4f, 0), SKY, 1.6f); g.doShake(0.2f); g.fx(FxKind::Dust, at, 10, v3(0, 2, 0), CRUMB); r.v.x *= 0.4f; r.v.z *= 0.4f; miniFall(g, i); continue; }
     s.air[i] = 0;
+    if (WaffleTile& b = s.tile[k]; b.butter && b.hp > 0) {
+      b.butter = false; s.on[i] = -1; r.v.y = 11.f; r.p.y = 0.05f; r.squash = -0.6f; r.v.x *= 1.25f; r.v.z *= 1.25f; const V3 at = miniAt(g, i); g.pop("BUTTER BOUNCE!", at + v3(0, 2.6f, 0), YEL, 1.4f); g.sfx(Sfx::Sproing, at, 1.3f, 0.9f); g.sfx(Sfx::Squelch, at, 1.2f, 0.6f); g.fx(FxKind::Goo, at, 12, v3(0, 4, 0), Color{255, 236, 120, 255}); bite(g, k, WOBBLE); continue; }
     if (m.T < CALM) { s.on[i] = k; continue; }
     const bool kid = miniKid(g, i); const float wob = kid ? WOBBLE + 0.3f : WOBBLE;
     if (k != s.on[i]) { s.on[i] = k; s.stay[i] = 0; bite(g, k, wob); }
@@ -60,8 +64,23 @@ static void step(Game& g, float dt) {
   }
   // the toaster: new ones into the holes
   if (s.fresh < 3 && m.T > TOAST[s.fresh]) {
-    s.fresh++; int n = 0; for (int tries = 0; tries < 200 && n < 6; tries++) { const int k = m.rng.i(WAFFLES); WaffleTile& t = s.tile[k]; if (!waffleIn(k) || t.solid() || t.born > 0 || lenXZ(waffleAt(k)) > 8.f) continue; t = WaffleTile{}; t.hp = 2; t.born = 0.8f + n * 0.12f; n++; }
+    s.fresh++; int n = 0; for (int tries = 0; tries < 200 && n < 6; tries++) { const int k = m.rng.i(WAFFLES); WaffleTile& t = s.tile[k]; if (!waffleIn(k) || t.solid() || t.born > 0 || lenXZ(waffleAt(k)) > 8.f) continue; t = WaffleTile{}; t.hp = 2; t.butter = n < 2; t.born = 0.8f + n * 0.12f; n++; }
     if (n) { g.pop("FRESH WAFFLES!", m.at + v3(0, 3.f, 0), YEL, 2.f); g.sfx(Sfx::Ding, m.at, 1.5f, 1.f); g.sfx(Sfx::Whistle, m.at, 0.8f, 0.4f); }
+  }
+  // the fork: somebody up there is having breakfast
+  if (s.fork < 0) {
+    if ((s.forkNext -= dt) <= 0) {
+      std::vector<int> c; for (int i = 0; i < MINI_RUNNERS; i++) if (const MiniRunner& r = m.r[i]; r.on && !r.out && r.fall <= 0) if (const int k = waffleOf(r.p); k >= 0 && s.tile[k].solid()) c.push_back(k);
+      s.forkNext = 0.5f; if (!c.empty()) { s.fork = m.rng.pick(c); s.forkT = 1.15f; s.forks++; const V3 at = m.at + waffleAt(s.fork); g.pop("FORK!", at + v3(0, 3.4f, 0), Color{255, 150, 60, 255}, 1.9f); g.sfx(Sfx::SlideDown, at, 1.3f, 0.8f); }
+    }
+  } else {
+    const float was = s.forkT; s.forkT -= dt;
+    if (was > 0 && s.forkT <= 0) {
+      const V3 at = m.at + waffleAt(s.fork); g.sfx(Sfx::Clang, at, 0.8f, 1.f); g.sfx(Sfx::Chomp, at, 0.7f, 1.f); g.doShake(0.3f); g.fx(FxKind::Dust, at, 16, v3(0, 3, 0), CRUMB);
+      for (int e = -1; e <= 1; e++) { const int k = s.fork + e; if (k < 0 || k >= WAFFLES || k / WAFFLE_N != s.fork / WAFFLE_N || !waffleIn(k)) continue; WaffleTile& t = s.tile[k]; if (t.solid()) { t.hp = 0; t.butter = false; t.wob = 0.32f; } }
+      for (int i = 0; i < MINI_RUNNERS; i++) if (MiniRunner& r = m.r[i]; r.on && !r.out && r.fall <= 0 && r.p.y < 0.5f && std::fabs(r.p.z - waffleAt(s.fork).z) < 1.f && std::fabs(r.p.x - waffleAt(s.fork).x) < 3.f) { r.v.y = 7.4f; r.p.y = std::max(r.p.y, 0.05f); r.squash = 0.4f; g.pop("YIKES!", miniAt(g, i) + v3(0, 2.6f, 0), YEL, 1.2f); miniYelp(g, i, 1.6f); }      // it shakes the table: one hop to get away
+    }
+    if (s.forkT < -0.7f) { s.fork = -1; s.forkNext = lerpf(4.6f, 2.8f, sat(m.T / 25.f)); }
   }
   // and the end: they go by themselves, the rim first, faster and faster
   if (m.T > CRUMBLE) {
@@ -80,10 +99,12 @@ static void step(Game& g, float dt) {
 static MiniIn robot(Game& g, int i, float dt) {
   (void)dt; MiniGame& m = g.mini; MiniWaffleState& s = m.waffle; MiniRunner& r = m.r[i]; MiniIn in; Rng& R = m.rng;
   const int here = waffleOf(r.p); const bool ground = r.p.y <= 0.01f;
+  if (ground && s.fork >= 0 && s.forkT > 0.3f && s.forkT < 0.8f && here >= 0 && here / WAFFLE_N == s.fork / WAFFLE_N && std::abs(here - s.fork) <= 1) r.think = std::min(r.think, 0.f);
   if (ground && (r.think <= 0 || !solidAt(s, r.want))) {
     r.think = R.range(0.15f, 0.4f) + (1.f - r.skill) * 0.35f; float best = -1e9f; V3 to = r.want;
     for (int k = 0; k < WAFFLES; k++) {
       const WaffleTile& t = s.tile[k]; if (!t.solid()) continue; const V3 q = waffleAt(k); const float d = distXZ(q, r.p); if (d > 5.6f || (d > 4.4f && best > -50.f)) continue;
+      if (s.fork >= 0 && s.forkT > 0 && k / WAFFLE_N == s.fork / WAFFLE_N && std::abs(k - s.fork) <= 1 && R.chance(r.skill)) continue;
       float w = t.hp == 2 ? 3.f : t.hp == 1 ? 1.2f : -4.f; w -= std::fabs(d - 2.4f) * 0.5f; if (k == here) w -= 2.f + s.stay[i] * 2.f;
       for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx || dz) w += solidAt(s, q + v3(dx * WAFFLE_W, 0, dz * WAFFLE_W)) ? 0.22f : 0.f;      // not onto an island
       if (!solidAt(s, (q + r.p) * 0.5f)) w -= 1.2f;
@@ -100,7 +121,7 @@ static MiniIn robot(Game& g, int i, float dt) {
   return in;
 }
 
-const MiniExt miniWaffle = {.id = "waffle", .def = {"WOBBLY WAFFLES", "Every waffle drops! Keep moving!", "Hop over the holes. Last one up wins!", "JUMP!", 40.f}, .a = MiniBtn::Jump, .speed = 5.6f,
+const MiniExt miniWaffle = {.id = "waffle", .def = {"WOBBLY WAFFLES", "Every waffle drops! Keep moving!", "Butter makes you fly. Beware of the fork!", "JUMP!", 40.f}, .a = MiniBtn::Jump, .speed = 5.6f,
                             .points = false, .clock = false, .knockout = true, .start = start, .step = step, .robot = robot};
 
 }  // namespace cc

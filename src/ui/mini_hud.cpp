@@ -26,6 +26,7 @@ void drawPops(Scene& sc, Rectangle vp, const Camera3D& cam, float S) {
 static void itemPicture(MiniItem it, float x, float y, float r, float t) {
   if (it == MiniItem::Turbo) { DrawRectangleRounded(Rectangle{x - r * 0.45f, y - r * 0.6f, r * 0.9f, r * 1.2f}, 0.25f, 6, C(210, 60, 50)); DrawRectangle((int)(x - r * 0.45f), (int)(y - r * 0.2f), (int)(r * 0.9f), (int)(r * 0.5f), CREAM); for (int i = -1; i <= 1; i++) DrawEllipse((int)(x + i * r * 0.22f), (int)(y + r * 0.05f), r * 0.1f, r * 0.15f, C(170, 90, 40)); }
   else if (it == MiniItem::Banana) { DrawRing(Vector2{x + r * 0.15f, y - r * 0.35f}, r * 0.48f, r * 0.86f, 30, 170, 20, NANA); DrawCircle((int)(x - r * 0.52f), (int)(y - r * 0.2f), r * 0.09f, C(110, 80, 40)); }
+  else if (it == MiniItem::Bubble) { DrawCircle((int)x, (int)y, r * 0.8f, C(150, 220, 255, 170)); DrawRing(Vector2{x, y}, r * 0.72f, r * 0.84f, 0, 360, 30, WHITE); DrawCircle((int)(x - r * 0.3f), (int)(y - r * 0.32f), r * 0.17f, WHITE); DrawCircle((int)(x + r * 0.62f), (int)(y - r * 0.68f), r * 0.2f, C(150, 220, 255, 220)); }
   else if (it == MiniItem::Horn) icon(Icon::Horn, x, y, r * 0.8f, C(255, 170, 60), t);
 }
 
@@ -48,7 +49,7 @@ void drawMiniView(Scene& sc, const Game& g, Rectangle vp, int pl, const Camera3D
     const MiniRunner& r = m.r[pl]; const float x = vp.x + 34 * S, y = vp.y + vp.height - 150 * S; const int pos = racePos(g, pl);
     static const Color pc[5] = {WHITE, NANA, C(215, 225, 240), C(240, 170, 110), C(200, 180, 230)}; if (m.ph != MiniPh::Count) text(kOrd[pos], x, y, 120 * S, pc[pos], Left, INK, 9 * S);
     if (m.k == MiniKind::Race) { const float bx = vp.x + vp.width - 100 * S, by = vp.y + vp.height - 100 * S, R = 66 * S; DrawCircle((int)bx, (int)by, R + 6 * S, INK); DrawCircle((int)bx, (int)by, R, r.item != MiniItem::None ? C(120, 90, 200) : C(70, 58, 110));
-    if (r.item != MiniItem::None) { if (r.itemT < 0.7f) itemPicture((MiniItem)(1 + (int)(time * 14.f) % 3), bx, by, R * 0.72f, time); else { itemPicture(r.item, bx, by, R * (0.72f + 0.05f * std::sin(time * 8.f)), time); buttonIcon(Btn::A, bx - R * 1.35f, by + R * 0.45f, 27 * S); } } else text("?", bx, by - R * 0.55f, R * 1.1f, C(120, 104, 170), Center, NOCOL); }
+    if (r.item != MiniItem::None) { if (r.itemT < 0.7f) itemPicture((MiniItem)(1 + (int)(time * 14.f) % 4), bx, by, R * 0.72f, time); else { itemPicture(r.item, bx, by, R * (0.72f + 0.05f * std::sin(time * 8.f)), time); buttonIcon(Btn::A, bx - R * 1.35f, by + R * 0.45f, 27 * S); } } else text("?", bx, by - R * 0.55f, R * 1.1f, C(120, 104, 170), Center, NOCOL); }
   }
   EndScissorMode();
 }

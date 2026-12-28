@@ -9,6 +9,7 @@ static const Color INK = C(20, 15, 40), HAT = C(226, 50, 60), SKIN = C(255, 206,
 
 static void cookie(M m, float x, float y, float z, float s, float rx) { M q{m.g, m.base * Xf::T(x, y, z) * Xf::RX(rx), 0, Mode::Toon}; q.cyl(0, 0, 0, s, s * 0.22f, s, COOKIE); for (int i = 0; i < 4; i++) q.sph(std::sin(i * 1.7f) * s * 0.27f, s * 0.11f, std::cos(i * 1.7f) * s * 0.27f, s * 0.2f, s * 0.12f, s * 0.2f, C(90, 50, 40)); }
 
+static void carton(M m, float s, float t, bool eyes);
 static void giant(M m, const MiniGnomeState& s, float t) {      // stands at 0, faces +z
   const bool warn = s.ph == GnomePh::Warn, look = s.ph == GnomePh::Look; const float sway = s.ph == GnomePh::Hum ? std::sin(t * 5.2f) * 0.07f : 0.f, itch = warn ? std::sin(t * 48.f) * 0.05f : 0.f, puff = 1.f + 0.05f * s.huff * std::sin(t * 40.f); m.base = m.base * Xf::RZ(sway + itch) * Xf::S(puff, 1.f, puff);
   for (int e = -1; e <= 1; e += 2) m.sph(e * 0.75f, 0.28f, 0.45f, 1.1f, 0.7f, 1.6f, C(110, 66, 44));
@@ -34,6 +35,7 @@ static void world(DrawCtx& c, const Game& g, float t) {
   for (int i = 0; i < 9; i++) { const float x = -5.2f + i * 1.3f, z = -8.75f + 0.09f * x * x * 0.6f; if (std::hypot(x, z) > 9.05f) continue; static const Color fc[3] = {C(255, 110, 150), C(255, 214, 70), C(255, 255, 255)}; m.sph(x, 0.16f, z, 0.9f, 0.34f, 0.6f, C(60, 150, 70)); m.sph(x, 0.42f, z, 0.42f, 0.3f, 0.42f, fc[i % 3]); m.sph(x, 0.56f, z, 0.17f, C(255, 170, 50)); }
   for (int e = -1; e <= 1; e += 2) for (int i = 0; i < 3; i++) {      // toadstools left and right
     const float x = e * (7.6f - 0.7f * i * i * 0.5f), z = -2.4f + i * 3.1f, k = 0.8f + 0.25f * ((i + (e > 0)) % 2); m.cyl(x, 0.35f * k, z, 0.4f * k, 0.7f * k, 0.4f * k, C(255, 244, 224)); m.dome(x, 0.62f * k, z, 1.35f * k, 0.75f * k, 1.35f * k, C(240, 80, 90)); for (int d = 0; d < 3; d++) m.sph(x + std::sin(d * 2.1f) * 0.36f * k, 0.92f * k, z + std::cos(d * 2.1f) * 0.36f * k, 0.24f * k, SNOW); }
+  if (play && s.boxOn) { const V3 q = at + s.box; const float pu = 0.5f + 0.5f * std::sin(t * 7.f); G.add(P_HOOP, Xf::T(q.x, at.y + 0.14f, q.z) * Xf::S(2.7f + 0.4f * pu, 2.f, 2.7f + 0.4f * pu), C(255, 236, 90), Mode::Toon, exOf(0, MAT_EMIT)); carton(M{G, Xf::T(q.x, at.y + 0.1f + 0.1f * pu, q.z) * Xf::RY(0.4f + 0.2f * std::sin(t * 2.f)), 0, Mode::Toon}, 1.f, t, false); }
   if (look) G.add(P_DISC, Xf::T(at.x, at.y + 0.13f, at.z) * Xf::S(18.f, 1, 18.f), C(255, 60, 40), Mode::Alpha, 0.26f + 0.06f * std::sin(t * 12.f));
   // the jar, with a ring that says how close is close enough
   G.add(P_HOOP, Xf::T(at.x, at.y + 0.16f, at.z + GNOME_JAR) * Xf::S(3.9f + 0.15f * std::sin(t * 5.f)), C(255, 230, 60), Mode::Toon, exOf(0, MAT_EMIT));
@@ -53,8 +55,13 @@ static void pose(const Game& g, int i, Pose& P, Xf& root, float t) {
   else if (r.dashT <= 0 && lenXZ(r.v) > 0.6f) { P.arms = Arms::Carry; P.lean = 0.3f; P.legAmp = 0.8f; root = root * Xf::T(0, 0.12f * std::fabs(std::sin(r.walk * 2.2f)), 0); }      // on tiptoe
 }
 
+static void carton(M m, float s, float t, bool eyes) {      // stands at 0: open below, a slit to look out of
+  const Color a = C(214, 164, 104), b = C(180, 130, 78); m.rbox(0, 0.85f * s, 0, 1.75f * s, 1.5f * s, 1.6f * s, 0.05f, a); m.box(0, 1.61f * s, 0, 0.34f * s, 0.02f, 1.62f * s, C(240, 214, 150)); for (int e = -1; e <= 1; e += 2) m.rbox(e * 1.0f * s, 1.62f * s, 0, 0.6f * s, 0.06f, 1.5f * s, 0.02f, b, 0, 0, -e * 0.5f);
+  for (int e = -1; e <= 1; e += 2) { m.rbox(0, 1.0f * s, e * 0.81f * s, 0.95f * s, 0.26f * s, 0.03f, 0.01f, INK); if (eyes) m.eyes(0, 1.0f * s, e * 0.82f * s, 0.09f * s, 0.16f * s, std::sin(t * 4.f) * 0.5f, 0); m.cone(0.5f * s, 0.5f * s, e * 0.81f * s, 0.26f * s, 0.34f * s, 0.03f, C(200, 60, 60)); }
+}
+
 static void extra(DrawCtx& c, const Game& g, int i, M m, float t, Color col) {
-  (void)c; const MiniGnomeState& s = g.mini.gnome; const float k = g.mini.ph == MiniPh::Play ? s.statue[i] : 0.f, top = i == 2 ? 1.55f : 1.5f;
+  (void)c; const MiniGnomeState& s = g.mini.gnome; if (g.mini.ph == MiniPh::Play && s.boxed[i]) { carton(m, i == 2 ? 1.35f : 1.2f, t, true); return; } const float k = g.mini.ph == MiniPh::Play ? s.statue[i] : 0.f, top = i == 2 ? 1.55f : 1.5f;
   if (k > 0.05f) { const float q = k * (1.f + 0.2f * std::sin(k * PI_F)), w = i == 2 ? 1.25f : 1.f; m.cyl(0, top, 0, 0.95f * q * w, 0.14f * q, 0.95f * q * w, mulc(col, 0.75f)); m.cone(0, top + 0.6f * q, 0, 0.85f * q * w, 1.2f * q, 0.85f * q * w, col); m.sph(0, top + 1.2f * q, 0, 0.26f * q, SNOW); m.cone(0, top - 0.62f, i == 2 ? 0.68f : 0.42f, 0.6f * q * w, 0.75f * q, 0.3f * q, SNOW, PI_F); }      // hat and beard: a perfectly normal garden gnome
   if (s.fly[i] > 0 && s.won[i]) cookie(m, 0, 2.5f, 0, 1.1f, 1.2f + 0.2f * std::sin(t * 9.f));
 }

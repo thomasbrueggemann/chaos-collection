@@ -4,7 +4,7 @@
 
 namespace cc {
 
-static const Color YEL{255, 230, 60, 255}, MINT{140, 255, 160, 255}, SKY{130, 215, 255, 255};
+static const Color YEL{255, 230, 60, 255}, MINT{140, 255, 160, 255}, SKY{130, 215, 255, 255}, ORA{255, 170, 60, 255};
 static constexpr float STEER = 17.f, FLING = 0.42f, DIVE = 0.8f, DIVE_CD = 2.4f;
 
 SlideFrame slideAt(const MiniSlideState& s, float z) {
@@ -145,11 +145,23 @@ static void bumps(Game& g) {
   }
 }
 
+// a wave from behind: it picks up the last one first, and carries whoever is far behind the longest
+static void wave(Game& g, float lead, float dt) {
+  MiniGame& m = g.mini; MiniSlideState& s = m.slide;
+  if (s.wave < 0) { if (m.ph != MiniPh::Play || s.waves || lead < s.waveAt) return; float last = lead; for (const MiniRunner& r : m.r) if (r.on) last = std::min(last, r.p.z); s.waves++; s.wave = std::max(1.f, last - 32.f); for (bool& b : s.surf) b = false;
+    for (int i = 0; i < 2; i++) if (m.r[i].on) g.pop("BIG WAVE!", at(g, v3(m.r[i].p.x, 3.4f, m.r[i].p.z + 5.f), nullptr), ORA, 2.f); g.sfx(Sfx::Wave, at(g, v3(0, 0, last), nullptr), 1.f, 1.f); g.sfx(Sfx::Rumble, at(g, v3(0, 0, last), nullptr), 1.1f, 0.7f); return; }
+  s.wave += 26.f * dt; if (s.wave > SLIDE_LEN - 2.f || s.wave > lead + 45.f) { s.wave = -1; return; }
+  for (int i = 0; i < MINI_RUNNERS; i++) if (MiniRunner& r = m.r[i]; r.on && !s.surf[i] && r.p.z < SLIDE_LEN && s.wave > r.p.z - 1.f) {
+    s.surf[i] = true; r.spin = 0; r.inv = std::max(r.inv, 1.f); r.boost = std::max(r.boost, 0.8f + clampf((lead - r.p.z) * 0.035f, 0.f, 0.9f)); r.v.y = 5.2f; r.p.y = std::max(r.p.y, 0.1f); r.v.z += 3.f; r.squash = -0.4f;
+    const V3 w = at(g, r.p, nullptr); g.pop("SURF'S UP!", w + v3(0, 2.6f, 0), SKY, 1.4f); g.sfx(Sfx::Splash, w, 0.9f, 1.f); g.fx(FxKind::Water, w, 34, v3(0, 7, 0));
+  }
+}
+
 static void run(Game& g, float dt) {
   MiniGame& m = g.mini; MiniSlideState& s = m.slide; float lead = 0; for (const MiniRunner& r : m.r) if (r.on) lead = std::max(lead, std::min(r.p.z, m.len));
   for (int k = 0; k < s.things; k++) s.th[k].off = std::max(0.f, s.th[k].off - dt);
   for (int i = 0; i < MINI_RUNNERS; i++) if (MiniRunner& r = m.r[i]; r.on) { r.stun = std::max(0.f, r.stun - dt); if (r.p.z >= m.len) pool(g, i, dt); else ride(g, i, lead, dt); }
-  bumps(g);
+  bumps(g); wave(g, lead, dt);
   if (m.ph != MiniPh::Play) return;
   for (int i = 0; i < 2; i++) if (m.r[i].on && !m.r[i].done) for (int j = 0; j < MINI_RUNNERS; j++) if (j != i && m.r[j].on && !m.r[j].done) {      // somebody of the crew gets past somebody
     const float d = m.r[i].p.z - m.r[j].p.z; bool& was = s.ahead[i][j];
@@ -178,7 +190,7 @@ static MiniIn robot(Game& g, int i, float dt) {
   return in;
 }
 
-const MiniExt miniSlide = {.id = "slide", .def = {"SPLASH DASH", "First one in the pool wins!", "The inside of a curve is shorter. Dive at whoever is in the way!", "TORPEDO", 60.f}, .a = MiniBtn::Own,
+const MiniExt miniSlide = {.id = "slide", .def = {"SPLASH DASH", "First one in the pool wins!", "The inside of a curve is shorter. Ride the big wave!", "TORPEDO", 60.f}, .a = MiniBtn::Own,
                            .points = false, .clock = false, .bump = false, .start = start, .robot = robot, .track = true, .run = run, .at = at};
 
 }  // namespace cc

@@ -17,6 +17,7 @@ struct MiniSlideState {
   SlideThing th[SLIDE_THINGS]; int things = 0;
   bool ahead[4][4] = {}; float passT[4] = {0, 0, 0, 0};
   float wet[4] = {0, 0, 0, 0};                      // seconds since the big splash
+  float wave = -1, waveAt = 150.f; int waves = 0; bool surf[4] = {false, false, false, false};      // the big wave: where its crest is (-1: none) and how far the first one is when it comes
   float draft[4] = {0, 0, 0, 0};
 };
 SlideFrame slideAt(const MiniSlideState& s, float z);

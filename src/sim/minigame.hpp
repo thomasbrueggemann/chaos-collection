@@ -26,7 +26,7 @@ struct MiniDef { const char* name; const char* rule; const char* hint; const cha
 const MiniDef& miniDef(MiniKind k);
 
 enum class MiniPh : int { Off, Intro, Count, Play, Finish, Result, Cup };      // Cup: the end of a whole row of games, see MiniParty
-enum class MiniItem : int { None, Turbo, Banana, Horn };
+enum class MiniItem : int { None, Turbo, Banana, Horn, Bubble };
 constexpr int MINI_RUNNERS = 4;              // 0 and 1 the crew, 2 GARY (or whoever holds the phone), 3 Granny
 constexpr float MINI_R = 9.5f;               // arena radius
 constexpr float MINI_LANE = 4.3f;            // race: the road's usable half width
@@ -46,8 +46,19 @@ struct MiniRunner {
   float think = 0, skill = 0.7f, lane = 0; V3 want{}; bool jump = false;
   bool aPrev = true;
 };
-enum class MObj : int { Pad, Box, Cone, Banana, Ramp, Puddle, Good, Gold, Stink };
+enum class MObj : int { Pad, Box, Cone, Banana, Ramp, Puddle, Tyre, Good, Gold, Stink };
 struct MiniObj { MObj k = MObj::Pad; V3 p{}; float t = 0, vy = 0, off = 0; int by = -1, look = 0; bool alive = true; };
+
+// what makes the five games in minigame.cpp less predictable
+enum class PotatoRule : int { Plain, Ice, Turbo, Twice };
+struct MiniTwistState {
+  float bubble[MINI_RUNNERS] = {0, 0, 0, 0};                              // race: safe inside a soap bubble for so long
+  float big[MINI_RUNNERS] = {0, 0, 0, 0}, pillNext = 6.f; V3 pill{}; bool pillOn = false;      // bumper: GIANT for so long; the pill that does it
+  int streak[MINI_RUNNERS] = {0, 0, 0, 0}; float hot[MINI_RUNNERS] = {0, 0, 0, 0};              // rain: good things in a row; everything counts double for so long
+  float wind = 0, windNext = 7.f, windA = 0; bool shower = false;
+  PotatoRule rule = PotatoRule::Plain; bool iceFirst = false;             // potato: every round has one
+  struct Blob { V3 p{}; float t = 0, lies = 0; int id = 0; } blob[3]; float squirt = 6.f; int squirts = 0;      // sausage: mustard on its way down (t seconds left), then on the floor
+};
 
 struct MiniPad { float x = 0, y = 0; bool a = false, on = false, tap = false; float age = 99; };   // the phone's stick and button, as last heard
 
@@ -80,7 +91,7 @@ struct MiniGame {
   int gained = 0;                            // stars the crew took home
   float lonely = 0;                          // knockout: seconds since the last of the crew went out
   // the games in src/sim/minis: what each has to remember
-  MiniPumpState pump; MiniWaffleState waffle; MiniColourState colour; MiniChickenState chicken; MiniPaintState paint; MiniToiletState toilet; MiniGnomeState gnome; MiniSlideState slide;
+  MiniPumpState pump; MiniWaffleState waffle; MiniColourState colour; MiniChickenState chicken; MiniPaintState paint; MiniToiletState toilet; MiniGnomeState gnome; MiniSlideState slide; MiniTwistState twist;
   MiniParty party;
   // director
   float due = 80; int played = 0; uint32_t used = 0; int wins[2] = {0, 0};

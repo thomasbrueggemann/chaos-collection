@@ -63,6 +63,9 @@ static void world(DrawCtx& c, const Game& g, float t) {
     const float z = i * 14.5f, a = i * 2.39996f; const V3 p = slideAt(s, z).p + v3(std::sin(a) * (17.f + i % 5 * 4.f), -7.f - i % 4 * 2.5f, std::cos(a) * (17.f + i % 5 * 4.f)); bool free = true; for (int j = 0; j < SLIDE_N; j += 5) free &= distXZ(s.c[j], p) > 13.f || s.c[j].y > p.y + 6.f || s.c[j].y < p.y - 14.f; if (!free) continue;
     M m{G, Xf::T(p), 0, Mode::Toon, MAT_EMIT}; const float k = 1.f + 0.35f * (i % 3); m.sph(0, 0, 0, 7.f * k, 3.2f * k, 5.5f * k, C(226, 238, 252)); m.sph(3.f * k, -0.4f, 0.5f, 5.f * k, 2.3f * k, 4.2f * k, C(212, 228, 248)); m.sph(-3.1f * k, -0.5f, -0.3f, 4.6f * k, 2.2f * k, 4.f * k, C(218, 232, 250));
   }
+  if (s.wave > 0 && mg.playing()) {      // the big wave: it curls over, white on top
+    const SlideFrame f = slideAt(s, s.wave); for (int i = -4; i <= 4; i++) { const float x = i * 1.12f, h = 2.3f - 0.05f * x * x + 0.25f * std::sin(t * 9.f + i); M m{G, seat(f, x, 0.f), 0, Mode::Toon}; m.sph(0, h * 0.32f, -0.9f, 1.75f, h * 1.1f, 3.2f, WATER); m.sph(0, h * 0.62f, -0.1f, 1.6f, h * 0.75f, 1.5f, LIGHT); m.sph(0, h * 0.95f + 0.1f * std::sin(t * 17.f + i * 2.f), 0.5f, 1.35f, 0.75f, 1.0f, FOAM); m.sph(0.3f, 0.25f, 1.1f, 1.1f, 0.6f, 0.9f, FOAM); }
+  }
   // what floats about on it
   for (int k = 0; k < s.things; k++) {
     const SlideThing& o = s.th[k]; const SlideFrame f = slideAt(s, o.z); if (dist3(f.p, c.cam) > 85.f) continue;
@@ -90,7 +93,7 @@ static void world(DrawCtx& c, const Game& g, float t) {
     m.cyl(0, -0.55f, 0, R * 2.f, 1.f, R * 2.f, WATER); for (int i = 0; i < 3; i++) { const float u = std::fmod(t * 0.35f + i / 3.f, 1.f); G.add(P_HOOP, base * Xf::T(0, 0.f, 0) * Xf::S(R * 1.9f * u, 0.4f, R * 1.9f * u), FOAM, Mode::Alpha, 0.55f * (1.f - u)); }
     for (int i = 0; i < 40; i++) { const float a = i * TAU_F / 40.f; if (std::cos(a) < -0.93f) continue; G.add(G.rbox(0.45f, 0.2f, 0.45f), base * Xf::T(std::sin(a) * R, 0.35f, std::cos(a) * R) * Xf::RY(a) * Xf::RZ(PI_F * 0.5f) * Xf::S(1.5f, TAU_F * R / 40.f * 0.98f, 1.5f), i & 1 ? C(255, 255, 255) : BAND[(i / 2) % 5], Mode::Toon); }
     for (int i = 0; i < 12; i++) { const float a = i * TAU_F / 12.f + 0.2f; m.sph(std::sin(a) * R * 0.9f, -2.9f, std::cos(a) * R * 0.9f, R * 0.62f, R * 0.36f, R * 0.62f, C(255, 255, 255)); } m.sph(0, -5.6f, 0, R * 2.f, R * 0.6f, R * 2.f, C(244, 248, 255));
-    duck(M{G, base * Xf::T(0, -0.2f + 0.15f * std::sin(t * 1.3f), 9.2f) * Xf::RY(PI_F + 0.25f * std::sin(t * 0.6f)) * Xf::RZ(0.05f * std::sin(t * 1.7f)), 0, Mode::Toon}, 3.4f, true);      // the lifeguard
+    if (const V3 d = base.apply(V3{0, 2.f, 9.2f}); dist3(d, c.cam) > 9.f) duck(M{G, base * Xf::T(0, -0.2f + 0.15f * std::sin(t * 1.3f), 9.2f) * Xf::RY(PI_F + 0.25f * std::sin(t * 0.6f)) * Xf::RZ(0.05f * std::sin(t * 1.7f)), 0, Mode::Toon}, 3.4f, true);      // the lifeguard
     for (int h = -1; h <= 1; h += 2) { M u{G, base * Xf::T(h * 9.6f, 0.f, 6.6f) * Xf::RZ(h * -0.14f), 0, Mode::Toon}; u.cyl(0, 2.4f, 0, 0.18f, 5.f, 0.18f, C(250, 250, 250)); u.cone(0, 5.1f, 0, 5.f, 1.5f, 5.f, h < 0 ? C(240, 84, 100) : C(90, 180, 250)); u.sph(0, 5.95f, 0, 0.4f, C(255, 214, 70)); }
   }
 }

@@ -5,6 +5,7 @@
 namespace cc {
 
 static Color C(int r, int g, int b) { return Color{(unsigned char)r, (unsigned char)g, (unsigned char)b, 255}; }
+static void drawFox(DrawCtx& c, const Game& g, float t);
 static float frac(float x) { return x - std::floor(x); }
 
 // one chicken; m: its feet, looking along +z. flap 0..1, run: legs (radians), peck 0..1; sits: on a head, no legs and simple eyes
@@ -22,7 +23,7 @@ static void hen(M m, bool gold, float t, float flap, float run, float stride, fl
 }
 
 static void world(DrawCtx& c, const Game& g, float t) {
-  const MiniGame& mg = g.mini; const MiniChickenState& s = mg.chicken; M w{c.g, Xf::T(mg.at), 0, Mode::Toon};
+  const MiniGame& mg = g.mini; const MiniChickenState& s = mg.chicken; M w{c.g, Xf::T(mg.at), 0, Mode::Toon}; drawFox(c, g, t);
   for (int i = 0; i < 26; i++) {      // daisies and tufts
     const float a = i * 2.4f, r = 3.4f + 5.2f * frac(i * 0.618f), x = std::sin(a) * r, z = std::cos(a) * r;
     if (i % 2) { w.cyl(x, 0.05f, z, 0.34f, 0.05f, 0.34f, C(255, 255, 255)); w.cyl(x, 0.07f, z, 0.14f, 0.05f, 0.14f, C(255, 200, 40)); } else for (int k = -1; k <= 1; k++) w.cone(x + k * 0.13f, 0.12f, z, 0.13f, 0.32f, 0.13f, C(84, 160, 62), 0, -k * 0.4f);
@@ -44,12 +45,22 @@ static void world(DrawCtx& c, const Game& g, float t) {
   }
 }
 
+static void drawFox(DrawCtx& c, const Game& g, float t) {
+  const MiniGame& mg = g.mini; const MiniFox& f = mg.chicken.fox; if (f.ph == FoxPh::Away) return; const float a = mg.ph == MiniPh::Play ? mg.alpha : 1.f; const V3 p = mg.at + V3{lerpf(f.pp.x, f.p.x, a), 0, lerpf(f.pp.z, f.p.z, a)};
+  const Color red = C(240, 120, 44), white = C(255, 246, 234), dark = C(70, 40, 40); const float hop = std::fabs(std::sin(f.run)) * 0.22f; c.g.add(P_DISC, Xf::T(p.x, mg.at.y + 0.07f, p.z) * Xf::RY(f.yaw) * Xf::S(1.5f, 1, 2.8f), C(0, 0, 0), Mode::Shadow, 0.5f); if (f.has) c.g.add(P_HOOP, Xf::T(p.x, mg.at.y + 0.12f, p.z) * Xf::S(3.2f + 0.4f * std::sin(t * 12.f)), C(255, 120, 50), Mode::Toon, exOf(0, MAT_EMIT));
+  M m{c.g, Xf::T(p.x, p.y + hop, p.z) * Xf::RY(f.yaw) * Xf::RX(std::sin(f.run) * 0.12f) * Xf::S(1.45f), 0, Mode::Toon};
+  m.sph(0, 0.62f, -0.05f, 0.62f, 0.6f, 1.25f, red); m.sph(0, 0.5f, 0.2f, 0.46f, 0.46f, 0.7f, white); for (int s = -1; s <= 1; s += 2) for (int e = -1; e <= 1; e += 2) { const float k = std::sin(f.run * 1.f + (e > 0 ? 0.6f : PI_F)) * 0.3f; m.cyl(s * 0.2f, 0.22f, e * 0.36f + k * 0.4f, 0.14f, 0.46f, 0.14f, dark, k); }
+  M h{c.g, m.base * Xf::T(0, 0.98f, 0.62f), 0, Mode::Toon}; h.sph(0, 0, 0, 0.62f, 0.54f, 0.56f, red); h.cone(0, -0.07f, 0.38f, 0.36f, 0.5f, 0.3f, white, PI_F * 0.5f); h.sph(0, -0.05f, 0.64f, 0.13f, dark); for (int s = -1; s <= 1; s += 2) { h.cone(s * 0.2f, 0.36f, -0.04f, 0.24f, 0.4f, 0.14f, red, 0, -s * 0.2f); h.cone(s * 0.2f, 0.33f, 0.02f, 0.13f, 0.26f, 0.1f, dark, 0, -s * 0.2f); } h.eyes(0, 0.1f, 0.24f, 0.09f, 0.13f, 0, 0);
+  const float w = std::sin(t * 9.f) * 0.35f; M q{c.g, m.base * Xf::T(0, 0.7f, -0.6f) * Xf::RY(w) * Xf::RX(0.5f), 0, Mode::Toon}; q.sph(0, 0, -0.42f, 0.44f, 0.44f, 1.05f, red); q.sph(0, 0, -0.86f, 0.32f, 0.32f, 0.42f, white);
+  if (f.has) hen(M{c.g, h.base * Xf::T(0, -0.42f, 0.62f) * Xf::RY(PI_F * 0.5f) * Xf::S(0.9f), 0, Mode::Toon}, f.gold, t, 1.f, 0, 0, 0, true);
+}
+
 static constexpr int SHOWN = 7;      // of a taller tower only the top is counted on the score board
 static void extra(DrawCtx& c, const Game& g, int i, M m, float t, Color col) {
   (void)col; const MiniGame& mg = g.mini; const MiniChickenState& s = mg.chicken; const MiniRunner& r = mg.r[i]; const int n = std::min(s.n[i], SHOWN), low = s.n[i] - n; if (!n) return;
   const float sp = lenXZ(r.v), top = i == 2 ? 1.6f : 1.72f, lean = std::min(0.16f, sp * 0.02f); Xf f = m.base * Xf::T(0, top, i == 2 ? -0.1f : 0.f);
   for (int k = 0; k < n; k++) {      // every one sits a bit crooked on the one below: a tower that bends backwards when its owner runs
-    const bool gold = s.gold[i] >> std::min(31, low + k) & 1; const float fresh = s.land[i], w = std::sin(t * 5.f + k * 0.7f + i) * (0.03f + 0.05f * sat(sp / 5.f)) + std::exp(-fresh * 4.f) * std::sin(fresh * 26.f - k) * 0.12f;
+    const bool gold = s.gold[i] >> std::min(63, low + k) & 1; const float fresh = s.land[i], w = std::sin(t * 5.f + k * 0.7f + i) * (0.03f + 0.05f * sat(sp / 5.f)) + std::exp(-fresh * 4.f) * std::sin(fresh * 26.f - k) * 0.12f;
     f = f * Xf::RX(-lean * (k ? 0.6f : 0.3f)) * Xf::RZ(w); Xf q = f * Xf::RY(std::sin(k * 2.4f + i) * 0.5f);
     if (k == n - 1 && fresh < 0.38f) { const float u = fresh / 0.38f; const V3 a = mg.at + s.from[i], b = q.t; q = Xf::T(lerpf(a.x, b.x, u), lerpf(a.y, b.y, u) + std::sin(u * PI_F) * 2.2f, lerpf(a.z, b.z, u)) * Xf::RY(u * 9.f) * Xf::S(1.4f); }
     hen(M{c.g, q * Xf::S(gold ? 0.98f : 0.86f), 0, Mode::Toon}, gold, t + k, k == n - 1 ? 0.8f : 0.15f + 0.4f * sat(sp / 8.f), 0, 0, 0, true); f = f * Xf::T(0, 0.4f, 0);

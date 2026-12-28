@@ -1,0 +1,25 @@
+// The second act of every game: it does happen, it does what it says, and robots live with it.
+static void testMiniTwists() {
+  auto play = [](MiniKind k, int n, auto&& look) { for (int i = 0; i < n; i++) { Game g = miniGame(700 + i, 1); miniStart(g, k); while (g.mini.ph != MiniPh::Result) { g.step(tune::SIM_DT); look(g); g.events.clear(); } } };
+  { int tyres = 0, bubble = 0; play(MiniKind::Race, 12, [&](Game& g) { for (const MiniObj& o : g.mini.obj) if (o.k == MObj::Tyre) { tyres++; CHECK(std::fabs(o.p.x) < MINI_LANE); } for (float b : g.mini.twist.bubble) bubble += b > 0; }); CHECK(tyres > 0); CHECK(bubble > 0); }
+  { int big = 0, pills = 0; play(MiniKind::Bumper, 4, [&](Game& g) { pills += g.mini.twist.pillOn; for (float b : g.mini.twist.big) { big += b > 0; CHECK(b <= 5.f); } if (g.mini.twist.pillOn) CHECK(lenXZ(g.mini.twist.pill) < g.mini.R); }); CHECK(pills > 0); CHECK(big > 60 * 5); }
+  { int hot = 0, wind = 0, shower = 0; play(MiniKind::Rain, 6, [&](Game& g) { for (float h : g.mini.twist.hot) hot += h > 0; wind += g.mini.twist.wind > 0; shower += g.mini.twist.shower; for (const MiniObj& o : g.mini.obj) CHECK(lenXZ(o.p) < MINI_R); }); CHECK(hot > 0); CHECK(wind > 0); CHECK(shower > 0); }
+  { int seen[4] = {0, 0, 0, 0}; play(MiniKind::Potato, 4, [&](Game& g) { seen[(int)g.mini.twist.rule]++; }); for (int s : seen) CHECK(s > 0); }
+  { int hits = 0, lies = 0; play(MiniKind::Sausage, 8, [&](Game& g) { for (const auto& b : g.mini.twist.blob) { lies += b.lies > 0; CHECK(lenXZ(b.p) < 8.f); } for (const Event& e : g.events) hits += e.k == EvKind::Sfx && e.a == (int)Sfx::Splat; }); CHECK(lies > 0); CHECK(hits > 0); }
+  { int turbo = 0, hog = 0, ouch = 0, second = 0; play(MiniKind::Pump, 20, [&](Game& g) { const MiniPumpState& s = g.mini.pump; turbo += s.mood == PumpMood::Turbo; hog += s.mood == PumpMood::Hedgehog; for (int i = 0; i < 4; i++) { ouch += s.ouch[i] > 0; second += s.popped[i] == 1; CHECK(s.air[i] >= 0.f); } }); CHECK(turbo > 0); CHECK(hog > 0); CHECK(ouch > 0); CHECK(second > 0); }
+  { int forks = 0, butter = 0; play(MiniKind::Waffle, 6, [&](Game& g) { const MiniWaffleState& s = g.mini.waffle; forks = std::max(forks, s.forks); for (const WaffleTile& t : s.tile) butter += t.butter; }); CHECK(forks >= 2); CHECK(butter > 0); }
+  { int dark = 0; play(MiniKind::Colour, 8, [&](Game& g) { dark += g.mini.colour.rule == ColourRule::Memory && g.mini.colour.ph == ColourPh::Call; }); CHECK(dark > 0); }
+  { int robbed = 0, saved = 0, n = 0; play(MiniKind::Chicken, 10, [&](Game& g) { const MiniChickenState& s = g.mini.chicken; n++; CHECK(finite3(s.fox.p) && lenXZ(s.fox.p) < MINI_R); for (int h : s.n) CHECK(h >= 0); if (g.mini.ph == MiniPh::Result) { robbed += s.robbed; saved += s.saved; } }); CHECK(robbed >= 6); CHECK(saved >= 3); CHECK(saved <= robbed); }
+  { int wiped = 0, by = 0; play(MiniKind::Paint, 4, [&](Game& g) { const MiniPaintState& s = g.mini.paint; wiped = std::max(wiped, s.wiped); by += s.mop.by >= 0; if (s.mop.on) CHECK(lenXZ(s.mop.p) < 8.4f); }); CHECK(wiped > 20); CHECK(by > 0); }
+  { int bites = 0; play(MiniKind::Toilet, 12, [&](Game& g) { const MiniToiletState& s = g.mini.toilet; CHECK(s.n + s.mimic <= 3); if (g.mini.ph == MiniPh::Result) bites += s.bites; }); CHECK(bites > 0); }
+  { int boxed = 0, peek = 0; play(MiniKind::Gnome, 10, [&](Game& g) { for (int i = 0; i < 4; i++) { boxed += g.mini.gnome.boxed[i]; peek += g.mini.gnome.peek[i]; } }); CHECK(boxed > 0); CHECK(peek > 0); }
+  { int waves = 0, surf = 0; play(MiniKind::Slide, 6, [&](Game& g) { waves = std::max(waves, g.mini.slide.waves); for (bool b : g.mini.slide.surf) surf += b; }); CHECK(waves == 1); CHECK(surf > 0); }
+  // the hedgehog takes air from whoever goes on hammering, and nothing from whoever stops
+  { Game g = miniGame(9, 1, Ctl::Human); miniStart(g, MiniKind::Pump); PadFrame none, f; MiniPumpState& s = g.mini.pump; while (g.mini.ph != MiniPh::Play) { g.setInput(0, none); g.setInput(1, none); g.step(tune::SIM_DT); }
+    s.air[0] = s.air[1] = 0.5f; s.mood = PumpMood::Hedgehog; s.last = true; s.moodT = 0.8f; s.len = 2.5f; for (int i = 0; i < 60; i++) { f.a = i % 6 < 3; g.setInput(0, f); g.setInput(1, none); g.step(tune::SIM_DT); g.events.clear(); } CHECK(s.air[0] < 0.4f); CHECK(s.air[1] > 0.45f); }
+  // a cardboard box may move while the gnome looks, somebody without one may not
+  { Game g = miniGame(9, 1, Ctl::Human); miniStart(g, MiniKind::Gnome); PadFrame none, up; up.sy = 1.f; MiniGnomeState& s = g.mini.gnome; while (g.mini.ph != MiniPh::Play) { g.setInput(0, none); g.setInput(1, none); g.step(tune::SIM_DT); }
+    s.boxed[0] = true; s.ph = GnomePh::Look; s.t = 0; s.len = 1.2f; bool flew[2] = {false, false}; for (int i = 0; i < 55; i++) { g.setInput(0, up); g.setInput(1, up); g.step(tune::SIM_DT); g.events.clear(); for (int j = 0; j < 2; j++) flew[j] |= s.fly[j] > 0; } CHECK(!flew[0]); CHECK(flew[1]); }
+  // one toilet bites: nobody ever sits on it
+  play(MiniKind::Toilet, 6, [&](Game& g) { const MiniToiletState& s = g.mini.toilet; for (int q : s.seat) CHECK(q < s.n); });
+}

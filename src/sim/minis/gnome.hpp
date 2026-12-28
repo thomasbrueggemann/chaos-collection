@@ -4,6 +4,7 @@
 namespace cc {
 enum class GnomePh : int { Hum, Warn, Look };       // back turned / something itches / FREEZE
 struct MiniGnomeState {
+  V3 box{}; bool boxOn = false, boxed[4] = {false, false, false, false}, peek[4] = {false, false, false, false}; float boxNext = 6.f;      // a cardboard box: whoever is under it may move while he looks, once; peek: has just done so
   GnomePh ph = GnomePh::Hum; float t = 0, len = 2.6f; bool fake = false;      // fake: he only scratches himself
   float turn = 0, huff = 0; int looks = 0, fakes = 0;                         // turn 0: back turned .. 1: looks at you
   int cookies[4] = {0, 0, 0, 0};

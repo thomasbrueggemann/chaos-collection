@@ -1,5 +1,6 @@
 // MUSICAL TOILETS: musical chairs with one toilet too few. While the tune plays a ring of fountains keeps everybody out and a giant brush
-// chases dawdlers round the ring; when it stops the lids fly open and everybody needs to go. Now and then the music only stutters.
+// chases dawdlers round the ring; when it stops the lids fly open and everybody needs to go. Now and then the music only stutters. From the
+// second round on one of them has teeth.
 #include "sim/minis/mini_ext.hpp"
 
 namespace cc {
@@ -12,13 +13,13 @@ static V3 onRing(float a, float r) { return v3(std::sin(a) * r, 0, std::cos(a) *
 
 static void music(Game& g, bool first) {
   MiniGame& m = g.mini; MiniToiletState& s = m.toilet; Rng& R = m.rng;
-  s.ph = LooPh::Music; s.t = 0; s.round += first ? 0 : 1; s.n = std::clamp(alive(g) - 1, 1, 3); s.done = false; s.dir = R.sign(); s.note = 0; s.beat = 0.5f; s.brushW = 0;
+  s.ph = LooPh::Music; s.t = 0; s.round += first ? 0 : 1; s.n = std::clamp(alive(g) - 1, 1, 3); s.done = false; s.mimic = !first; s.snap = 0; s.dir = R.sign(); s.note = 0; s.beat = 0.5f; s.brushW = 0;
   s.len = R.range(4.4f, 7.6f); s.fakeAt = R.chance(s.round == 0 ? 0.4f : 0.7f) ? R.range(1.9f, s.len - 1.7f) : -1.f; s.fakeT = 0; s.sinceFake = 9;
   for (int k = 0; k < 3; k++) s.by[k] = -1;
   for (int i = 0; i < 4; i++) { s.seat[i] = -1; s.told[i] = s.fooled[i] = false; }
   // the brush starts in the widest gap, so that nobody is swept off their feet at once
   float best = -1; for (int k = 0; k < 24; k++) { const float a = k * TAU_F / 24; float d = 9; for (const MiniRunner& r : m.r) if (r.on && !r.out) d = std::min(d, std::fabs(angDiff(a, std::atan2(r.p.x, r.p.z)))); if (d > best) { best = d; s.brush = a; } }
-  if (!first) { g.pop(s.n == 1 ? "FINAL: THE GOLDEN THRONE!" : std::to_string(s.n) + " TOILETS LEFT!", m.at + v3(0, 4.f, 0), YEL, 1.9f); g.sfx(Sfx::PianoGliss, m.at, 1.f + 0.12f * s.round, 0.9f); }
+  if (!first) { g.pop(s.n == 1 ? "FINAL: THE GOLDEN THRONE!" : std::to_string(s.n) + " TOILETS LEFT!", m.at + v3(0, 4.f, 0), YEL, 1.9f); if (!first) g.pop("AND ONE THAT BITES!", m.at + v3(0, 2.6f, -1.5f), ORA, 1.5f); g.sfx(Sfx::PianoGliss, m.at, 1.f + 0.12f * s.round, 0.9f); }
 }
 
 static void start(Game& g) {
@@ -73,7 +74,7 @@ static void step(Game& g, float dt) {
   if (s.ph == LooPh::Music) {
     if (waltz) {
       s.turn += dt * (1.1f + 0.35f * s.round) * -s.dir;       // the toilets waltz the other way round, to and fro
-      for (int k = 0; k < s.n; k++) { const float a = s.turn + k * TAU_F / s.n, r = s.n == 1 ? 1.7f + 1.1f * std::sin(s.turn * 1.7f) : 2.45f + 0.5f * std::sin(s.turn * 1.9f + k * 2.f); const V3 q = onRing(a, r); s.p[k] = s.p[k] + (q - s.p[k]) * dampT(5.f, dt); s.hop[k] += dt * 9.f; }
+      const int all = s.n + (s.mimic ? 1 : 0); for (int k = 0; k < all; k++) { const float a = s.turn + k * TAU_F / all, r = all == 1 ? 1.7f + 1.1f * std::sin(s.turn * 1.7f) : 2.45f + 0.5f * std::sin(s.turn * 1.9f + k * 2.f); const V3 q = onRing(a, r); s.p[k] = s.p[k] + (q - s.p[k]) * dampT(5.f, dt); s.hop[k] += dt * 9.f; }
       s.brushW = approach(s.brushW, 0.6f + 0.09f * s.round, dt * 0.35f); s.brush = std::remainder(s.brush + s.brushW * s.dir * dt, TAU_F); weasel(g, dt);
     }
     if (s.fakeT > 0 && (s.fakeT -= dt) <= 0) { s.sinceFake = 0; g.sfx(Sfx::HornBoing, m.at, 1.2f, 0.6f); }
@@ -84,9 +85,14 @@ static void step(Game& g, float dt) {
     if (s.t >= s.len && s.fakeT <= 0) {
       s.ph = LooPh::Dash; s.t = 0; g.sfx(Sfx::RecordScratch, m.at, 1.f, 1.f); g.sfx(Sfx::HornClown, m.at, 1.f, 0.9f); g.doShake(0.35f); g.pop("SIT!", m.at + v3(0, 3.8f, 0), YEL, 2.6f);
       for (int k = 0; k < s.n; k++) { g.sfx(Sfx::Clang, m.at + s.p[k], 1.2f + 0.2f * k, 0.5f); g.fx(FxKind::Ring, m.at + s.p[k] + v3(0, 0.3f, 0), 1); }
-      for (int i = 0; i < 4; i++) { s.react[i] = R.range(0.32f, 0.78f) + (1.f - m.r[i].skill) * 0.12f; s.fooled[i] = false; }
+      for (int i = 0; i < 4; i++) { s.react[i] = R.range(0.32f, 0.78f) + (1.f - m.r[i].skill) * 0.12f; s.fooled[i] = false; s.trick[i] = s.mimic && R.chance(0.42f - 0.3f * m.r[i].skill); }
     }
   } else if (s.ph == LooPh::Dash) {
+    if (s.snap > 0) s.snap += dt;
+    if (s.mimic) for (int i = 0; i < 4; i++) if (MiniRunner& r = m.r[i]; r.on && !r.out && s.seat[i] < 0 && r.stun <= 0 && distXZ(r.p, s.p[s.n]) < 1.05f) {      // wrong one
+      const V3 q = s.p[s.n], at = m.at + q, n = normXZ(r.p - q + normXZ(q) * 0.5f + v3(0.01f, 0, 0)); s.snap = 0.001f; s.bites++; s.trick[i] = false; r.v = n * 9.f; r.v.y = 6.5f; r.p.y = std::max(r.p.y, 0.05f); r.stun = miniKid(g, i) ? 0.25f : 0.75f; r.squash = 0.5f;
+      g.pop(R.chance(0.5f) ? "CHOMP!" : "THAT ONE BITES!", at + v3(0, 3.f, 0), ORA, 1.9f); g.sfx(Sfx::Chomp, at, 0.7f, 1.f); g.sfx(Sfx::Ow, at, 1.2f, 0.8f); g.fx(FxKind::Star, at + v3(0, 1, 0), 10, v3(0, 4, 0)); g.doShake(0.25f); miniYelp(g, i, 1.6f);
+    }
     for (;;) {      // whoever is closest gets it, not whoever has the lower number
       int bi = -1, bk = -1; float bd = 9; for (int i = 0; i < 4; i++) if (const MiniRunner& r = m.r[i]; r.on && !r.out && s.seat[i] < 0 && r.stun <= 0) for (int k = 0; k < s.n; k++) if (const float d = distXZ(r.p, s.p[k]) - (miniKid(g, i) ? 0.55f : 0.f); s.by[k] < 0 && d < 1.1f && d < bd) { bd = d; bi = i; bk = k; }
       if (bi < 0) break;
@@ -104,7 +110,7 @@ static void step(Game& g, float dt) {
     }
     if (s.t > 2.f && alive(g) > 1) {      // up you get, one toilet less
       const int was = s.n; for (int i = 0; i < 4; i++) if (s.seat[i] >= 0) { MiniRunner& r = m.r[i]; r.v.y = 5.f; r.squash = -0.5f; g.sfx(Sfx::Boing, miniAt(g, i), 1.f + 0.1f * i, 0.7f); }
-      music(g, false); for (int k = s.n; k < was; k++) { const V3 at = m.at + s.p[k] + v3(0, 1, 0); g.fx(FxKind::Confetti, at, 24, v3(0, 5, 0)); g.fx(FxKind::Dust, at, 12); g.sfx(Sfx::Pop, at, 0.7f, 1.f); }
+      music(g, false); for (int k = s.n + 1; k < was; k++) { const V3 at = m.at + s.p[k] + v3(0, 1, 0); g.fx(FxKind::Confetti, at, 24, v3(0, 5, 0)); g.fx(FxKind::Dust, at, 12); g.sfx(Sfx::Pop, at, 0.7f, 1.f); }
     }
   }
   for (int i = 0; i < 4; i++) if (s.seat[i] >= 0) { MiniRunner& r = m.r[i]; const V3 q = s.p[s.seat[i]]; r.p.x = q.x; r.p.z = q.z; r.v = v3(); r.yaw = lerpAngle(r.yaw, PI_F - 0.12f * q.x, dampT(14.f, dt)); }
@@ -122,6 +128,7 @@ static MiniIn robot(Game& g, int i, float dt) {
   }
   if (s.ph == LooPh::Dash) {
     if (s.react[i] > 0) { const float a = std::atan2(r.p.x, r.p.z); miniGo(r, in, onRing(a + s.dir * 0.35f, 6.5f)); in.x *= 0.6f; in.y *= 0.6f; return in; }      // hasn't noticed yet
+    if (s.trick[i]) { miniGo(r, in, s.p[s.n], 0.f); return in; }
     int bk = -1; float bd = 1e9f; for (int k = 0; k < s.n; k++) if (s.by[k] < 0) { const float d = distXZ(r.p, s.p[k]); if (d < bd) { bd = d; bk = k; } }
     if (bk < 0) { miniGo(r, in, r.p * 2.f); return in; }
     miniGo(r, in, s.p[bk], 0.f); if (r.dashCd <= 0 && bd > 2.2f && m.rng.chance(dt * (1.f + 2.f * r.skill))) in.hit = true;
@@ -129,7 +136,7 @@ static MiniIn robot(Game& g, int i, float dt) {
   return in;
 }
 
-const MiniExt miniToilet = {.id = "toilet", .def = {"MUSICAL TOILETS", "Music stops? Grab a toilet!", "One too few. Beware of the hiccup!", "DASH", 60.f}, .points = false, .clock = false, .knockout = true,
+const MiniExt miniToilet = {.id = "toilet", .def = {"MUSICAL TOILETS", "Music stops? Grab a toilet!", "One too few, and one of them has teeth!", "DASH", 60.f}, .points = false, .clock = false, .knockout = true,
                             .start = start, .move = move, .step = step, .robot = robot};
 
 }  // namespace cc

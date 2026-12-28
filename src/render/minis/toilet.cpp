@@ -36,11 +36,18 @@ static void world(DrawCtx& c, const Game& g, float t) {
   for (int k = 0; k < n; k++) {
     const float hop = play && music && s.fakeT <= 0 ? std::fabs(std::sin(s.hop[k])) * 0.4f : 0.f, wob = play && music ? std::sin(s.hop[k]) * 0.16f : 0.f, sh = s.fakeT > 0 ? std::sin(t * 50.f + k) * 0.06f : s.flush[k] > 0 ? std::sin(t * 60.f) * 0.05f : 0.f;
     V3 p = at + s.p[k]; if (mg.ph == MiniPh::Result) for (const MiniRunner& r : mg.r) if (r.on && !r.out && distXZ(r.p, s.p[k]) < 1.4f) p.z = at.z + r.p.z + 1.9f;      // whoever still sat there now cheers in front of it
-    const float yaw = PI_F - 0.12f * s.p[k].x, big = n == 1 ? 1.3f : 1.1f; const bool open = s.ph == LooPh::Dash;
+    const float yaw = PI_F - 0.12f * s.p[k].x, big = n == 1 ? 1.25f : 1.1f; const bool open = s.ph == LooPh::Dash;
     if (open && s.by[k] < 0) { const float q = 1.f + 0.15f * std::sin(t * 14.f); G.add(P_DISC, Xf::T(p.x, at.y + 0.12f, p.z) * Xf::S(3.3f * q, 1, 3.3f * q), C(90, 235, 120), Mode::Toon, exOf(0.2f, MAT_EMIT)); M ar{G, Xf::T(p.x, p.y + 3.7f + 0.3f * std::sin(t * 10.f), p.z), 0, Mode::Toon}; ar.m_(MAT_EMIT); ar.cone(0, 0, 0, 1.1f, 1.1f, 1.1f, C(90, 235, 120), PI_F); ar.cyl(0, 0.85f, 0, 0.45f, 0.7f, 0.45f, C(90, 235, 120)); }
     else G.add(P_DISC, Xf::T(p.x, at.y + 0.115f, p.z) * Xf::S(2.f, 1, 2.2f), C(0, 0, 0), Mode::Shadow, 0.45f);
     toilet(M{G, Xf::T(p.x + sh, p.y + hop, p.z) * Xf::RY(yaw) * Xf::RZ(wob) * Xf::S(big), 0, Mode::Toon}, s.lid[k], t + k, n == 1, s.by[k] >= 0, s.lid[k] > 0.5f);
     if (n == 1) for (int i = 0; i < 6; i++) { const float a = t * 1.5f + i * TAU_F / 6; M st{G, Xf::T(p.x + std::sin(a) * 1.9f, p.y + 1.4f + 0.5f * std::sin(t * 3.f + i), p.z + std::cos(a) * 1.9f) * Xf::RY(a) * Xf::RZ(t * 3.f), 0, Mode::Toon}; st.rboxm(MAT_EMIT, 0, 0, 0, 0.24f, 0.24f, 0.24f, 0.04f, C(255, 240, 120)); }
+  }
+  if (s.mimic && mg.playing()) {      // the one with the teeth: purple, and the lid snaps
+    const V3 p = at + s.p[s.n]; const bool wait = s.ph == LooPh::Music; const float hop = wait && s.fakeT <= 0 ? std::fabs(std::sin(s.hop[s.n])) * 0.4f : 0.f, gape = wait ? 0.12f + 0.08f * std::sin(t * 5.f) : s.snap > 0 && s.snap < 0.4f ? 0.02f : 0.55f + 0.25f * std::sin(t * 13.f);
+    G.add(P_DISC, Xf::T(p.x, at.y + 0.115f, p.z) * Xf::S(2.f, 1, 2.2f), C(0, 0, 0), Mode::Shadow, 0.45f); M m{G, Xf::T(p.x, p.y + hop, p.z) * Xf::RY(PI_F - 0.12f * s.p[s.n].x) * Xf::S(1.15f), 0, Mode::Toon}; const Color a = C(150, 96, 214), b = C(112, 66, 176); m.m_(MAT_GLOSS);
+    m.cyl(0, 0.22f, 0, 0.85f, 0.44f, 0.95f, b); m.sph(0, 0.55f, 0.12f, 1.5f, 0.95f, 1.75f, a); m.rbox(0, 1.05f, -0.82f, 1.5f, 1.35f, 0.55f, 0.12f, a); m.rbox(0, 1.76f, -0.82f, 1.65f, 0.16f, 0.7f, 0.06f, b); m.cyl(0, 0.93f, 0.14f, 1.62f, 0.12f, 1.84f, C(90, 200, 90)); m.m_(MAT_NONE); m.cyl(0, 0.98f, 0.18f, 1.2f, 0.05f, 1.4f, C(120, 20, 50)); m.sph(0, 1.02f, 0.45f, 0.6f, 0.18f, 0.9f, C(255, 110, 150));
+    M h{G, m.base * Xf::T(0, 1.0f, -0.52f) * Xf::RX(-gape * 1.5f), 0, Mode::Toon}; h.m_(MAT_GLOSS); h.cyl(0, 0.07f, 0.68f, 1.66f, 0.16f, 1.76f, a); h.m_(MAT_NONE); for (int e = -1; e <= 1; e += 2) { h.eyes(0, 0.3f, 1.05f, 0.16f, 0.26f, 0, 0); h.rbox(e * 0.3f, 0.6f, 1.05f, 0.46f, 0.12f, 0.14f, 0.04f, INK, 0, 0, e * 0.45f); }
+    for (int i = 0; i < 7; i++) { const float q = (i - 3) * 0.42f; h.cone(std::sin(q) * 0.72f, -0.12f, 0.68f + std::cos(q) * 0.78f, 0.2f, 0.32f, 0.2f, WHITE, PI_F); m.cone(std::sin(q + 0.2f) * 0.68f, 1.1f, 0.14f + std::cos(q + 0.2f) * 0.78f, 0.18f, 0.28f, 0.18f, WHITE); }
   }
   // the brush: bristles all along, a handle out over the rim, and it takes its job seriously
   if (mg.ph == MiniPh::Result) return;

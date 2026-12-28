@@ -1,3 +1,4 @@
+// (And a fox helps himself from the tallest tower: catch him and the chicken is yours.)
 // CHICKEN CHASE: they flee from whoever comes near, zigzag, trip and run out of breath. Touch one and it moves in on your head.
 #include "sim/minis/mini_ext.hpp"
 
@@ -19,7 +20,7 @@ static void start(Game& g) { for (int k = 0; k < FEW; k++) drop(g, k, 0.f); for 
 
 static void caught(Game& g, int k, int i) {
   MiniGame& m = g.mini; MiniChickenState& s = m.chicken; MiniHen& h = s.hen[k]; MiniRunner& r = m.r[i]; const bool gold = k == GOLDEN; const V3 at = m.at + h.p;
-  if (gold && s.n[i] < 32) s.gold[i] |= 1u << s.n[i];
+  if (gold && s.n[i] < 64) s.gold[i] |= 1ull << s.n[i];
   s.n[i]++; s.from[i] = h.p; s.land[i] = 0; r.score += gold ? 3.f : 1.f; r.squash = 0.4f; h.on = false; h.off = s.rush ? 0.3f : 0.9f;
   if (gold) { s.golden = s.rush ? 1.5f : 6.f; h.off = 99.f; }
   static const char* w[6] = {"+1 BAWK!", "+1", "+1", "+1 GOTCHA!", "+1", "+1"};
@@ -29,9 +30,40 @@ static void caught(Game& g, int k, int i) {
   if (s.n[i] == 8) { g.pop("CHICKEN TOWER!", miniAt(g, i) + v3(0, 5.f, 0), YEL, 1.7f); g.sfx(Sfx::Cheer, at, 1.2f, 0.7f); }
 }
 
+// the fox: comes over the rim, makes for whoever has the most, takes the top one and runs
+static void fox(Game& g, float dt) {
+  MiniGame& m = g.mini; MiniChickenState& s = m.chicken; MiniFox& f = s.fox; Rng& R = m.rng; f.pp = f.p;
+  if (f.ph == FoxPh::Away) {
+    if ((f.next -= dt) > 0 || m.T > SECS - 5.f) return; int who = -1; for (int i = 0; i < MINI_RUNNERS; i++) if (m.r[i].on && !miniKid(g, i) && s.n[i] >= 2 && (who < 0 || s.n[i] > s.n[who])) who = i; if (who < 0) { f.next = 1.f; return; }
+    const float a = std::atan2(-m.r[who].p.x, -m.r[who].p.z); const float next = f.next; f = MiniFox{}; f.next = next; f.ph = FoxPh::Hunt; f.who = who; f.p = f.pp = v3(std::sin(a), 0, std::cos(a)) * EDGE; f.p.y = f.pp.y = 0; g.pop("A FOX!", m.at + f.p + v3(0, 2.6f, 0), ORA, 2.2f); g.sfx(Sfx::Yip, m.at + f.p, 0.8f, 1.f); g.sfx(Sfx::Alarm, m.at, 1.1f, 0.4f); return;
+  }
+  f.t += dt; V3 dir; float sp; const V3 at = m.at + f.p;
+  if (f.ph == FoxPh::Hunt) {
+    MiniRunner& r = m.r[f.who]; dir = normXZ(r.p + r.v * 0.15f - f.p); sp = 5.9f + 0.25f * f.t;
+    int hit = -1; for (int i = 0; i < MINI_RUNNERS; i++) if (m.r[i].on && m.r[i].dashT > 0 && distXZ(m.r[i].p, f.p) < 1.7f) hit = i;
+    if (hit >= 0 || f.t > 7.f) { f.ph = FoxPh::Run; f.t = 0; f.from = -1; if (hit >= 0) { g.pop("SHOO!", at + v3(0, 2.4f, 0), SKY, 1.5f); g.sfx(Sfx::Yip, at, 1.6f, 0.9f); g.fx(FxKind::Star, at + v3(0, 1, 0), 8, v3(0, 3, 0)); } }
+    else if (distXZ(r.p, f.p) < 1.25f && s.n[f.who] > 0 && r.fall <= 0) {
+      const int k = --s.n[f.who]; f.gold = k < 64 && (s.gold[f.who] >> k & 1); if (f.gold) s.gold[f.who] &= ~(1ull << k); r.score -= f.gold ? 3.f : 1.f; f.has = true; f.ph = FoxPh::Run; f.t = 0; f.from = f.who; s.robbed++; r.squash = 0.4f;
+      g.pop(f.gold ? "NOT THE GOLDEN ONE!" : "YOINK!", at + v3(0, 3.f, 0), ORA, 1.8f); g.sfx(Sfx::Cluck, at, 1.6f, 1.f); g.sfx(Sfx::Yip, at, 1.1f, 0.9f); g.fx(FxKind::Feather, at + v3(0, 1.5f, 0), 20, v3(0, 3, 0), f.gold ? GILT : FLUFF, 1.4f); miniYelp(g, f.who, 1.5f);
+    }
+  } else {
+    V3 away{}; for (const MiniRunner& r : m.r) if (r.on) { const float d = distXZ(r.p, f.p); if (d < 6.f) away = away + normXZ(f.p - r.p + v3(0.01f, 0, 0)) * sqr((6.f - d) / 6.f); }
+    const float l = lenXZ(f.p); const V3 n = l > 0.1f ? f.p * (1.f / l) : v3(0, 0, 1); const bool leave = !f.has || f.t > 4.6f; dir = leave ? n + away * 0.4f : rotY(normXZ(away + normXZ(f.v) * 0.3f), 0.5f * std::sin(f.t * 5.f)); sp = f.has && !leave ? 5.6f - 0.25f * f.t : 6.4f;
+    if (!leave && l > EDGE - 2.2f) { const float q = (l - EDGE + 2.2f) / 2.2f, side = dir.x * n.z - dir.z * n.x < 0 ? -1.f : 1.f; dir = dir - n * (q * 1.2f) + v3(n.z, 0, -n.x) * (side * q); }
+    int by = -1; if (f.has && f.t > 0.5f) for (int i = 0; i < MINI_RUNNERS; i++) if (const MiniRunner& r = m.r[i]; r.on && r.fall <= 0 && lenXZ(r.v) > 1.f && distXZ(r.p, f.p) < (r.dashT > 0 ? 1.7f : 1.3f) && (by < 0 || distXZ(r.p, f.p) < distXZ(m.r[by].p, f.p))) by = i;
+    if (by >= 0) {
+      f.has = false; f.t = 0; s.saved++; if (f.gold && s.n[by] < 64) s.gold[by] |= 1ull << s.n[by]; const bool gold = f.gold && s.n[by] < 64; s.n[by]++; m.r[by].score += gold ? 3.f : 1.f; s.from[by] = f.p; s.land[by] = 0;
+      g.pop(by == f.from ? "GOT IT BACK!" : "MINE NOW!", at + v3(0, 2.8f, 0), YEL, 1.8f); g.sfx(Sfx::Kaching, at, 1.2f, 0.9f); g.sfx(Sfx::Yip, at, 1.7f, 0.9f); g.fx(FxKind::Feather, at + v3(0, 1, 0), 14, v3(0, 3, 0), gold ? GILT : FLUFF, 1.4f);
+    }
+    if (leave && l > EDGE - 0.4f) { if (f.has) { g.pop("BYE, CHICKEN!", at + v3(0, 2.4f, 0), SKY, 1.4f); g.sfx(Sfx::SlideDown, at, 1.2f, 0.7f); } f.ph = FoxPh::Away; f.has = false; f.next = R.range(5.f, 7.f); return; }
+  }
+  if (lenXZ(dir) > 1.f) dir = normXZ(dir); f.v = f.v + (dir * sp - f.v) * dampT(8.f, dt); f.p = f.p + f.v * dt; if (const float l = lenXZ(f.p); l > EDGE) { f.p.x *= EDGE / l; f.p.z *= EDGE / l; } f.run += lenXZ(f.v) * dt * 3.f; if (lenXZ(f.v) > 0.5f) f.yaw = lerpAngle(f.yaw, yawFromDir(f.v.x, f.v.z), dampT(12.f, dt));
+}
+
 static void step(Game& g, float dt) {
   MiniGame& m = g.mini; MiniChickenState& s = m.chicken; Rng& R = m.rng; const float u = sat(m.T / SECS);
   for (float& l : s.land) l += dt;
+  fox(g, dt);
   if (!s.rush && m.T > SECS - RUSH) {      // everybody out of the henhouse
     s.rush = true; for (int k = FEW; k < GOLDEN; k++) s.hen[k].off = 0.12f * (k - FEW); s.golden = std::min(s.golden, 1.f);
     g.pop("STAMPEDE!", m.at + v3(0, 4.5f, 1.f), ORA, 2.5f); g.sfx(Sfx::Alarm, m.at, 1.3f, 0.6f); g.sfx(Sfx::Cluck, m.at, 0.7f, 1.f); g.doShake(0.35f);
@@ -79,12 +111,13 @@ static MiniIn robot(Game& g, int i, float dt) {
       if (w > best) { best = w; bk = k; } }
     r.jump = bk >= 0; r.lane = (float)std::max(0, bk); r.want = v3(R.range(-1.f, 1.f), 0, R.range(-1.f, 1.f)) * (1.7f - r.skill);      // want: how badly it aims
   }
+  if (const MiniFox& f = s.fox; f.ph == FoxPh::Run && f.has && distXZ(f.p, r.p) < (f.from == i ? 6.f : 3.5f) * (0.5f + r.skill)) { miniGo(r, in, f.p + f.v * 0.25f, 0.f); in.x *= 0.9f; in.y *= 0.9f; if (r.dashCd <= 0 && distXZ(f.p, r.p) < 3.f && R.chance(dt * 1.5f)) in.hit = true; return in; }
   if (!r.jump || !s.hen[old].on) { if (r.jump) r.think = std::min(r.think, 0.2f); miniGo(r, in, v3(), 4.f); in.x *= 0.5f; in.y *= 0.5f; return in; }
   const MiniHen& h = s.hen[old]; const float d = distXZ(h.p, r.p); miniGo(r, in, h.p + h.v * std::min(0.3f, d * 0.08f) + r.want * std::min(1.f, d * 0.35f), 0.1f); in.x *= 0.72f + 0.12f * r.skill; in.y *= 0.72f + 0.12f * r.skill;      // out of breath, like the chickens
   if (r.dashCd <= 0 && d > 1.4f && d < 3.4f && h.p.y < 1.5f && R.chance(dt * 0.8f * r.skill)) in.hit = true;
   return in;
 }
 
-const MiniExt miniChicken = {.id = "chicken", .def = {"CHICKEN CHASE", "Catch chickens! They live on your head now.", "The golden one counts triple.", "DASH", SECS}, .start = start, .step = step, .robot = robot};
+const MiniExt miniChicken = {.id = "chicken", .def = {"CHICKEN CHASE", "Catch chickens! They live on your head now.", "Golden ones count triple. Beware of the fox!", "DASH", SECS}, .start = start, .step = step, .robot = robot};
 
 }  // namespace cc

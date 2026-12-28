@@ -14,6 +14,7 @@ static Game miniGame(uint64_t seed, int shift, Ctl who = Ctl::Bot, bool minis = 
 #include "minis/toilet.inc"
 #include "minis/gnome.inc"
 #include "minis/slide.inc"
+#include "minis/twists.inc"
 
 // By hand: chaos_tests --lab K [games]. Robots play mini game K: how long it takes, who wins, what they score.
 static int miniLab(int k, int games) {
@@ -56,7 +57,7 @@ static void testParty() {
 }
 
 static void testMinis() {
-  testParty(); testMiniPump(); testMiniWaffle(); testMiniColour(); testMiniChicken(); testMiniPaint(); testMiniToilet(); testMiniGnome(); testMiniSlide();
+  testParty(); testMiniPump(); testMiniWaffle(); testMiniColour(); testMiniChicken(); testMiniPaint(); testMiniToilet(); testMiniGnome(); testMiniSlide(); testMiniTwists();
   // every game on every street: it ends, somebody wins, nobody leaves the picture, and the shift goes on where it stopped
   for (int k = 0; k < MINI_COUNT; k++) {
     int won[MINI_RUNNERS] = {0}, sfx = 0;

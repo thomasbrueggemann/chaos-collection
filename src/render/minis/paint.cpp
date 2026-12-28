@@ -29,6 +29,12 @@ static void world(DrawCtx& c, const Game& g, float t) {
     else { m.box(q.x, h, q.z, 0.66f, 0.03f, 0.2f, sym[o], 0.f); m.box(q.x, h, q.z, 0.2f, 0.03f, 0.66f, sym[o], 0.f); }   // Granny's cross stitch
   }
   if (const float u = (mg.T - s.splatT) / 0.45f; mg.ph == MiniPh::Play && u < 1.f) c.g.add(P_HOOP, Xf::T(mg.at + s.splat + V3{0, 0.25f, 0}) * Xf::S(s.splatR * 2.2f * u, 6.f, s.splatR * 2.2f * u), WHITE, Mode::Toon, exOf(0, MAT_EMIT));
+  if (const MiniMop& w = s.mop; w.on) {      // a round robot with two brushes and a lamp in the colour it works for
+    const float a = mg.ph == MiniPh::Play ? mg.alpha : 1.f; const V3 p = mg.at + V3{lerpf(w.pp.x, w.p.x, a), 0, lerpf(w.pp.z, w.p.z, a)}; const Color k = w.by >= 0 ? col[w.by] : C(130, 215, 255); M q{c.g, Xf::T(p) * Xf::RY(w.yaw) * Xf::S(1.25f), 0, Mode::Toon};
+    q.cyl(0, 0.3f, 0, 1.9f, 0.4f, 1.9f, C(236, 240, 248)); q.cyl(0, 0.2f, 0, 2.0f, 0.2f, 2.0f, C(70, 74, 100)); q.cyl(0, 0.52f, 0, 1.3f, 0.08f, 1.3f, k); q.m_(MAT_EMIT); q.dome(0, 0.55f, -0.1f, 0.5f, 0.42f + 0.05f * std::sin(t * 12.f), 0.5f, k); q.m_(MAT_NONE); q.eyes(0, 0.62f, 0.72f, 0.14f, 0.22f, std::sin(t * 2.f) * 0.3f, 0);
+    for (int e = -1; e <= 1; e += 2) for (int i = 0; i < 6; i++) { const float b = i * TAU_F / 6.f + e * t * 12.f; q.box(e * 0.85f + std::sin(b) * 0.3f, 0.09f, 0.75f + std::cos(b) * 0.3f, 0.1f, 0.08f, 0.6f, w.by >= 0 ? k : C(255, 214, 70), b); }
+    c.g.add(P_HOOP, Xf::T(p.x, mg.at.y + 0.14f, p.z) * Xf::S(3.f + 0.2f * std::sin(t * 7.f), 2.f, 3.f + 0.2f * std::sin(t * 7.f)), k, Mode::Toon, exOf(0, MAT_EMIT));
+  }
   for (const MiniBucket& b : s.b) if (b.on) {
     const bool air = b.p.y > 0; const float z = (b.big ? 1.75f : 1.25f) * (air ? 1.f : 1.f + 0.07f * std::sin(b.t * 9.f)), pu = 0.5f + 0.5f * std::sin(t * 10.f); const V3 p = mg.at + b.p;
     c.g.add(P_DISC, Xf::T(p.x, mg.at.y + 0.075f, p.z) * Xf::S(z * 1.2f), C(0, 0, 0), Mode::Shadow, 0.6f); c.g.add(P_HOOP, Xf::T(p.x, mg.at.y + 0.13f, p.z) * Xf::S(z * (2.f + 0.5f * pu), 2.f, z * (2.f + 0.5f * pu)), pu > 0.5f ? C(255, 236, 90) : WHITE, Mode::Toon, exOf(0, MAT_EMIT));

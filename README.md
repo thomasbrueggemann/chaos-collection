@@ -120,19 +120,19 @@ these sudden ones off.
 
 | No. | | |
 |---|---|---|
-| 0 | **TRASH DASH** | A kart race down the very street you are working in. You only steer; yellow arrows make you fast, ramps make you fly, purple bins hide turbo beans, banana peels and a tuba. |
-| 1 | **BUMPER BINS** | Bump the others off a bouncy castle in the sky. It shrinks. |
-| 2 | **IT'S RAINING TRASH** | Catch things with the basket on your head. Trophies count triple, green bags stink. |
-| 3 | **STINKY POTATO** | Don't be the one holding the bag when it goes SPLOOSH. |
-| 4 | **SAUSAGE SPIN** | Jump over a giant sausage that turns faster and faster. |
-| 5 | **PUMP IT UP** | Hammer the button until your balloon goes KA-BANG. |
-| 6 | **WOBBLY WAFFLES** | The floor is breakfast. Every waffle takes two bites, then it drops. Jump! |
-| 7 | **COLOUR PANIC** | Run to the colour on the sign before all the others fall away. Do not trust the sign completely. |
-| 8 | **CHICKEN CHASE** | Catch chickens. They live on your head now. The golden one counts triple. |
-| 9 | **SPLAT THE MAT** | Paint the floor in your colour, over everybody else's. Buckets make one giant splat. |
-| 10 | **MUSICAL TOILETS** | The music stops, everybody sits. There is always one toilet too few. |
-| 11 | **GNOME ALONE** | Steal three cookies behind the giant gnome's back. When he turns round: freeze. |
-| 12 | **SPLASH DASH** | A race down a giant waterslide in the sky. You slide by yourself; steer, take the inside of the curves, overtake, torpedo the others out of the way. |
+| 0 | **TRASH DASH** | A kart race down the very street you are working in. You only steer; yellow arrows make you fast, ramps make you fly, purple bins hide turbo beans, banana peels, a tuba and a bubble that takes one hit for you. Mind the rolling tyres. |
+| 1 | **BUMPER BINS** | Bump the others off a bouncy castle in the sky. It shrinks. Whoever gets the pill becomes a giant. |
+| 2 | **IT'S RAINING TRASH** | Catch things with the basket on your head. Trophies count triple, green bags stink. Five in a row and everything counts double; then the wind comes up, and at the end it rains trophies. |
+| 3 | **STINKY POTATO** | Don't be the one holding the bag when it goes SPLOOSH. Every round has a rule of its own: ice rink, turbo feet, and the last bag counts double. |
+| 4 | **SAUSAGE SPIN** | Jump over a giant sausage that turns faster and faster, and dodge the mustard it squirts. |
+| 5 | **PUMP IT UP** | Hammer the button until both your balloons go KA-BANG. In a turbo every push counts double. A hedgehog on the balloon? Hands off! |
+| 6 | **WOBBLY WAFFLES** | The floor is breakfast. Every waffle takes two bites, then it drops. Butter makes you fly, and somebody up there has a giant fork. |
+| 7 | **COLOUR PANIC** | Run to the colour on the sign before all the others fall away. Do not trust the sign completely, and remember the colours: once the lights go out. |
+| 8 | **CHICKEN CHASE** | Catch chickens. They live on your head now. The golden one counts triple. A fox steals from the tallest tower: catch it and the chicken is yours. |
+| 9 | **SPLAT THE MAT** | Paint the floor in your colour, over everybody else's. Buckets make one giant splat. A cleaning robot wipes it all up, unless you give it a push: then it paints for you. |
+| 10 | **MUSICAL TOILETS** | The music stops, everybody sits. There is always one toilet too few, and one of them bites. |
+| 11 | **GNOME ALONE** | Steal three cookies behind the giant gnome's back. When he turns round: freeze. Or wear a cardboard box, that fools him once. |
+| 12 | **SPLASH DASH** | A race down a giant waterslide in the sky. You slide by yourself; steer, take the inside of the curves, overtake, torpedo the others out of the way, and ride the big wave when it comes from behind. |
 
 `./run.sh --party` starts the mode right away (`--mini N` picks the first game); `./run.sh --mini N` is a shift that soon turns into that game.
 A new one needs two files of its own, see `src/sim/minis/mini_ext.hpp`.

@@ -33,8 +33,8 @@ static void world(DrawCtx& c, const Game& g, float t) {
     if (s.ph == ColourPh::Drop) { if (s.gone[k]) { const float u = std::max(0.f, fell - late); if (u > 1.3f) continue; at.y -= 16.f * u * u + u * 2.f; tilt = u * (k % 2 ? 0.9f : -0.9f); } else { size *= std::max(0.f, s.size); if (size < 0.03f) continue; } }
     if (back < 0.5f) { const float u = sat((back - d * 0.018f) * 3.2f), e = ui::easeOutBack(u); at.y -= (1.f - e) * 5.f; sym = e; }      // up they come again, from the middle outwards
     if (hurry > 0) at.y += std::sin(t * 42.f + k * 2.f) * 0.05f * hurry;      // nervous: about to go
-    M m{c.g, Xf::T(mg.at + at) * Xf::RX(tilt), 0, Mode::Toon}; const Color a = kCol[col];
-    m.base.t.y -= 0.4f; hexagon(m, FIELD_A * size, 0.8f, a); m.base = m.base * Xf::T(0, 0.4f, 0); shape3(m, col, size * std::max(0.05f, sym));
+    M m{c.g, Xf::T(mg.at + at) * Xf::RX(tilt), 0, Mode::Toon}; const bool dark = call && s.rule == ColourRule::Memory && s.dur - s.t > 0.12f; const Color a = dark ? (k % 2 ? C(122, 116, 150) : C(136, 130, 164)) : kCol[col];
+    m.base.t.y -= 0.4f; hexagon(m, FIELD_A * size, 0.8f, a); m.base = m.base * Xf::T(0, 0.4f, 0); if (!dark) shape3(m, col, size * std::max(0.05f, sym)); else { m.mode = Mode::Lit; m.tor(0, 0, 0, 1.2f, 0.4f, 1.2f, C(196, 190, 216)); m.mode = Mode::Toon; }
     m.cone(0, -1.3f, 0, 1.7f * size, 1.4f, 1.7f * size, mulc(a, 0.7f), PI_F);
   }
   // the lamps: the colour of the sign, going out one by one as the time runs out
@@ -68,7 +68,7 @@ static void sign(const MiniColourState& s, float cx, float cy, float w, float t)
   DrawRectangleRounded(Rectangle{cx - q / 2 - 7, cy - q / 2 - 7, q + 14, q + 14}, 0.2f, 8, ink); DrawRectangleRounded(Rectangle{cx - q / 2, cy - q / 2, q, q}, 0.2f, 8, WHITE); DrawRectangleRounded(Rectangle{cx - q * 0.45f, cy - q * 0.45f, q * 0.9f, q * 0.9f}, 0.17f, 8, kCol[c]);
   if (mix) ui::text("?", cx, cy - q * 0.31f, q * 0.62f, WHITE, ui::Center, ink, q * 0.03f); else shape2(c, cx, cy, q * 0.29f, WHITE);
   if (no) { DrawLineEx(Vector2{cx - q * 0.42f, cy + q * 0.42f}, Vector2{cx + q * 0.42f, cy - q * 0.42f}, q * 0.13f, ink); DrawLineEx(Vector2{cx - q * 0.4f, cy + q * 0.4f}, Vector2{cx + q * 0.4f, cy - q * 0.4f}, q * 0.07f, C(255, 236, 60)); }
-  const std::string word = mix ? "WAIT..." : no ? std::string("NOT ") + kName[c] + "!" : std::string(kName[c]) + "!"; const float fs = std::min(w * 0.3f, w * 0.3f * (w * 1.3f) / std::max(1.f, ui::textWidth(word, w * 0.3f))); ui::text(word, cx, cy - w * 0.62f - fs, fs, no ? C(255, 150, 60) : WHITE, ui::Center, ink, fs * 0.1f);
+  const std::string word = mix ? (s.rule == ColourRule::Memory ? "REMEMBER!" : "WAIT...") : no ? std::string("NOT ") + kName[c] + "!" : std::string(kName[c]) + "!"; const float fs = std::min(w * 0.3f, w * 0.3f * (w * 1.3f) / std::max(1.f, ui::textWidth(word, w * 0.3f))); ui::text(word, cx, cy - w * 0.62f - fs, fs, no ? C(255, 150, 60) : WHITE, ui::Center, ink, fs * 0.1f);
   if (call) { const float u = sat(s.t / s.dur), bw = w * 1.04f, bh = w * 0.13f, by = cy + w * 0.64f; DrawRectangleRounded(Rectangle{cx - bw / 2 - 5, by - 5, bw + 10, bh + 10}, 0.5f, 8, ink); if (u > 0.04f) DrawRectangleRounded(Rectangle{cx - bw / 2, by, bw * u, bh}, 0.5f, 8, s.t < 1.f ? C(255, 80, 80) : C(120, 255, 140)); }
 }
 

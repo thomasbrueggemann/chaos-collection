@@ -1,5 +1,5 @@
 // GNOME ALONE: red light, green light with a giant garden gnome. Sneak to his cookie jar while he hums; when he whips round, freeze and pretend
-// to be a garden gnome. Runners slide a little, so stopping takes nerve; a dash is quick and hard to stop. Every cookie is heard.
+// to be a garden gnome (or wear a cardboard box: that fools him once). Runners slide a little, so stopping takes nerve; a dash is quick and hard to stop. Every cookie is heard.
 #include "sim/minis/mini_ext.hpp"
 
 namespace cc {
@@ -18,7 +18,7 @@ static void start(Game& g) {
 }
 
 static void home(Game& g, int i, bool won) {
-  MiniGnomeState& s = g.mini.gnome; MiniRunner& r = g.mini.r[i]; s.fly[i] = 0.001f; s.from[i] = r.p; s.won[i] = won; s.own[i] = 0; r.v = v3(); r.dashT = 0;
+  MiniGnomeState& s = g.mini.gnome; MiniRunner& r = g.mini.r[i]; s.boxed[i] = s.peek[i] = false; s.fly[i] = 0.001f; s.from[i] = r.p; s.won[i] = won; s.own[i] = 0; r.v = v3(); r.dashT = 0;
 }
 
 static void move(Game& g, int i, MiniIn& in, float dt) {
@@ -50,6 +50,9 @@ static void step(Game& g, float dt) {
     if (s.t >= s.len) { hum(g); g.sfx(Sfx::GrannyBlah, G, 0.6f, 0.5f); g.pop(R.chance(0.5f) ? "HMPF." : "JUST GNOMES.", G + v3(-2.8f, 0.6f, -1.f), SKY, 1.1f); }
   }
   const bool look = s.ph == GnomePh::Look;
+  if (!s.boxOn && (s.boxNext -= dt) <= 0) { s.boxOn = true; s.boxNext = 8.f; s.box = v3(R.range(-3.6f, 3.6f), 0, R.range(-3.8f, -1.2f)); g.pop("A BOX!", m.at + s.box + v3(0, 2.4f, 0), YEL, 1.5f); g.sfx(Sfx::Drop, m.at + s.box, 1.f, 0.9f); g.fx(FxKind::Dust, m.at + s.box, 10); }
+  for (int i = 0; i < 4 && s.boxOn; i++) if (const MiniRunner& r = m.r[i]; r.on && !s.boxed[i] && s.fly[i] <= 0 && r.stun <= 0 && distXZ(r.p, s.box) < 1.35f) { s.boxed[i] = true; s.peek[i] = false; s.boxOn = false; g.pop("SNEAKY BOX!", miniAt(g, i) + v3(0, 3.f, 0), YEL, 1.6f); g.sfx(Sfx::Grab, miniAt(g, i), 1.f, 1.f); }
+  if (!look) for (int i = 0; i < 4; i++) if (s.peek[i]) { s.peek[i] = s.boxed[i] = false; const V3 at = miniAt(g, i); g.fx(FxKind::Dust, at + v3(0, 1, 0), 14); g.sfx(Sfx::Pop, at, 0.8f, 0.7f); }      // it falls to pieces
   for (int i = 0; i < 4; i++) {
     MiniRunner& r = m.r[i]; if (!r.on) continue; const V3 at = miniAt(g, i); s.seen[i] = std::max(0.f, s.seen[i] - dt);
     if (s.fly[i] > 0) {      // head over heels back to the flower bed
@@ -57,7 +60,8 @@ static void step(Game& g, float dt) {
       if (u >= 1.f) { s.fly[i] = 0; r.p = to; r.squash = 0.5f; r.stun = s.won[i] || miniKid(g, i) ? 0.f : 0.5f; g.sfx(Sfx::Boing, m.at + to, 1.1f + 0.1f * i, 0.6f); g.fx(FxKind::Dust, m.at + to, 7); }
       s.statue[i] = 0; continue;
     }
-    if (look && s.t > (miniKid(g, i) ? 0.45f : 0.17f) && s.own[i] > (miniKid(g, i) ? 1.6f : 0.9f) && r.stun <= 0) {
+    if (look && s.t > (miniKid(g, i) ? 0.45f : 0.17f) && s.own[i] > (miniKid(g, i) ? 1.6f : 0.9f) && r.stun <= 0 && s.boxed[i]) { if (!s.peek[i]) { s.peek[i] = true; g.pop(R.chance(0.5f) ? "JUST A BOX." : "HM. A BOX.", G + v3(-2.8f, 0.6f, -1.f), SKY, 1.3f); g.sfx(Sfx::Hiccup, G, 0.7f, 0.6f); } }
+    else if (look && s.t > (miniKid(g, i) ? 0.45f : 0.17f) && s.own[i] > (miniKid(g, i) ? 1.6f : 0.9f) && r.stun <= 0) {
       static const char* w[5] = {"GOTCHA!", "I SEE YOU!", "SHOO!", "MY COOKIES!", "NICE TRY!"}; s.seen[i] = 0.7f; s.huff = 0.8f; home(g, i, false);
       g.pop(w[R.i(5)], at + v3(0, 2.8f, 0), ORA, 1.6f); g.sfx(Sfx::AngryGibber, G, 1.1f, 0.8f); g.sfx(Sfx::Sproing, at, 1.f, 1.f); g.sfx(Sfx::SlideUp, at, 1.2f, 0.6f); miniYelp(g, i, 1.6f); g.fx(FxKind::Star, at + v3(0, 1, 0), 12, v3(0, 4, 0)); g.fx(FxKind::Dust, at, 10); g.doShake(0.25f); continue;
     }
@@ -75,9 +79,11 @@ static MiniIn robot(Game& g, int i, float dt) {
   MiniIn in; MiniGame& m = g.mini; MiniGnomeState& s = m.gnome; MiniRunner& r = m.r[i]; if (s.fly[i] > 0) return in;
   s.react[i] -= dt;
   if (r.think <= 0) { r.think = m.rng.range(0.6f, 1.4f); r.lane = bed(i).x * 0.24f + m.rng.range(-0.35f, 0.35f); r.want.x = m.rng.range(0.8f, 1.f); }
+  if (s.boxed[i]) { miniGo(r, in, v3(r.lane, 0, GNOME_JAR), 0.f); in.x *= 0.9f; in.y *= 0.9f; return in; }      // nobody here but us boxes
   if (s.ph == GnomePh::Look) { if (s.daft[i] && s.t < 0.3f) in.y = 1.f; return in; }                    // too greedy: one step too many
   if (s.ph == GnomePh::Warn && s.react[i] <= 0 && !s.daft[i]) return in;
   if (s.ph == GnomePh::Hum && s.react[i] > 0) return in;
+  if (s.boxOn && distXZ(r.p, s.box) < 3.6f && r.p.z < s.box.z + 0.6f) { miniGo(r, in, s.box, 0.f); in.x *= r.want.x; in.y *= r.want.x; return in; }
   const float u = way(r.p); miniGo(r, in, v3(r.lane, 0, u > 0.8f ? GNOME_JAR : GNOME_JAR - 1.f), 0.f); in.x *= r.want.x; in.y *= r.want.x;
   if (s.ph == GnomePh::Hum && r.dashCd <= 0 && s.t < 1.f && m.rng.chance(dt * 0.6f)) in.hit = true;
   return in;
@@ -85,7 +91,7 @@ static MiniIn robot(Game& g, int i, float dt) {
 
 static bool over(const Game& g) { for (int c : g.mini.gnome.cookies) if (c >= GOAL) return true; return false; }
 
-const MiniExt miniGnome = {.id = "gnome", .def = {"GNOME ALONE", "Steal 3 cookies behind his back!", "He turns round? FREEZE!", "RISKY DASH", 45.f}, .a = MiniBtn::Own, .speed = SPEED, .accel = ACCEL,
+const MiniExt miniGnome = {.id = "gnome", .def = {"GNOME ALONE", "Steal 3 cookies behind his back!", "He turns round? FREEZE! Or hide in a box.", "RISKY DASH", 45.f}, .a = MiniBtn::Own, .speed = SPEED, .accel = ACCEL,
                            .start = start, .move = move, .step = step, .robot = robot, .over = over};
 
 }  // namespace cc
