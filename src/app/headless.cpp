@@ -46,6 +46,7 @@ Args parseArgs(int argc, char** argv) {
     else if (s == "--skill") a.skill = (float)std::atof(next("0.85").c_str());
     else if (s == "--lift") a.lift = (float)std::atof(next("1").c_str());
     else if (s == "--minis") a.minis = true;
+    else if (s == "--party") a.party = true;
     else if (s == "--zerog") a.zerog = true;
     else if (s == "--mini") { a.mini = std::atoi(next("0").c_str()); a.minis = true; }
     else if (s == "--twist") a.twist = std::atoi(next("-1").c_str());

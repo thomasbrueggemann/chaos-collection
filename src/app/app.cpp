@@ -462,6 +462,7 @@ void App::playFrame(float dt) {
   gpuMark("frame");
   double pt3 = nowMs();
   g_prof.v[0] += pt1 - pt0; g_prof.v[1] += pt2 - pt1; g_prof.v[2] += pt3 - pt2; g_prof.n++;
+  if (game.mini.party.on) { partyFrame(); return; }
   // results transition
   if (game.outcome != Outcome::Running && game.endT > (game.outcome == Outcome::Win ? 4.2f : 4.6f) && !args.bots) endShiftToResults();
   if (game.outcome != Outcome::Running && game.endT > 6.f && args.bots && args.botSeconds <= 0 && !args.outDir.empty()) {}

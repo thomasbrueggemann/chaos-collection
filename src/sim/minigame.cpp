@@ -1,18 +1,29 @@
 // The mini games: see minigame.hpp. Everything here runs instead of Game::step while a mini game is on.
-#include "sim/game.hpp"
+#include "sim/minis/mini_ext.hpp"
 
 namespace cc {
 
 static const Color YEL{255, 230, 60, 255}, MINT{140, 255, 160, 255}, SKY{130, 215, 255, 255}, ORA{255, 170, 60, 255};
 
+const MiniExt* miniExt(MiniKind k) {
+  switch (k) {
+    case MiniKind::Pump: return &miniPump; case MiniKind::Waffle: return &miniWaffle; case MiniKind::Colour: return &miniColour; case MiniKind::Chicken: return &miniChicken;
+    case MiniKind::Paint: return &miniPaint; case MiniKind::Toilet: return &miniToilet; case MiniKind::Gnome: return &miniGnome; default: return nullptr;
+  }
+}
+bool miniPoints(MiniKind k) { if (const MiniExt* e = miniExt(k)) return e->points && !e->knockout; return k == MiniKind::Bumper || k == MiniKind::Rain || k == MiniKind::Potato; }
+bool miniClock(MiniKind k) { if (const MiniExt* e = miniExt(k)) return e->clock; return k == MiniKind::Bumper || k == MiniKind::Rain; }
+bool miniKnockout(MiniKind k) { if (const MiniExt* e = miniExt(k)) return e->knockout; return k == MiniKind::Sausage; }
+
 const MiniDef& miniDef(MiniKind k) {
-  static const MiniDef d[MINI_COUNT] = {
+  if (const MiniExt* e = miniExt(k)) return e->def;
+  static const MiniDef d[(int)MiniKind::Pump] = {
     {"TRASH DASH", "First kart to the finish line wins!", "Yellow arrows make you fast. Bins hide surprises.", "USE SURPRISE", 60.f},
     {"BUMPER BINS", "Bump the others off the bouncy castle!", "One point for every plop. Careful, it shrinks!", "BUMP!", 34.f},
     {"IT'S RAINING TRASH", "Catch it! Trophies count triple.", "Green bags stink. Let them fall.", "DASH", 30.f},
     {"STINKY POTATO", "Don't be the one holding the bag!", "Touch somebody to give it away.", "DASH", 60.f},
     {"SAUSAGE SPIN", "Jump over the giant sausage!", "It gets faster. Last one standing wins.", "JUMP", 40.f}};
-  return d[std::clamp((int)k, 0, MINI_COUNT - 1)];
+  return d[std::clamp((int)k, 0, (int)MiniKind::Pump - 1)];
 }
 
 const char* miniName(const Game& g, int i) {
@@ -38,6 +49,8 @@ bool miniHides(const Game& g, V3 at) {
   const Route& R = g.world.route; const float s = R.project(at);
   return s > g.mini.s0 - 12.f && s < g.mini.s0 + g.mini.len + 25.f && std::fabs(R.latOf(at, s)) < 5.6f;
 }
+
+float miniStepY(int place) { static const float y[4] = {2.6f, 1.8f, 1.1f, 0.f}; return y[std::clamp(place - 1, 0, 3)]; }
 
 // ---------------------------------------------------------------- when
 static constexpr float FIRST = 70.f, GAP = 115.f;
@@ -102,18 +115,19 @@ void miniStart(Game& g, MiniKind k) {
     else { const float a = PI_F * 0.25f + i * PI_F * 0.5f; r.p = v3(-std::sin(a), 0, -std::cos(a)) * 5.f; r.yaw = a; }
     r.pp = r.p; r.pyaw = r.yaw;
   }
+  m.lonely = 0; m.pump = {}; m.waffle = {}; m.colour = {}; m.chicken = {}; m.paint = {}; m.toilet = {}; m.gnome = {};
+  if (const MiniExt* e = miniExt(k)) if (e->start) e->start(g);
   for (Player& p : g.pl) p.prev = p.in;
   g.sfx(Sfx::RecordScratch, m.at, 1.f, 1.f); g.sfx(Sfx::Fanfare, m.at, 1.15f, 0.8f); g.beat(42);
 }
 
 // ---------------------------------------------------------------- the hands on the wheel
-struct MiniIn { float x = 0, y = 0; bool a = false, hit = false; };   // x right, y up; hit: A just went down
-
 static float edge(const MiniGame& m, V3 p) { return m.R - lenXZ(p); }
 
 static MiniIn robot(Game& g, int i, float dt) {
   MiniGame& m = g.mini; MiniRunner& r = m.r[i]; MiniIn in; Rng& R = m.rng;
   r.think -= dt;
+  if (const MiniExt* e = miniExt(m.k)) return e->robot ? e->robot(g, i, dt) : in;
   auto go = [&](V3 to, float slack = 0.3f) { V3 d = to - r.p; d.y = 0; if (lenXZ(d) > slack) { d = normXZ(d); in.x = d.x; in.y = d.z; } };
   switch (m.k) {
     case MiniKind::Race: {
@@ -279,7 +293,7 @@ static void arenaMove(Game& g, int i, MiniIn in, float dt) {
   r.dashCd = std::max(0.f, r.dashCd - dt); r.dashT = std::max(0.f, r.dashT - dt); r.stun = std::max(0.f, r.stun - dt); r.inv = std::max(0.f, r.inv - dt); r.hitT = std::max(0.f, r.hitT - dt);
   if (r.fall > 0) {   // falling, then floating back in under an umbrella
     r.fall += dt; r.v.y -= 14.f * dt; r.p = r.p + r.v * dt;
-    if (m.k == MiniKind::Sausage) { r.out = true; if (r.fall > 3.f) r.p.y = -60.f; return; }
+    if (miniKnockout(m.k)) { r.out = true; if (r.fall > 3.f) r.p.y = -60.f; return; }
     if (r.fall > 1.3f) {
       if (!r.back) { r.back = true; const float a = m.rng.f() * TAU_F; r.p = v3(std::sin(a) * 3.f, 9.f, std::cos(a) * 3.f); r.pp = r.p; }   // up there once, not again on touching down
       r.v = v3(in.x * 3.f, -5.f, in.y * 3.f);
@@ -288,14 +302,16 @@ static void arenaMove(Game& g, int i, MiniIn in, float dt) {
     }
     return;
   }
-  const bool bump = m.k == MiniKind::Bumper, jump = m.k == MiniKind::Sausage;
+  const MiniExt* ext = miniExt(m.k); if (ext && ext->move && m.ph == MiniPh::Play) ext->move(g, i, in, dt);
+  const bool bump = m.k == MiniKind::Bumper, jump = ext ? ext->a == MiniBtn::Jump : m.k == MiniKind::Sausage, own = ext && ext->a == MiniBtn::Own;
   float spd = bump ? 7.4f : jump ? 5.f : 6.8f, acc = bump ? 15.f : 42.f;
+  if (ext) { spd = ext->speed; acc = ext->accel; }
   if (m.k == MiniKind::Potato && m.holder == i) spd *= 1.1f;
   if (i < 2 && g.pl[i].kid) spd *= 1.08f;
   if (r.stun > 0) { in = MiniIn{}; acc = 9.f; }
   V3 want = v3(in.x, 0, in.y) * spd;
   if (in.hit && jump && r.p.y <= 0.01f) { r.v.y = 7.4f; r.squash = -0.5f; g.sfx(Sfx::Boing, at, 1.3f + 0.1f * i, 0.5f); }
-  if (in.hit && !jump && r.dashCd <= 0) {
+  if (in.hit && !jump && !own && r.dashCd <= 0) {
     const V3 d = std::hypot(in.x, in.y) > 0.2f ? normXZ(v3(in.x, 0, in.y)) : fwdFromYaw(r.yaw);
     r.dashT = 0.28f; r.dashCd = bump ? 1.3f : 1.1f; r.v = r.v + d * (bump ? 8.5f : 9.f); r.yaw = yawFromDir(d.x, d.z); r.squash = -0.5f; g.sfx(Sfx::Whoosh, at, 1.2f, 0.6f);
   }
@@ -308,7 +324,7 @@ static void arenaMove(Game& g, int i, MiniIn in, float dt) {
   const float l = lenXZ(r.p);
   if (bump) { if (l > m.R + 0.35f) toss(g, i); }
   else if (l > m.R - 0.5f) { const V3 n = r.p * (1.f / l); const float y = r.p.y; r.p = n * (m.R - 0.5f); r.p.y = y; const float vn = r.v.x * n.x + r.v.z * n.z; if (vn > 0) { r.v.x -= n.x * vn * 1.4f; r.v.z -= n.z * vn * 1.4f; } }   // a soft rim
-  if (jump && l < 1.6f) { const V3 n = normXZ(r.p + v3(0.001f, 0, 0)); r.p.x = n.x * 1.6f; r.p.z = n.z * 1.6f; }
+  if (m.k == MiniKind::Sausage && l < 1.6f) { const V3 n = normXZ(r.p + v3(0.001f, 0, 0)); r.p.x = n.x * 1.6f; r.p.z = n.z * 1.6f; }
 }
 
 static void arenaBump(Game& g) {
@@ -391,7 +407,9 @@ static void arenaStep(Game& g, float dt) {
   MiniGame& m = g.mini;
   if (m.k == MiniKind::Bumper) { const float secs = miniDef(m.k).secs; m.R = lerpf(MINI_R, 5.6f, smooth((m.T - 8.f) / (secs - 12.f))); }
   for (int i = 0; i < MINI_RUNNERS; i++) if (m.r[i].on) arenaMove(g, i, hands(g, i, dt), dt);
-  arenaBump(g);
+  const MiniExt* ext = miniExt(m.k);
+  if (!ext || ext->bump) arenaBump(g);
+  if (ext && ext->step) ext->step(g, dt);
   if (m.k == MiniKind::Rain) rainStep(g, dt);
   if (m.k == MiniKind::Potato) potatoStep(g, dt);
   if (m.k == MiniKind::Sausage) sausageStep(g, dt);
@@ -404,7 +422,8 @@ static bool over(const Game& g) {
   int left = 0, human = 0; for (int i = 0; i < MINI_RUNNERS; i++) { const MiniRunner& r = m.r[i]; if (!r.on) continue; const bool in = m.k == MiniKind::Race ? !r.done : !r.out; left += in; if (i < 2 && g.pl[i].ctl != Ctl::Idle) human += in; }
   if (m.k == MiniKind::Race) return left == 0 || (m.firstT > 0 && (m.T > m.firstT + 7.f || !human));
   if (m.k == MiniKind::Potato) return m.round >= POTATO_ROUNDS && m.holder < 0;
-  if (m.k == MiniKind::Sausage) return left <= 1;
+  if (const MiniExt* e = miniExt(m.k); e && e->over && e->over(g)) return true;
+  if (miniKnockout(m.k)) return left <= 1 || m.lonely > 3.f;       // the robots needn't fight it out for ever
   return false;
 }
 
@@ -412,13 +431,18 @@ static void tally(Game& g) {
   MiniGame& m = g.mini;
   for (MiniRunner& r : m.r) if (r.on) {
     if (m.k == MiniKind::Race) r.score = r.done ? 1000.f - r.doneT : r.p.z;
-    if (m.k == MiniKind::Sausage && !r.out) r.score = m.T + 1.f;
+    if (miniKnockout(m.k) && !r.out) r.score = m.T + 1.f;
   }
   int firsts = 0;
   for (int i = 0; i < MINI_RUNNERS; i++) if (m.r[i].on) { int pl = 1; for (int j = 0; j < MINI_RUNNERS; j++) if (j != i && m.r[j].on && m.r[j].score > m.r[i].score) pl++; m.r[i].place = pl; if (pl == 1) { firsts++; if (m.winner < 0) m.winner = i; } }
   m.tie = firsts > 1;
+  if (MiniParty& P = m.party; P.on) {      // the mini games mode counts cup points, there is no shift to win anything for
+    static const int pts[4] = {5, 3, 2, 1};
+    for (int i = 0; i < MINI_RUNNERS; i++) { P.got[i] = m.r[i].on ? pts[std::clamp(m.r[i].place - 1, 0, 3)] * (P.last() ? 2 : 1) : 0; P.total[i] += P.got[i]; }
+    for (int i = 0; i < MINI_RUNNERS; i++) { P.place[i] = 1; for (int j = 0; j < MINI_RUNNERS; j++) if (m.r[j].on && P.total[j] > P.total[i]) P.place[i]++; }
+  }
   static const int prize[4] = {40, 25, 15, 10}; bool crew = false;
-  for (int i = 0; i < 2; i++) if (m.r[i].on) {
+  if (!m.party.on) for (int i = 0; i < 2; i++) if (m.r[i].on) {
     m.gained += prize[std::clamp(m.r[i].place - 1, 0, 3)];
     if (m.r[i].place == 1) { crew = true; m.wins[i]++; g.storyNote(120 + (int)m.k, 10, std::string(charDef(g.pl[i].ch).name) + " won a game of " + miniDef(m.k).name + "."); }
   }
@@ -426,6 +450,28 @@ static void tally(Game& g) {
   if (crew) g.tr.stab = std::min(tune::STAB_MAX, g.tr.stab + 8.f);     // a proud truck
   const V3 at = m.k == MiniKind::Race ? miniWorldAt(g, m.r[m.winner].p) : m.at;
   g.sfx(Sfx::Fanfare, at, 1.f, 1.f); g.sfx(Sfx::Cheer, at, 1.f, 0.9f); for (int k = 0; k < 4; k++) g.fx(k % 2 ? FxKind::Firework : FxKind::Confetti, at + v3((k - 1.5f) * 3.f, 5.f, 0), 40, v3(0, 5, 0));
+}
+
+// ---------------------------------------------------------------- the mini games mode: one after the other, then the cup
+static void partyNext(Game& g, int first = -1) {
+  MiniGame& m = g.mini; MiniParty& P = m.party; const uint32_t all = (1u << MINI_COUNT) - 1;
+  if ((m.used & all) == all) m.used = P.mask;                     // all seen: from the top, but nothing twice in one cup
+  if ((m.used & all) == all) m.used = P.mask = 0;
+  int k = first; if (k < 0) do k = m.rng.i(MINI_COUNT); while (m.used >> k & 1);
+  P.n++; P.mask |= 1u << k; miniStart(g, (MiniKind)k);
+}
+
+void partyBegin(Game& g, uint32_t used, int first) {
+  MiniGame& m = g.mini; m.party = MiniParty{}; m.party.on = true; m.used = used; partyNext(g, first < 0 ? -1 : first % MINI_COUNT);
+}
+
+static void partyCup(Game& g) {      // everybody on the steps, the best one highest
+  MiniGame& m = g.mini; const MiniParty& P = m.party; m.k = MiniKind::Potato; m.R = MINI_R; m.holder = -1; m.obj.clear(); m.ph = MiniPh::Cup; m.t = 0; m.winner = -1; m.gained = 0;
+  std::vector<int> ord; for (int i = 0; i < MINI_RUNNERS; i++) if (m.r[i].on) ord.push_back(i);
+  std::stable_sort(ord.begin(), ord.end(), [&](int a, int b) { return P.place[a] < P.place[b]; });
+  static const float x[4] = {0.f, 2.6f, -2.6f, -5.2f};
+  for (size_t k = 0; k < ord.size(); k++) { MiniRunner& r = m.r[ord[k]]; const bool on = r.on; r = MiniRunner{}; r.on = on; r.place = P.place[ord[k]]; r.p = r.pp = v3(x[k], miniStepY(r.place), 0); r.yaw = r.pyaw = PI_F; if (r.place == 1 && m.winner < 0) m.winner = ord[k]; if (r.place == 1 && ord[k] < 2) m.wins[ord[k]]++; }
+  g.sfx(Sfx::Fanfare, m.at, 0.9f, 1.f); g.sfx(Sfx::Cheer, m.at, 1.f, 1.f); for (int k = 0; k < 5; k++) g.fx(k % 2 ? FxKind::Firework : FxKind::Confetti, m.at + v3((k - 2) * 3.f, 5.f, 0), 50, v3(0, 5, 0));
 }
 
 void miniStep(Game& g, float dt) {
@@ -450,7 +496,8 @@ void miniStep(Game& g, float dt) {
     case MiniPh::Play:
       m.T += dt;
       if (m.k == MiniKind::Race) raceStep(g, dt); else arenaStep(g, dt);
-      { const float left = miniDef(m.k).secs - m.T; if ((m.k == MiniKind::Bumper || m.k == MiniKind::Rain) && left < 5.f && std::floor(left) != std::floor(left + dt)) g.sfx(Sfx::Tick, m.at, 1.4f, 0.9f); }
+      { bool any = false, in = false; for (int i = 0; i < 2; i++) if (m.r[i].on && g.pl[i].ctl != Ctl::Idle && g.pl[i].ctl != Ctl::Away) { any = true; in |= !m.r[i].out; } m.lonely = any && !in ? m.lonely + dt : 0.f; }
+      { const float left = miniDef(m.k).secs - m.T; if (miniClock(m.k) && left < 5.f && std::floor(left) != std::floor(left + dt)) g.sfx(Sfx::Tick, m.at, 1.4f, 0.9f); }
       if (over(g)) { tally(g); to(MiniPh::Finish); }
       break;
     case MiniPh::Finish:
@@ -462,11 +509,27 @@ void miniStep(Game& g, float dt) {
       if (m.rng.chance(dt * 2.5f) && m.winner >= 0) g.fx(FxKind::Confetti, miniWorldAt(g, m.r[m.winner].p) + v3(0, 5, 0), 24, v3(0, 3, 0));
       bool go = m.t > 7.f; for (int i = 0; i < 2; i++) go |= m.t > 1.f && pressed(i);
       if (!go) break;
+      if (m.party.on) { if (m.party.last()) partyCup(g); else partyNext(g); break; }
       m.ph = MiniPh::Off; m.t = 0; m.obj.clear(); m.due = GAP + m.rng.range(0.f, 35.f);
       g.sfx(Sfx::Whoosh, g.tr.pos, 0.9f, 1.f); g.pop("BACK TO WORK!", g.tr.pos + v3(0, 5.f, 0), YEL, 1.6f); if (m.gained) g.pop("+" + std::to_string(m.gained), g.tr.pos + v3(0, 3.6f, 0), MINT, 1.3f);
       break; }
+    case MiniPh::Cup:                      // the app looks at again and leave
+      if (m.rng.chance(dt * 2.f)) g.fx(m.rng.chance(0.4f) ? FxKind::Firework : FxKind::Confetti, m.at + v3(m.rng.range(-6.f, 6.f), 6.f, m.rng.range(0.f, 4.f)), 30, v3(0, 4, 0));
+      if (m.t > 1.5f) for (int i = 0; i < 2; i++) { m.party.again |= pressed(i); m.party.leave |= g.pl[i].joined && g.pl[i].ctl == Ctl::Human && g.pl[i].in.b && !g.pl[i].prev.b; }
+      break;
     default: break;
   }
+}
+
+// ---------------------------------------------------------------- helpers for the games in src/sim/minis
+void miniGo(const MiniRunner& r, MiniIn& in, V3 to, float slack) { V3 d = to - r.p; d.y = 0; if (lenXZ(d) > slack) { d = normXZ(d); in.x = d.x; in.y = d.z; } }
+void miniYelp(Game& g, int i, float pitch) { yelp(g, i, miniAt(g, i), pitch); }
+bool miniKid(const Game& g, int i) { return i < 2 && g.pl[i].kid; }
+void miniFall(Game& g, int i) { MiniRunner& r = g.mini.r[i]; if (r.fall > 0 || r.out) return; if (miniKnockout(g.mini.k)) { r.out = true; r.score = g.mini.T; } toss(g, i); }
+void miniKnock(Game& g, int i, V3 v, const char* word) {
+  MiniRunner& r = g.mini.r[i]; if (r.fall > 0 || r.out) return; const V3 at = miniAt(g, i);
+  r.v = v; r.fall = 0.001f; r.score = g.mini.T; r.out = true;
+  g.pop(word, at + v3(0, 2.4f, 0), ORA, 1.6f); g.sfx(Sfx::Bonk, at, 0.8f, 1.f); g.sfx(Sfx::SlideUp, at, 1.f, 0.8f); yelp(g, i, at, 1.6f); g.fx(FxKind::Star, at + v3(0, 1, 0), 10, v3(0, 3, 0)); g.doShake(0.25f);
 }
 
 }  // namespace cc

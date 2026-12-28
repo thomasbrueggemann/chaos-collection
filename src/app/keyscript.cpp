@@ -17,7 +17,7 @@ static int keyNamed(const std::string& s) {
 }
 
 std::string App::screenName() const {
-  if (screen == Screen::Play) return practiceOn ? "practice" : paused ? "pause" : "shift";
+  if (screen == Screen::Play) return practiceOn ? "practice" : paused ? "pause" : game.mini.party.on ? "party" : "shift";
   static const char* n[] = {"title", "join", "select", "garage", "", "results", "wizard", "settings", "phone", "secrets", "levels"};
   static_assert(sizeof n / sizeof n[0] == (size_t)Screen::Levels + 1, "a name for every screen");
   return n[(int)screen];

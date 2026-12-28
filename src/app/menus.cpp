@@ -162,8 +162,8 @@ static void backdropTint(App& a, float alpha) { DrawRectangle(0, 0, a.W, a.H, C(
 // ---------------------------------------------------------------- title
 void App::titleFrame(float dt) {
   sillyT = std::max(0.f, sillyT - dt);
-  static const char* items[] = {"PLAY", "PRACTICE", "PHONE", "PAD SETUP", "SETTINGS", "SECRETS", "QUIT"};
-  int count = 7;
+  static const char* items[] = {"PLAY", "MINI GAMES", "PRACTICE", "PHONE", "PAD SETUP", "SETTINGS", "SECRETS", "QUIT"};
+  int count = 8;
   int pickedDev = -999; bool ok = false;
   for (Device& d : input.devices()) {
     if (!d.connected) continue;
@@ -184,8 +184,8 @@ void App::titleFrame(float dt) {
   audio.setMusic((int)MusicKind::Menu, 1.f);
   if (ok) {
     audio.play(Sfx::UiSelect);
-    if (menuSel <= 1) {
-      practiceWanted = menuSel == 1;
+    if (menuSel <= 2) {
+      partyMode = menuSel == 1; practiceWanted = menuSel == 2;
       slot[0] = Slot{}; slot[1] = Slot{};
       slot[0].ch = cfg.lastChar[0]; slot[0].col = cfg.lastCol[0]; slot[1].ch = cfg.lastChar[1]; slot[1].col = cfg.lastCol[1];
       slot[0].kid = cfg.kid[0]; slot[1].kid = cfg.kid[1];
@@ -193,15 +193,15 @@ void App::titleFrame(float dt) {
       Device* d = input.find(pickedDev);
       changeScreen(Screen::Join);
       if (d && !d->keyboard && d->needsSetup) wizardBegin(pickedDev, (int)Screen::Join);
-    } else if (menuSel == 2) phoneOpen(0);
-    else if (menuSel == 3) {
+    } else if (menuSel == 3) phoneOpen(0);
+    else if (menuSel == 4) {
       // set up the first real pad found, otherwise explain
       Device* pad = nullptr;
       for (Device& d : input.devices()) if (!d.keyboard && d.connected) { pad = &d; if (d.id == pickedDev) break; }   // the pad that asked, else the last one
       if (pad) { wizardBegin(pad->id, (int)Screen::Title); wiz.pick = input.pads().size() > 1; }
       else say("No pad found. Plug it in. It will be delighted.");
-    } else if (menuSel == 4) changeScreen(Screen::Settings);
-    else if (menuSel == 5) changeScreen(Screen::Secrets);
+    } else if (menuSel == 5) changeScreen(Screen::Settings);
+    else if (menuSel == 6) changeScreen(Screen::Secrets);
     else { quitAsk = true; quitSel = 0; hotsNext.clear(); }
   }
   float u = U(H);
@@ -238,10 +238,10 @@ void App::titleFrame(float dt) {
     ui::text(sub, lx, sy + 9 * u, 34 * u, C(255, 220, 50), Align::Center, C(0, 0, 0, 0));
   }
   // menu
-  float mw = 520 * u, mh = 64 * u, mx = W / 2.f - mw / 2.f - 360 * u, my = H * 0.525f;
+  float mw = 520 * u, mh = 58 * u, mx = W / 2.f - mw / 2.f - 360 * u, my = H * 0.45f;
   if (mx < 20) mx = 20;
   for (int i = 0; i < count; i++) {
-    menuRow(i, Rectangle{mx, my + i * (mh + 9 * u), mw, mh}, items[i], i == 2 && desk.ready ? "Ready!" : "", i == menuSel, false, i == 1 ? ui::Icon::Fist : ui::Icon::None);
+    menuRow(i, Rectangle{mx, my + i * (mh + 9 * u), mw, mh}, items[i], i == 3 && desk.ready ? "Ready!" : "", i == menuSel, false, i == 1 ? ui::Icon::Trophy : i == 2 ? ui::Icon::Fist : ui::Icon::None);
   }
   if (toastT > 0) ui::text(toast, W / 2.f, H - 110 * u, 30 * u, C(255, 240, 120), Align::Center, INK, 3 * u);
   int padCount = 0; for (Device& d : input.devices()) if (!d.keyboard && d.connected) padCount++;
@@ -468,7 +468,8 @@ void App::selectFrame(float dt) {
   }
   if (allReady) {
     for (int i = 0; i < 2; i++) if (slot[i].joined) { cfg.lastChar[i] = slot[i].ch; cfg.lastCol[i] = slot[i].col; cfg.kid[i] = slot[i].kid; }
-    if (practiceDue()) practiceStart(); else changeScreen(Screen::Garage);
+    if (partyMode) partyStart();                                 // every mini game explains itself, and the truck stays in the garage
+    else if (practiceDue()) practiceStart(); else changeScreen(Screen::Garage);
     return;
   }
   float u = U(H);
@@ -1113,7 +1114,7 @@ void App::drawPause() {
 // ---------------------------------------------------------------- scripted scenes (screenshots)
 void App::sceneSetup() {
   std::string sc = args.scene;
-  if (args.practice || sc == "practice" || sc == "practice1") {
+  if (args.practice || args.party || sc == "practice" || sc == "practice1") {
     input.poll(); int n = 0;
     const bool bot = !sc.empty(); slot[0].kid = slot[1].kid = false;
     if (!bot) for (Device& d : input.devices()) if (!d.keyboard && d.connected && n < (args.solo ? 1 : 2)) { slot[n].joined = true; slot[n++].dev = d.id; }
@@ -1121,6 +1122,7 @@ void App::sceneSetup() {
     if (sc == "practice") { slot[1].joined = true; slot[1].dev = DEV_KB1; }
     if (slot[1].ch == slot[0].ch) slot[1].ch = (slot[0].ch + 3) % CHAR_COUNT;
     if (std::getenv("CC_PAD")) { for (Slot& s : slot) if (s.joined) s.dev = input.attachVirtual(6, 14, 1); input.poll(); }   // pictures with the pad drawing
+    if (args.party) { if (args.solo) { buddyMode = slot[1].joined = slot[1].buddy = true; slot[1].dev = -99; } shareKeys(); partyStart(); return; }
     practiceStart();
     if (std::getenv("CC_UNPLUG")) input.detachVirtual(slot[0].dev);
     if (bot) { shotByScreenT = true; scriptIn = [this](int i) { return practice.bot(game, i); }; }

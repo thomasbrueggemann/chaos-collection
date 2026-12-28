@@ -170,6 +170,11 @@ class App {
   std::function<Camera3D()> camOverride;      // scripted scenes
   bool hudOff = false;
   uint32_t miniUsed = 0;                      // mini games this session has seen: the next shift starts with new ones
+  // the mini games mode (party.cpp): title > MINI GAMES, crew, fighters, and then only mini games, six to a cup
+  bool partyMode = false;                     // picked in the title menu
+  uint32_t partyUsed = 0;                     // seen in the cups before: the next one brings the others first
+  void partyStart();
+  void partyFrame();
   void drawMiniGame(float dt, Rectangle rv[2], int n, const int viewPl[2]);
   int justOpened = 0;                          // results: this shift's score just opened this place (0 none)                        // scripted scenes: the picture only (the level select thumbnails)
   void phoneTick(float dt);

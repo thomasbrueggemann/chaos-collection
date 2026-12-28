@@ -1,5 +1,6 @@
-// Staged pictures of the water, the phone's gadgets and the mini games: --scene swim | dolphin | gadgets | mini_race|mini_bumper|mini_rain|mini_potato|mini_sausage
+// Staged pictures of the water, the phone's gadgets and the mini games: --scene swim | dolphin | gadgets | mini_<name>|mini_cup|party
 #include "app/app.hpp"
+#include "sim/minis/mini_ext.hpp"
 #include <cstdlib>
 
 namespace cc {
@@ -23,18 +24,25 @@ bool App::miniScene(const std::string& sc) {
     scriptIn = [this](int i) { const float t = game.t - sceneT0; if (i == 0 && t < 5.f) game.gadgets.energy = GADGET_MAX; if (i == 0 && t > 0.5f && game.gadgets.used == 0) gadgetUse(game, Gadget::Rain); if (i == 0 && t > 1.2f && game.gadgets.used == 1) gadgetUse(game, Gadget::Drop); if (i == 0 && t > 5.5f && game.gadgets.used == 2) { game.gadgets.energy = GADGET_MAX; gadgetUse(game, Gadget::Disco); } return PadFrame{}; };
     sceneT0 = game.t; return true;
   }
-  static const char* names[MINI_COUNT] = {"mini_race", "mini_bumper", "mini_rain", "mini_potato", "mini_sausage"};
-  for (int k = 0; k < MINI_COUNT; k++) if (sc == names[k]) {      // the crew plays by itself; the clock starts with the rules
-    startShift(args.shift); game.introT = 10.f;
-    for (int i = 0; i < 2; i++) game.pl[i].ctl = Ctl::Human;
-    static const bool phone = std::getenv("CC_MINIPHONE") != nullptr;      // as if somebody held the phone
-    if (phone) sceneHold = [this] { game.mini.pad.age = 0; game.mini.pad.on = true; const PadFrame f = game.mini.playing() ? miniRobot(game, 2) : PadFrame{}; game.mini.pad.x = f.sx; game.mini.pad.y = f.sy; game.mini.pad.a = f.a; };
-    miniStart(game, (MiniKind)k); shotByScreenT = true; screenT = 0;
+  auto bots = [this] {      // the crew plays by itself
     scriptIn = [this](int i) { PadFrame f; const MiniGame& m = game.mini;
       if (m.ph == MiniPh::Intro) f.a = m.t > (i ? 2.4f : 1.6f) && m.t < (i ? 2.5f : 1.7f);
       else if (m.playing()) { f = miniRobot(game, i); }
       return f; };
-    sceneT0 = game.t; return true;
+    shotByScreenT = true; screenT = 0; sceneT0 = game.t;
+  };
+  if (sc == "party" || sc == "mini_cup") {   // the mini games mode from its first game on; or only its end
+    args.bots = false; partyStart(); for (int i = 0; i < 2; i++) game.pl[i].ctl = Ctl::Human;
+    if (sc == "mini_cup") { game.mini.party.n = game.mini.party.games; static const int got[MINI_RUNNERS] = {17, 12, 14, 9}; for (int i = 0; i < MINI_RUNNERS; i++) game.mini.party.total[i] = got[i]; }
+    bots(); return true;
+  }
+  static const char* names[(int)MiniKind::Pump] = {"race", "bumper", "rain", "potato", "sausage"};
+  for (int k = 0; k < MINI_COUNT; k++) if (sc == std::string("mini_") + (k < (int)MiniKind::Pump ? names[k] : miniExt((MiniKind)k)->id)) {      // the crew plays by itself; the clock starts with the rules
+    startShift(args.shift); game.introT = 10.f;
+    for (int i = 0; i < 2; i++) game.pl[i].ctl = Ctl::Human;
+    static const bool phone = std::getenv("CC_MINIPHONE") != nullptr;      // as if somebody held the phone
+    if (phone) sceneHold = [this] { game.mini.pad.age = 0; game.mini.pad.on = true; const PadFrame f = game.mini.playing() ? miniRobot(game, 2) : PadFrame{}; game.mini.pad.x = f.sx; game.mini.pad.y = f.sy; game.mini.pad.a = f.a; };
+    miniStart(game, (MiniKind)k); bots(); return true;
   }
   return false;
 }

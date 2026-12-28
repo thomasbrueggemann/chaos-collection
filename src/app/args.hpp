@@ -29,7 +29,8 @@ struct Args {
   bool benchPaced = false;     // ... at 60 pictures per second with the sound card running (silently)
   bool practice = false;       // straight into the practice yard
   bool minis = false;          // sudden mini games in bot and headless runs as well
-  int mini = -1;               // --mini N: start with that mini game (0 race, 1 bumper, 2 rain, 3 potato, 4 sausage)
+  bool party = false;          // straight into the mini games mode
+  int mini = -1;               // --mini N: start with that mini game (the order of MiniKind)
   bool help = false;
   int kid = 0;
   float skill = 0.85f;         // headless bot skill

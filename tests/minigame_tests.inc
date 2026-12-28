@@ -1,11 +1,59 @@
 // Mini games and the phone's gadgets.
+#include "sim/minis/mini_ext.hpp"
 static Game miniGame(uint64_t seed, int shift, Ctl who = Ctl::Bot, bool minis = false) {
   GameCfg c; c.seed = seed; c.shift = shift; c.minis = minis; std::array<Player, 2> ps;
   for (int i = 0; i < 2; i++) { ps[i].idx = i; ps[i].joined = true; ps[i].ctl = who; ps[i].ch = i; ps[i].ai.skill = 0.85f; }
   Game g; g.init(c, ps); return g;
 }
 
+#include "minis/pump.inc"
+#include "minis/waffle.inc"
+#include "minis/colour.inc"
+#include "minis/chicken.inc"
+#include "minis/paint.inc"
+#include "minis/toilet.inc"
+#include "minis/gnome.inc"
+
+// By hand: chaos_tests --lab K [games]. Robots play mini game K: how long it takes, who wins, what they score.
+static int miniLab(int k, int games) {
+  int won[MINI_RUNNERS] = {0}, ties = 0; float T = 0, tMin = 1e9f, tMax = 0, score[MINI_RUNNERS] = {0};
+  for (int n = 0; n < games; n++) {
+    Game g = miniGame(5000 + n, 1 + n % SHIFT_COUNT); miniStart(g, (MiniKind)k);
+    while (g.mini.on() && g.mini.ph != MiniPh::Result) { g.step(tune::SIM_DT); g.events.clear(); }
+    T += g.mini.T; tMin = std::min(tMin, g.mini.T); tMax = std::max(tMax, g.mini.T); ties += g.mini.tie; for (int i = 0; i < MINI_RUNNERS; i++) { won[i] += g.mini.r[i].place == 1; score[i] += g.mini.r[i].score; }
+  }
+  std::printf("%s: %d games, %.1f s of play (%.1f to %.1f), %d ties\n", miniDef((MiniKind)k).name, games, T / games, tMin, tMax, ties);
+  for (int i = 0; i < MINI_RUNNERS; i++) std::printf("  %-7s first %3d times, mean score %.1f\n", i == 0 ? "crew 1" : i == 1 ? "crew 2" : i == 2 ? "GARY" : "GRANNY", won[i], score[i] / games);
+  return 0;
+}
+
+// the mini games mode: six different games, points for every place, the last one double, then the cup; the next cup brings the others
+static void testParty() {
+  uint32_t used = 0;
+  for (int cup = 0; cup < 4; cup++) {
+    Game g = miniGame(70 + cup, 1 + cup); partyBegin(g, used); const uint32_t before = used; std::vector<int> played; int sum[MINI_RUNNERS] = {0}; MiniPh was = MiniPh::Off; int steps = 0;
+    while (g.mini.ph != MiniPh::Cup && steps++ < 60 * 60 * 12) {
+      g.step(tune::SIM_DT); g.events.clear(); CHECK(g.mini.on()); const MiniGame& m = g.mini;
+      if (m.ph != was && m.ph == MiniPh::Intro) { played.push_back((int)m.k); CHECK(m.party.n == (int)played.size()); }
+      if (m.ph != was && m.ph == MiniPh::Result) for (int i = 0; i < MINI_RUNNERS; i++) { static const int pts[4] = {5, 3, 2, 1}; CHECK(m.party.got[i] == pts[m.r[i].place - 1] * (m.party.n == PARTY_GAMES ? 2 : 1)); sum[i] += m.party.got[i]; CHECK(m.party.total[i] == sum[i]); }
+      was = m.ph;
+    }
+    CHECK(g.mini.ph == MiniPh::Cup); CHECK((int)played.size() == PARTY_GAMES); CHECK(std::set<int>(played.begin(), played.end()).size() == played.size());
+    if (cup == 1) { int seen = 0; for (int k = 0; k < MINI_COUNT; k++) seen += before >> k & 1; int fresh = 0; for (int k : played) fresh += !(before >> k & 1); CHECK(fresh == std::min(PARTY_GAMES, MINI_COUNT - seen)); }      // first those nobody has seen
+    CHECK(g.mini.winner >= 0); for (int i = 0; i < MINI_RUNNERS; i++) { CHECK(sum[g.mini.winner] >= sum[i]); CHECK((g.mini.party.place[i] == 1) == (sum[i] == sum[g.mini.winner])); }
+    CHECK(g.t == 0.f && g.score == 0);                                     // no shift goes on underneath
+    for (int i = 0; i < 60 * 20; i++) { g.step(tune::SIM_DT); g.events.clear(); } CHECK(g.mini.ph == MiniPh::Cup && !g.mini.party.again && !g.mini.party.leave);      // waits for the crew
+    used = g.mini.used;
+  }
+  for (int leave = 0; leave < 2; leave++) {   // A: another cup, B: enough
+    Game g = miniGame(3, 1); partyBegin(g, 0); while (g.mini.ph != MiniPh::Cup) { g.step(tune::SIM_DT); g.events.clear(); }
+    for (Player& p : g.pl) p.ctl = Ctl::Human; PadFrame none, f; (leave ? f.b : f.a) = true; for (int i = 0; i < 100; i++) { g.setInput(0, none); g.setInput(1, none); g.step(tune::SIM_DT); }
+    g.setInput(1, f); g.step(tune::SIM_DT); CHECK(g.mini.party.again == !leave && g.mini.party.leave == !!leave);
+  }
+}
+
 static void testMinis() {
+  testParty(); testMiniPump(); testMiniWaffle(); testMiniColour(); testMiniChicken(); testMiniPaint(); testMiniToilet(); testMiniGnome();
   // every game on every street: it ends, somebody wins, nobody leaves the picture, and the shift goes on where it stopped
   for (int k = 0; k < MINI_COUNT; k++) {
     int won[MINI_RUNNERS] = {0}, sfx = 0;

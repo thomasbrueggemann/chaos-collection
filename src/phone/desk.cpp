@@ -1,4 +1,5 @@
 #include "phone/desk.hpp"
+#include "sim/minis/mini_ext.hpp"
 #include <cstdlib>
 #include <cstring>
 
@@ -67,10 +68,10 @@ void PhoneDesk::syncPlay(Game* g, float dt) {
   if (ready && connected && g && g->outcome == Outcome::Running) {
     char b[400]; const MiniGame& m = g->mini;
     if (m.on()) {
-      const MiniRunner& r = m.r[2]; const char* ph = m.ph == MiniPh::Intro ? "intro" : m.ph == MiniPh::Count ? "count" : m.ph == MiniPh::Result ? "result" : "play"; int place = r.place;
+      const MiniRunner& r = m.r[2]; const char* ph = m.ph == MiniPh::Intro ? "intro" : m.ph == MiniPh::Count ? "count" : m.ph == MiniPh::Result || m.ph == MiniPh::Cup ? "result" : "play"; int place = r.place;
       if (!place) { place = 1; for (int i = 0; i < MINI_RUNNERS; i++) if (i != 2 && m.r[i].on && (m.k == MiniKind::Race ? m.r[i].p.z > r.p.z : m.r[i].score > r.score)) place++; }
-      static const char* items[] = {"", "turbo", "banana", "horn"}; const bool race = m.k == MiniKind::Race, sausage = m.k == MiniKind::Sausage;
-      std::snprintf(b, sizeof b, "{\"t\":\"play\",\"mode\":\"mini\",\"game\":%d,\"name\":%s,\"rule\":%s,\"button\":%s,\"phase\":\"%s\",\"place\":%d,\"score\":%d,\"item\":\"%s\",\"hot\":%s,\"oops\":%s}", m.played, jsonQuote(miniDef(m.k).name).c_str(), jsonQuote(miniDef(m.k).rule).c_str(), jsonQuote(miniDef(m.k).btn).c_str(), ph, place, race || sausage ? -1 : (int)r.score, items[(int)r.item & 3], m.holder == 2 ? "true" : "false", r.stun > 0 || r.spin > 0 || r.fall > 0 ? "true" : "false");
+      static const char* items[] = {"", "turbo", "banana", "horn"}; 
+      std::snprintf(b, sizeof b, "{\"t\":\"play\",\"mode\":\"mini\",\"game\":%d,\"name\":%s,\"rule\":%s,\"button\":%s,\"phase\":\"%s\",\"place\":%d,\"score\":%d,\"item\":\"%s\",\"hot\":%s,\"oops\":%s}", m.played, jsonQuote(miniDef(m.k).name).c_str(), jsonQuote(miniDef(m.k).rule).c_str(), jsonQuote(miniDef(m.k).btn).c_str(), ph, place, miniPoints(m.k) ? (int)r.score : -1, items[(int)r.item & 3], m.holder == 2 ? "true" : "false", r.stun > 0 || r.spin > 0 || r.fall > 0 ? "true" : "false");
     } else if (g->cfg.practice) std::snprintf(b, sizeof b, "{\"t\":\"play\",\"mode\":\"off\"}");
     else std::snprintf(b, sizeof b, "{\"t\":\"play\",\"mode\":\"street\",\"energy\":%d,\"wait\":%s}", (int)g->gadgets.energy, hold ? "true" : "false");
     j = b;

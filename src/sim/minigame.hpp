@@ -6,18 +6,25 @@
 #include "core/util.hpp"
 #include <string>
 #include <vector>
+#include "sim/minis/pump.hpp"
+#include "sim/minis/waffle.hpp"
+#include "sim/minis/colour.hpp"
+#include "sim/minis/chicken.hpp"
+#include "sim/minis/paint.hpp"
+#include "sim/minis/toilet.hpp"
+#include "sim/minis/gnome.hpp"
 
 namespace cc {
 
 struct Game;
 struct PadFrame;
 
-enum class MiniKind : int { Race, Bumper, Rain, Potato, Sausage, COUNT };
+enum class MiniKind : int { Race, Bumper, Rain, Potato, Sausage, Pump, Waffle, Colour, Chicken, Paint, Toilet, Gnome, COUNT };   // from Pump on: src/sim/minis, see mini_ext.hpp
 constexpr int MINI_COUNT = (int)MiniKind::COUNT;
 struct MiniDef { const char* name; const char* rule; const char* hint; const char* btn; float secs; };   // btn: what the A button does
 const MiniDef& miniDef(MiniKind k);
 
-enum class MiniPh : int { Off, Intro, Count, Play, Finish, Result };
+enum class MiniPh : int { Off, Intro, Count, Play, Finish, Result, Cup };      // Cup: the end of a whole row of games, see MiniParty
 enum class MiniItem : int { None, Turbo, Banana, Horn };
 constexpr int MINI_RUNNERS = 4;              // 0 and 1 the crew, 2 GARY (or whoever holds the phone), 3 Granny
 constexpr float MINI_R = 9.5f;               // arena radius
@@ -43,6 +50,17 @@ struct MiniObj { MObj k = MObj::Pad; V3 p{}; float t = 0, vy = 0, off = 0; int b
 
 struct MiniPad { float x = 0, y = 0; bool a = false, on = false, tap = false; float age = 99; };   // the phone's stick and button, as last heard
 
+// The mini games mode: no shift, only one mini game after the other. Every place is worth cup points, the last game counts double.
+constexpr int PARTY_GAMES = 6;
+struct MiniParty {
+  bool on = false;
+  int n = 0, games = PARTY_GAMES;            // this is game n of so many
+  uint32_t mask = 0;                         // played in this cup
+  int total[MINI_RUNNERS] = {0, 0, 0, 0}, got[MINI_RUNNERS] = {0, 0, 0, 0}, place[MINI_RUNNERS] = {0, 0, 0, 0};   // got: in the last game; place: in the cup
+  bool again = false, leave = false;         // what the crew wants after the last game
+  bool last() const { return n >= games; }
+};
+
 struct MiniGame {
   MiniKind k = MiniKind::Race; MiniPh ph = MiniPh::Off;
   float t = 0, T = 0, clock = 0;             // seconds in this phase / of play / since the game appeared
@@ -59,6 +77,10 @@ struct MiniGame {
   float alpha = 1;                           // render: how far between the last two steps
   float firstT = 0; int winner = -1; bool tie = false;
   int gained = 0;                            // stars the crew took home
+  float lonely = 0;                          // knockout: seconds since the last of the crew went out
+  // the games in src/sim/minis: what each has to remember
+  MiniPumpState pump; MiniWaffleState waffle; MiniColourState colour; MiniChickenState chicken; MiniPaintState paint; MiniToiletState toilet; MiniGnomeState gnome;
+  MiniParty party;
   // director
   float due = 80; int played = 0; uint32_t used = 0; int wins[2] = {0, 0};
 
@@ -72,10 +94,12 @@ void miniInit(Game& g);
 void miniDirector(Game& g, float dt);        // called while the street runs: is it time for one?
 bool miniFits(const Game& g);                // nothing dramatic is going on
 void miniStart(Game& g, MiniKind k);
+void partyBegin(Game& g, uint32_t used, int first = -1);   // the mini games mode: from now on only mini games; used: seen lately; first: this one comes first
 void miniStep(Game& g, float dt);            // instead of the street's step
 V3 miniWorld(const Game& g, const MiniRunner& r, float alpha, float* yaw = nullptr);   // where that runner is in the world
 V3 miniWorldAt(const Game& g, V3 p, float* yaw = nullptr);                             // the same for a point
 PadFrame miniRobot(Game& g, int runner);                                               // what a robot would press (staged pictures)
+float miniStepY(int place);                  // the cup: how high that place's step is
 const char* miniName(const Game& g, int runner);
 bool miniHides(const Game& g, V3 at);        // race: is this spot on the track (what stands there is left out of the picture)?
 

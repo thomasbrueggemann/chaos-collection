@@ -1,5 +1,5 @@
 // What the mini games look like: karts, the bouncy arena in the sky and everything that falls, spins and stinks in it.
-#include "render/scene.hpp"
+#include "render/minis/mini_look.hpp"
 
 namespace cc {
 
@@ -8,6 +8,13 @@ static Color C(int r, int g, int b) { return Color{(unsigned char)r, (unsigned c
 Color miniColor(const Game& g, int i) {
   if (i < 2) return kPaints[g.pl[i].col % PAINT_COUNT].c;
   return i == 2 ? C(96, 205, 110) : C(255, 140, 205);
+}
+
+const MiniLook* miniLook(MiniKind k) {
+  switch (k) {
+    case MiniKind::Pump: return &lookPump; case MiniKind::Waffle: return &lookWaffle; case MiniKind::Colour: return &lookColour; case MiniKind::Chicken: return &lookChicken;
+    case MiniKind::Paint: return &lookPaint; case MiniKind::Toilet: return &lookToilet; case MiniKind::Gnome: return &lookGnome; default: return nullptr;
+  }
 }
 
 // the phone itself, on little legs: whoever holds it plays along
@@ -83,7 +90,8 @@ static void brolly(M m, Color col) {
 static void arenaFloor(DrawCtx& c, const MiniGame& mg) {
   Gfx& g = c.g; const float R = mg.R, t = c.time; const bool bump = mg.k == MiniKind::Bumper; M m{g, Xf::T(mg.at), 0, Mode::Toon};
   static const Color deck[5][2] = {{C(255, 214, 92), C(255, 196, 60)}, {C(110, 200, 250), C(86, 178, 240)}, {C(170, 224, 130), C(144, 206, 108)}, {C(190, 160, 240), C(172, 138, 230)}, {C(255, 176, 150), C(250, 152, 126)}};
-  const Color* dk = deck[(int)mg.k % 5];
+  const MiniLook* look = miniLook(mg.k); const Color* dk = look ? look->deck : deck[(int)mg.k % 5]; const bool own = look && look->ownFloor; const float low = own ? 9.f : 0.f;   // own floor: nothing but clouds far below
+  if (!own) {
   // the deck: a fat drum with rings and wedges, so distances are easy to read
   m.cyl(0, -0.75f, 0, R * 2.f, 1.5f, R * 2.f, dk[1]); for (int i = 0; i < 6; i++) g.add(P_BOX, Xf::T(mg.at.x, mg.at.y - 0.012f, mg.at.z) * Xf::RY(i * PI_F / 6.f) * Xf::S(R * 0.17f, 0.024f, R * 1.93f), dk[0], Mode::Toon);
   m.cyl(0, -0.006f, 0, R * 0.9f, 0.07f, R * 0.9f, dk[0]); m.cyl(0, 0.f, 0, R * 0.62f, 0.08f, R * 0.62f, C(255, 250, 235)); m.cyl(0, 0.008f, 0, R * 0.46f, 0.08f, R * 0.46f, dk[1]);
@@ -92,8 +100,9 @@ static void arenaFloor(DrawCtx& c, const MiniGame& mg) {
     const float a = i * TAU_F / n; const float h = bump ? 0.34f : 0.85f; const Color col = i % 2 ? C(255, 255, 255) : C(240, 84, 100);
     g.add(g.rbox(0.45f, 0.2f, 0.45f), Xf::T(mg.at.x + std::sin(a) * R, mg.at.y + (bump ? -0.1f : 0.2f), mg.at.z + std::cos(a) * R) * Xf::RY(a) * Xf::RZ(PI_F * 0.5f) * Xf::S(h * (1.f + pulse), TAU_F * R / n * 0.97f, h * (1.f + pulse)), col, Mode::Toon);
   }
-  for (int i = 0; i < 10; i++) { const float a = i * TAU_F / 10.f + 0.2f; m.sph(std::sin(a) * R * 0.8f, -1.8f, std::cos(a) * R * 0.8f, R * 0.5f, R * 0.34f, R * 0.5f, C(255, 255, 255)); }   // it sits on a cloud
-  m.sph(0, -R * 0.35f - 1.7f, 0, R * 1.7f, R * 0.7f, R * 1.7f, C(244, 248, 255));
+  }
+  for (int i = 0; i < 10; i++) { const float a = i * TAU_F / 10.f + 0.2f; m.sph(std::sin(a) * R * 0.8f, -1.8f - low, std::cos(a) * R * 0.8f, R * 0.5f, R * 0.34f, R * 0.5f, C(255, 255, 255)); }   // it sits on a cloud
+  m.sph(0, -R * 0.35f - 1.7f - low, 0, R * 1.7f, R * 0.7f, R * 1.7f, C(244, 248, 255));
   for (int i = 0; i < 4; i++) {   // balloons at the corners
     const float a = PI_F * 0.25f + i * PI_F * 0.5f, r = MINI_R + 4.f, bob = std::sin(t * 1.1f + i) * 0.3f; const V3 b{std::sin(a) * r, 4.6f + bob, std::cos(a) * r};
     if (b.z < 0) continue;       // not in front of the lens
@@ -139,6 +148,12 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
         break; }
     }
   }
+  const MiniLook* mine = mg.ph == MiniPh::Cup ? nullptr : miniLook(mg.k);
+  if (mine && mine->world) mine->world(c, game, t);
+  if (mg.ph == MiniPh::Cup) for (int i = 0; i < MINI_RUNNERS; i++) if (const MiniRunner& r = mg.r[i]; r.on && miniStepY(r.place) > 0) {      // the steps
+    const float h = miniStepY(r.place); static const Color sc[3] = {C(255, 214, 70), C(205, 214, 230), C(226, 150, 96)}; const Color a = sc[std::clamp(r.place - 1, 0, 2)]; M m{g_, Xf::T(mg.at.x + r.p.x, mg.at.y, mg.at.z + r.p.z), 0, Mode::Toon};
+    m.rboxm(MAT_GLOSS, 0, h * 0.5f, 0, 2.45f, h, 2.4f, 0.12f, a); m.rbox(0, h - 0.08f, 0, 2.6f, 0.18f, 2.55f, 0.07f, C(255, 250, 235)); for (int k = 0; k < 4 - r.place; k++) m.sph((k - (3 - r.place) * 0.5f) * 0.6f, h * 0.5f, -1.22f, 0.4f, 0.4f, 0.1f, C(255, 90, 120));
+  }
   if (mg.k == MiniKind::Sausage) {
     M m{g_, Xf::T(mg.at), 0, Mode::Toon}; const float a = mg.ang + (mg.playing() ? mg.omega * (mg.alpha - 1.f) * tune::SIM_DT : 0.f); m.cyl(0, 0.6f, 0, 1.7f, 1.2f, 1.7f, C(255, 214, 70)); m.dome(0, 1.2f, 0, 1.7f, 1.0f, 1.7f, C(255, 240, 200)); m.sph(0, 2.0f, 0, 0.5f, C(240, 84, 100));
     M s{g_, Xf::T(mg.at) * Xf::RY(a), 0, Mode::Toon}; s.eyes(0, 1.5f, 0.62f, 0.14f, 0.2f, 0, 0);
@@ -157,7 +172,8 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
     if (r.stun > 0) P.arms = Arms::Flail;
     if (mg.k == MiniKind::Potato && mg.holder == i) { P.arms = Arms::Up; P.mouth = 0.9f; P.panic = 1.f; }
     if (mg.k == MiniKind::Rain && r.stun <= 0) { P.arms = Arms::Up; }
-    if (mg.ph == MiniPh::Result || (mg.ph == MiniPh::Finish && !race)) { if (r.place == 1) { P.arms = Arms::Up; P.mouth = 0.8f; P.root = P.root * Xf::T(0, std::fabs(std::sin(t * 7.f)) * 0.35f, 0); m.base = P.root; } else { P.arms = Arms::Hang; P.roll = std::sin(t * 2.f + i) * 0.08f; } }
+    if (mine && mine->pose && mg.ph != MiniPh::Result) { mine->pose(game, i, P, root, t); P.root = root; m.base = root; }
+    if (mg.ph == MiniPh::Result || mg.ph == MiniPh::Cup || (mg.ph == MiniPh::Finish && !race)) { if (r.place == 1) { P.arms = Arms::Up; P.mouth = 0.8f; P.root = P.root * Xf::T(0, std::fabs(std::sin(t * 7.f)) * 0.35f, 0); m.base = P.root; } else { P.arms = Arms::Hang; P.roll = std::sin(t * 2.f + i) * 0.08f; } }
     if (mg.k == MiniKind::Potato && r.honk > 0) P.soot = 0.f, P.flash = 0.f;
     float bodyY = 0.f;
     if (race) {
@@ -176,7 +192,8 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
     if (gary && !race) { M q = m; q.base = q.base * Xf::S(0.95f); miniGary(q, game, t, r.walk); if (mg.k == MiniKind::Bumper) q.tor(0, 0.55f, 0, 2.0f, 1.9f, 2.0f, C(44, 42, 56)); }
     else if (phone && !race) phoneGuy(m, t, hop, mg.k != MiniKind::Bumper);
     else if (i != 2) { const Look look = i < 2 ? lookForCrew(game.pl[i].ch, game.pl[i].col) : lookForResident(ResKind::Grandma, 1); const Rig& rig = rigFor(g_, look); updateAnim(miniAnim[i], P, p, 1.f / 60.f, rig); drawBean(g_, look, P, miniAnim[i], t); }
-    if (r.fall > 1.3f) brolly(m, col);
+    if (mine && mine->extra) mine->extra(c, game, i, m, t, col);
+    if (r.fall > 1.3f && !r.out) brolly(m, col);
     if (mg.k == MiniKind::Rain) { M q{g_, root, 0, Mode::Toon}; const float y = gary ? 1.95f : 2.15f; q.cyl(0, y, 0, 1.25f, 0.5f, 1.25f, col); q.cyl(0, y + 0.26f, 0, 1.1f, 0.03f, 1.1f, mulc(col, 0.45f)); q.tor(0, y + 0.25f, 0, 1.35f, 1.35f, 1.35f, C(255, 255, 255)); }   // everybody carries a basket on the head
     if (mg.k == MiniKind::Potato && mg.holder == i) { const float u = 1.f - sat(mg.fuse / std::max(0.1f, mg.fuse0)); M q{g_, Xf::T(p.x, p.y + 2.6f, p.z) * Xf::RY(yaw) * Xf::RZ(std::sin(t * (8.f + u * 26.f)) * 0.12f), u > 0.6f && std::fmod(t, 0.2f) < 0.1f ? 0.5f : 0.f, Mode::Toon}; stinkBag(q, t * (1.f + u * 2.f), 1.15f + u * 0.7f, mixcol(C(120, 190, 70), C(240, 110, 60), u)); }
     if (mg.k == MiniKind::Potato && r.honk > 0) for (int k = 0; k < 3; k++) drawBillboard(c, p + V3{std::sin(t * 2.f + k * 2.1f) * 0.6f, 1.6f + 0.4f * std::sin(t * 3.f + k), std::cos(t * 2.f + k * 2.1f) * 0.6f}, 0.7f, C(150, 220, 80), Mode::Alpha, 0.35f);
@@ -215,7 +232,8 @@ Camera3D Scene::miniCamera(const Game& game, int vp, float dt, float aspect) {
     const float k = std::max(1.f, 1.5f / std::max(aspect, 0.4f)); float d = 1.f; V3 f = m.at;
     if (m.ph == MiniPh::Intro) d = 1.f + 1.6f * (1.f - smooth(m.t / 1.8f));
     if (m.ph == MiniPh::Result && m.winner >= 0) { const float u = smooth(m.t / 1.2f); d = lerpf(1.f, 0.55f, u); f = f + flat(m.r[m.winner].p) * u; }
-    tgt = f + V3{0, 0.4f, -0.8f * d}; pos = f + V3{0, 17.f * k * d, -15.5f * k * d}; fov = 46.f;
+    if (m.ph == MiniPh::Cup) { d = 0.62f; f.y += 1.2f; }
+    tgt = f + V3{0, 0.4f, -0.8f * d}; pos = f + V3{0, 17.f * k * d, -15.5f * k * d}; fov = 46.f; if (m.ph == MiniPh::Cup) pos = f + V3{std::sin(m.t * 0.4f) * 2.f, 4.2f * k, -13.f * k};
   }
   const bool cut = !vc.init || distXZ(vc.pos, pos) > 25.f || std::fabs(vc.pos.y - pos.y) > 20.f; const float k = cut ? 1.f : m.k == MiniKind::Race ? dampT(14.f, dt) : dampT(8.f, dt);
   vc.pos = Vector3Lerp(vc.pos, pos, k); vc.target = Vector3Lerp(vc.target, tgt, k); vc.fov = lerpf(vc.fov, fov, cut ? 1.f : dampT(6.f, dt)); vc.init = vc.mini = true;

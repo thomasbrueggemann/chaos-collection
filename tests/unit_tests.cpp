@@ -370,6 +370,7 @@ int main(int argc, char** argv) {
   if (argc > 3 && std::string(argv[1]) == "--phone-server") return phoneServerRun(argv[2], argv[3]);   // by hand, see README
   if (argc > 1 && std::string(argv[1]) == "--clear") { testClear(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the clear tests only
   if (argc > 1 && std::string(argv[1]) == "--beach") { testBeach(); testSwim(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the beach tests only
+  if (argc > 2 && std::string(argv[1]) == "--lab") return miniLab(std::atoi(argv[2]), argc > 3 ? std::atoi(argv[3]) : 200);
   if (argc > 1 && std::string(argv[1]) == "--minis") { testMinis(); testGadgets(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the mini games and the phone's gadgets
   if (argc > 1 && std::string(argv[1]) == "--snow") { testPlaceSnow(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the Frostbite Village tests only
   if (argc > 1 && std::string(argv[1]) == "--city") { testCity(); std::printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail ? 1 : 0; }   // quick run of the city tests only
