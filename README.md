@@ -108,21 +108,28 @@ the pause menu).
 
 Now and then a purple button turns up beside a stop. It says DO NOT PRESS. `--zerog` makes sure it is there.
 
-## Sudden mini games
+## Mini games
 
-Up to three times in a shift the street holds its breath and everybody competes for half a minute: the crew against each other, against GARY and
-against Granny. A card explains the rules, both players press A, and off it goes. Afterwards the shift goes on exactly where it stopped. There is
-nothing to lose, only points (and a prouder truck if one of you wins).
+**MINI GAMES** in the title menu plays nothing but mini games, one after the other: pick the crew, pick the fighters, go. Six games make a cup. Every
+place is worth points (5, 3, 2, 1), the last game counts double, and then somebody stands on the top step. The next cup starts with the games you have not seen
+yet. Pause has SKIP THIS GAME. Two players, or one and the robot; GARY and Granny always play along.
 
-| | |
-|---|---|
-| **TRASH DASH** | A kart race down the very street you are working in. You only steer; yellow arrows make you fast, ramps make you fly, purple bins hide turbo beans, banana peels and a tuba. |
-| **BUMPER BINS** | Bump the others off a bouncy castle in the sky. It shrinks. |
-| **IT'S RAINING TRASH** | Catch things with the basket on your head. Trophies count triple, green bags stink. |
-| **STINKY POTATO** | Don't be the one holding the bag when it goes SPLOOSH. |
-| **SAUSAGE SPIN** | Jump over a giant sausage that turns faster and faster. |
+In a normal shift they turn up by themselves: up to three times the street holds its breath and everybody competes for half a minute. Afterwards the
+shift goes on exactly where it stopped. There is nothing to lose, only points (and a prouder truck if one of you wins). Settings > MINI GAMES switches
+these sudden ones off.
 
-Settings > MINI GAMES switches them off. `./run.sh --mini 0` (to 4) starts one right away.
+| No. | | |
+|---|---|---|
+| 0 | **TRASH DASH** | A kart race down the very street you are working in. You only steer; yellow arrows make you fast, ramps make you fly, purple bins hide turbo beans, banana peels and a tuba. |
+| 1 | **BUMPER BINS** | Bump the others off a bouncy castle in the sky. It shrinks. |
+| 2 | **IT'S RAINING TRASH** | Catch things with the basket on your head. Trophies count triple, green bags stink. |
+| 3 | **STINKY POTATO** | Don't be the one holding the bag when it goes SPLOOSH. |
+| 4 | **SAUSAGE SPIN** | Jump over a giant sausage that turns faster and faster. |
+| 5 | **PUMP IT UP** | Hammer the button until your balloon goes KA-BANG. |
+@@NEW@@
+
+`./run.sh --party` starts the mode right away (`--mini N` picks the first game); `./run.sh --mini N` is a shift that soon turns into that game.
+A new one needs two files of its own, see `src/sim/minis/mini_ext.hpp`.
 
 ## The sea at Seagull Bay
 
@@ -228,7 +235,8 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --dump-audio DIR                 render every synthesized sound to WAV files
   --scene NAME                     title|join|join2|characters|select|garage|levels|thumb|settings|wizard|solo|shift|boom|results|chars|
                                    phoneqr|phonesetup|phoneready|phoneerror|phonering|phonecall|phonesplash|phonefx|
-                                   swim|dolphin|gadgets|mini_race|mini_bumper|mini_rain|mini_potato|mini_sausage
+                                   swim|dolphin|gadgets|party|mini_cup|mini_<name> (race, bumper, rain, potato, sausage, pump, waffle,
+                                   colour, chicken, paint, toilet, gnome)
                                    (CC_SIT=0..11 picks the situation, CC_OPT=0..2 the answer, CC_SAY=text other words)|practice|practice1
   --practice                       straight into the practice yard with the connected pads (else WASD keys); --solo: one player
   --out DIR --screenshot-at T,T    save screenshots (seconds) from a scene and exit; prints frame-time JSON
@@ -237,7 +245,8 @@ More for developers: `docs/PHONE.md` (the contract) and `phone/server/NOTES.md`.
   --render-scale PCT               internal resolution 50..200% of the (Retina) window; also in Settings > RENDER SCALE
   --hidpi / --no-hidpi             native Retina rendering (default on for the live window)
   --bots [--bot-seconds N]         windowed: let scripted bots play (and exit after N seconds)
-  --mini 0..4                      a shift that soon turns into this mini game; --minis: mini games in --bots and --headless runs as well
+  --party                          straight into the mini games mode (--solo: with the robot; --mini N comes first)
+  --mini 0..11                     a shift that soon turns into this mini game; --minis: mini games in --bots and --headless runs as well
   --zerog                          this shift surely hides the secret button (see A secret)
   --phone-fake                     a pretend phone: P connects, picks up and hangs up, 1 2 3 decide, 4 5 6 7 are the gadgets. With --bots or --headless the
                                    answers come by themselves (seeded); without it headless runs have no calls

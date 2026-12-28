@@ -465,6 +465,8 @@ void partyBegin(Game& g, uint32_t used, int first) {
   MiniGame& m = g.mini; m.party = MiniParty{}; m.party.on = true; m.used = used; partyNext(g, first < 0 ? -1 : first % MINI_COUNT);
 }
 
+void partySkip(Game& g) { MiniGame& m = g.mini; if (!m.party.on || (m.ph != MiniPh::Intro && m.ph != MiniPh::Count && m.ph != MiniPh::Play)) return; m.party.n--; partyNext(g); }     // once it is counted it stays
+
 static void partyCup(Game& g) {      // everybody on the steps, the best one highest
   MiniGame& m = g.mini; const MiniParty& P = m.party; m.k = MiniKind::Potato; m.R = MINI_R; m.holder = -1; m.obj.clear(); m.ph = MiniPh::Cup; m.t = 0; m.winner = -1; m.gained = 0;
   std::vector<int> ord; for (int i = 0; i < MINI_RUNNERS; i++) if (m.r[i].on) ord.push_back(i);

@@ -163,7 +163,7 @@ void Scene::drawMini(DrawCtx& c, const Game& game) {
     const MiniRunner& r = mg.r[i]; if (!r.on || (r.out && r.p.y < -30.f)) continue;
     float yaw; const V3 p = miniWorld(game, r, mg.alpha, &yaw); const Color col = miniColor(game, i); const bool phone = i == 2 && mg.pad.on, gary = i == 2 && !phone;
     const float sp = race ? r.v.z : lenXZ(r.v), sq = clampf(r.squash, -0.5f, 0.5f), sy = 1.f - sq * 0.4f, sx = 1.f + sq * 0.25f, hop = sat(sp / 5.f);
-    const float ground = race ? 0.f : mg.at.y; const bool over = race || lenXZ(r.p) < mg.R;
+    const float ground = race ? 0.f : mg.at.y; const bool over = race || (lenXZ(r.p) < mg.R && !(mg.ph == MiniPh::Cup && r.place < 4));
     if (over && p.y >= ground - 0.1f) g_.add(P_DISC, Xf::T(p.x, ground + 0.07f, p.z) * Xf::RY(yaw) * Xf::S(race ? 1.8f : 1.5f, 1, race ? 2.8f : 1.5f), C(0, 0, 0), Mode::Shadow, 0.55f);
     if (over && !race) g_.add(P_HOOP, Xf::T(p.x, ground + 0.1f, p.z) * Xf::S(2.5f, 1, 2.5f), col, Mode::Toon, exOf(0, MAT_EMIT));
     const float tip = r.fall > 0 && r.fall < 1.3f ? r.fall * 5.f : 0.f;
@@ -232,7 +232,7 @@ Camera3D Scene::miniCamera(const Game& game, int vp, float dt, float aspect) {
     const float k = std::max(1.f, 1.5f / std::max(aspect, 0.4f)); float d = 1.f; V3 f = m.at;
     if (m.ph == MiniPh::Intro) d = 1.f + 1.6f * (1.f - smooth(m.t / 1.8f));
     if (m.ph == MiniPh::Result && m.winner >= 0) { const float u = smooth(m.t / 1.2f); d = lerpf(1.f, 0.55f, u); f = f + flat(m.r[m.winner].p) * u; }
-    if (m.ph == MiniPh::Cup) { d = 0.62f; f.y += 1.2f; }
+    if (m.ph == MiniPh::Cup) { d = 0.62f; f.y += 2.1f; }
     tgt = f + V3{0, 0.4f, -0.8f * d}; pos = f + V3{0, 17.f * k * d, -15.5f * k * d}; fov = 46.f; if (m.ph == MiniPh::Cup) pos = f + V3{std::sin(m.t * 0.4f) * 2.f, 4.2f * k, -13.f * k};
   }
   const bool cut = !vc.init || distXZ(vc.pos, pos) > 25.f || std::fabs(vc.pos.y - pos.y) > 20.f; const float k = cut ? 1.f : m.k == MiniKind::Race ? dampT(14.f, dt) : dampT(8.f, dt);

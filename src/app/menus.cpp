@@ -1030,6 +1030,7 @@ std::vector<App::PauseE> App::pauseEntries() const {
   std::vector<PauseE> es; int humans = 0; bool robot = false, kb = false;
   for (const Player& p : game.pl) if (p.joined) { humans += p.ctl == Ctl::Human; robot |= p.ctl == Ctl::Buddy; kb |= p.ctl == Ctl::Human && p.dev == DEV_KB0; }
   es.push_back({"RESUME", "", 0});
+  const MiniGame& m = game.mini; if (m.party.on && !disconnectedPause && (m.ph == MiniPh::Intro || m.ph == MiniPh::Count || m.ph == MiniPh::Play)) es.push_back({"SKIP THIS GAME", "", 8});
   if (disconnectedPause) { es.push_back({"GO ON WITH THE KEYBOARD", "", 7}); es.push_back({"ROBOT BUDDY TAKES OVER", "", 5}); }
   else if (humans == 2) es.push_back({"HAND P2 TO A ROBOT BUDDY", "", 3});
   else if (robot && kb) es.push_back({"PLAYER 2 JOINS (ARROW KEYS)", "", 6});
@@ -1080,6 +1081,7 @@ void App::pauseUpdate(float dt) {
         disconnectedPause = false; buddyMode = true; paused = false; audio.play(Sfx::Fanfare, 0.8f); return;
       }
       if (id == 7) { if (const int who = lostPlayer(); who >= 0) giveDevice(who, slot[1 - who].joined && !slot[1 - who].buddy && slot[1 - who].dev == DEV_KB0 ? DEV_KB1 : DEV_KB0); paused = disconnectedPause = false; shareKeys(); return; }
+      if (id == 8) { partySkip(game); paused = false; audio.play(Sfx::Whoosh, 0.8f); return; }
       if (id == 6) {
         for (int i = 0; i < 2; i++) if (game.pl[i].joined && game.pl[i].ctl == Ctl::Buddy) { game.takeOverBuddy(i, DEV_KB1); slot[i].buddy = false; slot[i].joined = true; slot[i].dev = DEV_KB1; game.pl[i].kid = slot[i].kid; break; }
         paused = false; audio.play(Sfx::Fanfare, 0.8f); return;
@@ -1107,7 +1109,7 @@ void App::drawPause() {
   float rh = 62 * u, ry = py + 170 * u;
   for (size_t i = 0; i < es.size(); i++) menuRow((int)i, Rectangle{px + 60 * u, ry + i * (rh + 10 * u), pw - 120 * u, rh}, es[i].name, es[i].val, (int)i == pauseSel, !es[i].val.empty());
   if (buddyMode && nHumans == 1) ui::text("A SECOND GAMEPAD? JOIN WITH", W / 2.f - 70 * u, py + H - 140 * u - 70 * u, 32 * u, C(60, 130, 100), ui::Center, C(0, 0, 0, 0)), drawGlyph(nullptr, Btn::START, W / 2.f + 250 * u, py + H - 140 * u - 54 * u, 24 * u);
-  for (int i = 0; i < nHumans; i++) if (const Device* d = input.find(at[i])) drawControls(d, i == 0 ? 62 * u : px + pw + 62 * u, 250 * u, u);   // what the keys do, next to the menu
+  if (!game.mini.party.on) for (int i = 0; i < nHumans; i++) if (const Device* d = input.find(at[i])) drawControls(d, i == 0 ? 62 * u : px + pw + 62 * u, 250 * u, u);   // what the keys do, next to the menu
   hintBar({{Tip::Move, "CHOOSE"}, {Tip::Side, "CHANGE"}, {Tip::OK, "OK"}, {Tip::Back, "RESUME"}});
 }
 

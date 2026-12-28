@@ -45,6 +45,8 @@ static void testParty() {
     for (int i = 0; i < 60 * 20; i++) { g.step(tune::SIM_DT); g.events.clear(); } CHECK(g.mini.ph == MiniPh::Cup && !g.mini.party.again && !g.mini.party.leave);      // waits for the crew
     used = g.mini.used;
   }
+  { Game g = miniGame(4, 1); partyBegin(g, 0, 2); CHECK(g.mini.k == MiniKind::Rain && g.mini.party.n == 1); partySkip(g); CHECK(g.mini.k != MiniKind::Rain && g.mini.party.n == 1 && g.mini.ph == MiniPh::Intro);      // skipped: another one, nothing counted
+    while (g.mini.ph != MiniPh::Result) { g.step(tune::SIM_DT); g.events.clear(); } partySkip(g); CHECK(g.mini.party.n == 1 && g.mini.ph == MiniPh::Result); }
   for (int leave = 0; leave < 2; leave++) {   // A: another cup, B: enough
     Game g = miniGame(3, 1); partyBegin(g, 0); while (g.mini.ph != MiniPh::Cup) { g.step(tune::SIM_DT); g.events.clear(); }
     for (Player& p : g.pl) p.ctl = Ctl::Human; PadFrame none, f; (leave ? f.b : f.a) = true; for (int i = 0; i < 100; i++) { g.setInput(0, none); g.setInput(1, none); g.step(tune::SIM_DT); }

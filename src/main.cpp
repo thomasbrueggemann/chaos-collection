@@ -9,7 +9,8 @@ int main(int argc, char** argv) {
                 "  --pad-debug  --dump-audio DIR\n"
                 "  --bench SECONDS [--bench-paced] --scene NAME --width W --height H [--hidpi]   measure every picture (see tests/bench.sh)\n"
                 "  --practice     straight into the practice yard (first two pads, or WASD keys; add --solo for one player)\n"
-                "  --mini 0..4    a shift that soon turns into this mini game (race, bumper bins, trash rain, stinky potato, sausage spin)\n"
+                "  --party        only mini games, one after the other (--solo: with the robot buddy)\n"
+                "  --mini 0..11   a shift that soon turns into this mini game; with --party: this one first (the list is in the README)\n"
                 "  --phone-fake   a pretend phone: P picks up and hangs up, 1 2 3 decide, 4 5 6 7 are the gadgets (bots and --headless answer by themselves)\n");
     return 0;
   }

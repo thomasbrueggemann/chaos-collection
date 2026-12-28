@@ -1,0 +1,33 @@
+# the mini games mode: from the title into the first game without garage or places, pause, a whole cup, and back out with B
+wait 1
+shot title_minis
+click MINI GAMES
+until join
+click PLAY ALONE WITH THE ROBOT
+until select
+click READY
+click READY
+until party
+expect solo
+wait 1
+shot first_card
+tap F
+wait 5
+tap ESC
+expect pause
+shot pause_party
+click SKIP THIS GAME
+expect party
+repeat G title 900
+wait 0.5
+expect title
+# the normal game is still the normal game
+click PLAY
+until join
+click PLAY ALONE WITH THE ROBOT
+until select
+click READY
+click READY
+wait 1.5
+repeat ENTER shift 90
+expect solo

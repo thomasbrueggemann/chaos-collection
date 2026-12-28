@@ -95,6 +95,7 @@ void miniDirector(Game& g, float dt);        // called while the street runs: is
 bool miniFits(const Game& g);                // nothing dramatic is going on
 void miniStart(Game& g, MiniKind k);
 void partyBegin(Game& g, uint32_t used, int first = -1);   // the mini games mode: from now on only mini games; used: seen lately; first: this one comes first
+void partySkip(Game& g);                     // not this one, please: another one takes its place
 void miniStep(Game& g, float dt);            // instead of the street's step
 V3 miniWorld(const Game& g, const MiniRunner& r, float alpha, float* yaw = nullptr);   // where that runner is in the world
 V3 miniWorldAt(const Game& g, V3 p, float* yaw = nullptr);                             // the same for a point
